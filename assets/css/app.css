@@ -658,7 +658,7 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
   margin:0 .18em 0 .06em;padding:.14em .5em;
   border:.5px solid var(--accent-line);border-radius:999px;
   background:var(--accent-bg);color:var(--accent);
-  font-family:var(--ui);font-size:.56em;font-weight:600;letter-spacing:.02em;
+  font-family:var(--ui);font-size:max(.56em,9px);font-weight:600;letter-spacing:.02em;
   line-height:1.5;min-height:1.55em;vertical-align:.7em;cursor:pointer;
   -webkit-user-select:none;user-select:none;
 }
