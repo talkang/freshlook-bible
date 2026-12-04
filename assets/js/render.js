@@ -1,10 +1,11 @@
 /* =========================================================
-   render.js — 새번역 말씀노트 조판 렌더러
+   render.js — 레마 바이블 조판 렌더러
    · 대화: 담화 전체를 하나의 들여쓴 블록으로(여러 절에 걸쳐도 이어짐)
    · 시: 행 · 연 여백
    · 편지·칙령 박스 / 성경 인용 박스
    · 개요 세로 막대 · 각주 칩
    · 예수 어록 빨간 글자 / 신적 발언
+   · 구약 연결 주석: 절 옆 배지 + 장 끝 주석 목록
    ========================================================= */
 (function (global) {
   'use strict';
@@ -17,6 +18,64 @@
   const DIVINE_SUBJ = /하나님|하느님|주님|여호와|예수|그리스도|성령|주 하나님/;
 
   function isNT(bookId) { return Number(bookId) >= NT_FROM; }
+
+  /* ---------- 구약 연결 주석 ---------- */
+  const XR_LEVEL = { 3: '가까운 대응', 2: '뚜렷한 암시', 1: '주제 반향' };
+
+  function xrBadge(vn, count) {
+    return '<button type="button" class="xr" data-xr="' + vn + '" title="' +
+      vn + '절 구약 연결 주석 ' + count + '개" aria-label="' + vn +
+      '절 구약 연결 주석 ' + count + '개 보기">구약</button>';
+  }
+
+  /* 절 번호 옆에 붙일 배지 (이 절에 주석이 있을 때만) */
+  function xrFor(vn, ctx) {
+    if (!ctx.xmap || ctx.showXref === false) return '';
+    const n = ctx.xmap[Number(vn)];
+    return n ? xrBadge(vn, n) : '';
+  }
+
+  function xrRefBtn(r) {
+    const label = esc(r.bk + ' ' + r.ch + (r.vs ? ':' + r.vs : ''));
+    return '<button type="button" class="xr-ref" data-ot="' + r.bid + '|' + r.ch + '|' +
+      esc(r.vs || '1') + '" title="' + esc(r.name) + ' ' + r.ch + (r.vs ? ':' + r.vs : '') + ' 로 이동">' +
+      label + '</button>';
+  }
+
+  /* 장 끝에 펼쳐 보는 주석 목록 — 모티프 · 구약 구절 · 강도 · 해설 */
+  function xrefChapterHtml(items) {
+    if (!items || !items.length) return '';
+    let html = '<details class="xr-chap" id="xrChap">' +
+      '<summary><span class="xrc-ttl">구약 연결 주석</span>' +
+      '<span class="xrc-sub">' + items.length + '항목 · 눌러 펼치기</span></summary>' +
+      '<div class="xrc-body">';
+    for (const it of items) {
+      html += '<article class="xrc-item">' +
+        '<div class="xrc-head">' +
+          '<button type="button" class="xrc-v" data-xr="' + Number(String(it.lbl).split('-')[0]) + '">' +
+            esc(it.lbl) + '절</button>' +
+          '<span class="xrc-motif">' + esc(it.motif) + '</span>' +
+          '<span class="xrc-lvl l' + it.level + '">' + (XR_LEVEL[it.level] || '') + '</span>' +
+        '</div>' +
+        '<div class="xrc-refs">' + (it.refs || []).map(xrRefBtn).join('') + '</div>' +
+        '<p class="xrc-note">' + esc(it.note) + '</p>' +
+      '</article>';
+    }
+    return html + '</div></details>';
+  }
+
+  /* 한 절(또는 절 범위)의 주석 카드 — 시트·패널에서 씁니다 */
+  function xrefVerseHtml(items, verseText) {
+    if (!items || !items.length) return '<div class="empty">이 절에는 구약 연결 주석이 없습니다</div>';
+    let html = verseText ? '<p class="xrv-text">' + esc(verseText) + '</p>' : '';
+    html += items.map(it => '<article class="xrc-item">' +
+        '<div class="xrc-head"><span class="xrc-v static">' + esc(it.lbl) + '절</span>' +
+          '<span class="xrc-motif">' + esc(it.motif) + '</span>' +
+          '<span class="xrc-lvl l' + it.level + '">' + (XR_LEVEL[it.level] || '') + '</span></div>' +
+        '<div class="xrc-refs">' + (it.refs || []).map(xrRefBtn).join('') + '</div>' +
+        '<p class="xrc-note">' + esc(it.note) + '</p></article>').join('');
+    return html;
+  }
 
   function chip(id, fnTable) {
     const rec = fnTable && fnTable[Number(id)];
@@ -117,7 +176,7 @@
       const narration = runs.filter(r => r.type === 'n').map(r => r.text).join(' ');
       updateSpeaker(narration, ctx.state, ctx.bookId);
 
-      let pendingVn = (v.n !== prevN) ? '<sup class="vn">' + v.n + '</sup>' : null;
+      let pendingVn = (v.n !== prevN) ? '<sup class="vn">' + v.n + '</sup>' + xrFor(v.n, ctx) : null;
       if (!pendingVn && !first) html += ' ';
       if (pendingVn && !first && !inline) html += ' ';
 
@@ -187,7 +246,7 @@
         }
         linesHtml += '<span class="ln">' + lh + '</span>';
       });
-      const g = (v.n !== prevN) ? v.n : '';
+      const g = (v.n !== prevN) ? v.n + xrFor(v.n, ctx) : '';
       html += '<div class="st' + stanza + '"><span class="gutter">' + g + '</span>' +
         '<div class="lines">' + linesHtml + '</div></div>';
       prevN = v.n;
@@ -201,10 +260,21 @@
      장 하나를 이어서 그릴 때 쓰는 상태(따옴표·화자·각주표)입니다.
      출력 조판처럼 블록을 잘라 다시 그릴 때도 같은 문맥을 넘겨 씁니다. */
   function makeCtx(book, chObj, opts) {
-    return {
-      bookId: book.id, opts: opts || { mode: 'all' }, fnTable: (chObj && chObj.fn) || [],
-      state: { dq: false, sq: false, lvl: 0, speaker: null }, prevVerse: 0, qstack: []
+    opts = opts || { mode: 'all' };
+    const ctx = {
+      bookId: book.id, opts, fnTable: (chObj && chObj.fn) || [],
+      state: { dq: false, sq: false, lvl: 0, speaker: null }, prevVerse: 0, qstack: [],
+      xmap: null, showXref: opts.showXref !== false
     };
+    // 장의 구약 연결 주석 → 절 번호별 개수 (배지 표시용)
+    if (opts.xref && opts.xref.length) {
+      ctx.xmap = {};
+      for (const it of opts.xref) {
+        const n = Number(String(it.lbl).split('-')[0]);
+        if (n) ctx.xmap[n] = (ctx.xmap[n] || 0) + 1;
+      }
+    }
+    return ctx;
   }
 
   /* ---------- 장 ---------- */
@@ -249,5 +319,6 @@
     return html;
   }
 
-  global.FLRender = { renderChapter, makeCtx, renderStream, renderPoemVerses, RAIL_COLORS };
+  global.FLRender = { renderChapter, makeCtx, renderStream, renderPoemVerses, RAIL_COLORS,
+    xrefChapterHtml, xrefVerseHtml, XR_LEVEL };
 })(window);

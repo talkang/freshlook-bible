@@ -2,16 +2,16 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>새번역 말씀노트 — 내 TXT로 읽기</title>
+<title>레마 바이블 — 내 TXT로 읽기</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=5">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark light">
-<meta name="application-name" content="새번역 말씀노트">
-<meta name="apple-mobile-web-app-title" content="말씀노트">
+<meta name="application-name" content="레마 바이블">
+<meta name="apple-mobile-web-app-title" content="레마 바이블">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="새번역 말씀노트">
-<meta property="og:title" content="새번역 말씀노트">
-<meta property="og:description" content="내 성경 TXT로 읽는 — 대화·시·편지 조판과 8색 코드, 다크·화이트, 책별 여백성경 PDF.">
+<meta property="og:site_name" content="레마 바이블">
+<meta property="og:title" content="레마 바이블">
+<meta property="og:description" content="레마 바이블 — 내 성경 TXT로 읽는 대화·시·편지 조판과 8색 코드, 다크·화이트, 책별 여백성경 PDF.">
 <meta property="og:url" content="https://talkang.github.io/freshlook-bible/">
 <meta property="og:image" content="https://talkang.github.io/freshlook-bible/assets/icons/icon-512.png">
 <meta name="description" content="가지고 있는 성경 TXT를 불러와 대화·시·편지 조판과 8색 코드, 다크/화이트로 읽는 한국어 성경 앱(PWA). 앱에는 본문이 들어 있지 않으며 불러온 본문은 기기에만 저장됩니다.">
@@ -45,9 +45,9 @@
 <main id="reader">
   <section id="welcome" hidden>
     <div class="wl">
-      <div class="wl-eyebrow">새번역 말씀노트 · KOREAN BIBLE PWA</div>
-      <h1 class="wl-title">내 성경 TXT로 읽는<br>새번역 말씀노트</h1>
-      <p class="wl-lead">이 앱은 성경 본문을 담고 있지 않습니다. 가지고 있는 성경 TXT 파일을 한 번 불러오면 66권 전체를 대화·시·편지 조판과 8색 색상 코드로 읽고, 검색하고, 인쇄하거나 PDF로 저장할 수 있습니다.</p>
+      <div class="wl-eyebrow">레마 바이블 · KOREAN BIBLE PWA</div>
+      <h1 class="wl-title">내 성경 TXT로 읽는<br>레마 바이블</h1>
+      <p class="wl-lead">이 앱은 성경 본문을 담고 있지 않습니다. 가지고 있는 성경 TXT 파일을 한 번 불러오면 66권 전체를 대화·시·편지 조판과 8색 색상 코드로 읽고, 검색하고, 인쇄하거나 PDF로 저장할 수 있습니다. 요한계시록에는 구약 연결 주석 293항목이 함께 들어 있습니다.</p>
       <button class="wl-import" id="btn-import-main">📄 내 새번역 TXT 파일 불러오기</button>
       <p class="wl-note">불러온 본문은 <b>이 기기의 브라우저 저장소</b>에만 저장되고 어디로도 전송되지 않습니다. 한 번 불러오면 인터넷 없이도 열립니다.</p>
       <ul class="wl-points">
@@ -57,6 +57,7 @@
         <li><span>다크 / 화이트</span>읽기 설정과 기억</li>
         <li><span>출력 / PDF</span>책별 여백성경 조판</li>
         <li><span>오프라인</span>홈 화면에 추가해 앱처럼</li>
+        <li><span>구약 연결</span>요한계시록 293항목 주석</li>
       </ul>
       <p class="wl-fine">지원하는 파일은 장·절 머리말이 있는 TXT입니다(예: <code>01 0:0 창세기,창,50</code>). 불러온 본문의 저작권은 해당 권리자에게 있으며, 이 앱은 본문 파일을 배포하지 않습니다. 각자 정당하게 가진 파일을 사용하세요.</p>
     </div>
@@ -131,6 +132,10 @@
     <div><div class="lab">각주 표시</div><div class="hint">본문의 작은 각주 칩을 보이거나 숨깁니다</div></div>
     <div class="seg" id="seg-fn"><button data-v="1" class="on">표시</button><button data-v="0">숨김</button></div>
   </div>
+  <div class="row">
+    <div><div class="lab">구약 연결 배지</div><div class="hint">요한계시록 절 옆에 구약 연결 주석 배지를 붙입니다</div></div>
+    <div class="seg" id="seg-xref"><button data-v="1" class="on">표시</button><button data-v="0">숨김</button></div>
+  </div>
   <div class="row" id="row-print">
     <div><div class="lab">🖨️ 출력 / PDF</div><div class="hint">책별 여백성경으로 조판해 인쇄하거나 PDF로 저장합니다</div></div>
     <button class="chipbtn" id="btn-print">열기</button>
@@ -149,7 +154,7 @@
   </div>
   <div class="row">
     <div class="lab">정보</div>
-    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>새번역 말씀노트 · PWA v1.4</div>
+    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.6</div>
   </div>
   <input type="file" id="file-input" accept=".txt,text/plain" hidden>
 </section>
@@ -182,6 +187,13 @@
   <div id="fnBody" class="fnlist"></div>
 </section>
 
+<!-- 구약 연결 주석 -->
+<section class="sheet" id="sheet-xref">
+  <div class="grab"></div>
+  <h2>구약 연결 주석 <span class="sub" id="xrefSub"></span></h2>
+  <div id="xrefBody" class="xrlist"></div>
+</section>
+
 <!-- 검색 -->
 <section class="sheet" id="sheet-search">
   <div class="grab"></div>
@@ -197,7 +209,7 @@
 
 <div class="splash" id="splash">
   <div class="splashtxt">
-    <div class="t">새번역 말씀노트</div>
+    <div class="t">레마 바이블</div>
     <div class="s" id="splashSub">KOREAN BIBLE · DARK MODE</div>
   </div>
 </div>

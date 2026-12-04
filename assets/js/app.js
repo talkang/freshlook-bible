@@ -1,5 +1,5 @@
 /* =========================================================
-   app.js — 새번역 말씀노트 PWA (셸 전용 배포판)
+   app.js — 레마 바이블 PWA (셸 전용 배포판)
    ========================================================= */
 (function () {
   'use strict';
@@ -16,10 +16,12 @@
     books: {},          // id → book (내장 데이터 캐시)
     bookId: '01',
     chap: 1,
-    opts: { mode: 'all', fs: 17, fam: 'serif', lh: 1.95, fn: 1 },
+    opts: { mode: 'all', fs: 17, fam: 'serif', lh: 1.95, fn: 1, xref: 1 },
     custom: null,       // {index, books}
     hasBuiltin: false,  // 서버에 내장 본문(data/)이 있는가
-    installEvent: null
+    installEvent: null,
+    xref: null,         // {book:'66', chapters:{'1':[...]}, ...} 구약 연결 주석
+    xrefCh: null        // 지금 장의 주석 항목
   };
 
   const $ = (s, r) => (r || document).querySelector(s);
@@ -160,6 +162,29 @@
     return (S.index.books || []).find(b => b.id === id);
   }
 
+  /* ---------------- 구약 연결 주석 (저작권 없는 자체 정리 자료) ----------------
+     앱 껍데기에는 성경 본문이 없지만, 이 주석은 우리가 직접 쓴 메타데이터라서
+     사용자가 나중에 자기 TXT를 불러오면 요한계시록에서 바로 뜨도록 함께 배포합니다. */
+  async function loadXref(bookId) {
+    if (bookId !== '66') return null;     // 지금은 요한계시록 주석만 있습니다
+    if (S.xref && S.xref.book === bookId) return S.xref;
+    if (S.xrefTried && S.xrefTried[bookId]) return null;
+    S.xrefTried = S.xrefTried || {};
+    S.xrefTried[bookId] = true;
+    try {
+      const r = await fetch('data/xref/rev.json');
+      if (!r.ok) return null;
+      const d = await r.json();
+      if (!d || d.book !== bookId) return null;
+      S.xref = d;
+      return d;
+    } catch (e) { return null; }
+  }
+  function xrefOf(bookId, chap) {
+    if (!S.xref || S.xref.book !== bookId) return null;
+    return (S.xref.chapters && S.xref.chapters[String(chap)]) || null;
+  }
+
   /* ---------------- 화면 ---------------- */
   function applyOptions() {
     const o = S.opts;
@@ -170,6 +195,7 @@
       ? '"Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif'
       : '"Noto Serif KR","Nanum Myeongjo","Noto Serif CJK KR","Apple SD Gothic Neo",serif');
     document.body.classList.toggle('hide-fn', !o.fn);
+    document.body.classList.toggle('hide-xr', !o.xref);
     const modeName = { all: '전체 색상', essential: '핵심 색상', plain: '기본 흑백' }[o.mode];
     $('#btn-mode').textContent = modeName;
     $('#btn-mode').dataset.mode = o.mode;
@@ -177,6 +203,7 @@
     $$('#seg-fam button').forEach(b => b.classList.toggle('on', b.dataset.v === o.fam));
     $$('#seg-lh button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.lh)));
     $$('#seg-fn button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.fn)));
+    $$('#seg-xref button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.xref)));
     $('#fs-val').textContent = o.fs;
   }
 
@@ -193,7 +220,16 @@
     $('#topChap').textContent = chap;
 
     const chObj = book.ch[chap - 1];
-    const body = chObj ? FLRender.renderChapter(book, chObj, { mode: S.opts.mode }) : '<p class="empty">본문이 없습니다</p>';
+    await loadXref(bookId);
+    const xrItems = xrefOf(bookId, chap);
+    S.xrefCh = xrItems;
+    const body = chObj
+      ? FLRender.renderChapter(book, chObj, {
+          mode: S.opts.mode,
+          xref: S.opts.xref ? xrItems : null,
+          showXref: !!S.opts.xref
+        })
+      : '<p class="empty">본문이 없습니다</p>';
 
     const secCount = (chObj && chObj.b || []).filter(b => b.k === 'h' && b.l !== 2).length;
     const html =
@@ -201,13 +237,69 @@
         '<div class="eyebrow">' + esc(book.name) + '</div>' +
         '<h1>' + chap + '</h1>' +
         '<div class="meta">총 ' + book.nc + '장' +
-          (secCount ? ' · 소제목 ' + secCount + '개' : '') + '</div>' +
-      '</div>' + body;
+          (secCount ? ' · 소제목 ' + secCount + '개' : '') +
+          (xrItems ? '<button type="button" class="xr-open" id="xrOpen">✦ 구약 연결 ' +
+            xrItems.length + '항목</button>' : '') +
+        '</div>' +
+      '</div>' + body + (xrItems ? FLRender.xrefChapterHtml(xrItems) : '');
 
     $('#chapter').innerHTML = html;
     if (!opts.keepScroll) window.scrollTo(0, opts.y || 0);
+    stampIds();
+    if (opts.verse) jumpToVerse(opts.verse);
+    const open = $('#xrOpen');
+    if (open) open.onclick = () => {
+      const d = $('#xrChap');
+      if (!d) return;
+      d.open = true;
+      d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
     savePos();
     prefetchNeighbors();
+  }
+
+  function stampIds() {
+    $$('#chapter sup.vn').forEach(el => {
+      const n = (el.textContent || '').trim();
+      if (n && !el.id) el.id = 'v' + n;
+    });
+  }
+
+  function jumpToVerse(n) {
+    const el = document.getElementById('v' + n);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const blk = el.closest('.p, .st, .box');
+    if (blk) { blk.classList.add('cur'); setTimeout(() => blk.classList.remove('cur'), 2600); }
+  }
+
+  /* ---------------- 구약 연결 주석 시트 ---------------- */
+  function verseTextOf(chObj, lbl) {
+    if (!chObj) return '';
+    const [a, b] = String(lbl).split('-').map(Number);
+    const hi = b || a;
+    const out = [];
+    for (const blk of chObj.b || []) {
+      for (const v of blk.vs || []) {
+        if (v.n < a || v.n > hi) continue;
+        const t = (v.t !== undefined ? v.t : (v.l || []).join(' '))
+          .replace(/⟦\d+⟧/g, '').replace(/\s+/g, ' ').trim();
+        if (t) out.push(t);
+      }
+    }
+    return out.join(' ');
+  }
+
+  function openXref(lbl) {
+    const items = S.xrefCh || [];
+    const a = Number(String(lbl).split('-')[0]);
+    const hit = items.filter(it => Number(String(it.lbl).split('-')[0]) === a);
+    if (!hit.length) { toast('이 절에는 구약 연결 주석이 없습니다'); return; }
+    const b = S.book;
+    const chObj = b && b.ch[S.chap - 1];
+    $('#xrefSub').textContent = (b ? b.name : '') + ' ' + S.chap + ':' + hit[0].lbl;
+    $('#xrefBody').innerHTML = FLRender.xrefVerseHtml(hit, verseTextOf(chObj, hit[0].lbl));
+    openSheet('sheet-xref');
   }
 
   function prefetchNeighbors() {
@@ -480,7 +572,7 @@
     const tb = $('#topBook');
     if (tb) tb.textContent = '새번역';
     const tc = $('#topChap');
-    if (tc) tc.textContent = '말씀노트';
+    if (tc) tc.textContent = '바이블';
   }
 
   function hideWelcome() {
@@ -569,6 +661,10 @@
     $$('#seg-fam button').forEach(b => b.onclick = () => { S.opts.fam = b.dataset.v; saveSettings(); applyOptions(); });
     $$('#seg-lh button').forEach(b => b.onclick = () => { S.opts.lh = parseFloat(b.dataset.v); saveSettings(); applyOptions(); });
     $$('#seg-fn button').forEach(b => b.onclick = () => { S.opts.fn = +b.dataset.v; saveSettings(); applyOptions(); });
+    $$('#seg-xref button').forEach(b => b.onclick = () => {
+      S.opts.xref = +b.dataset.v; saveSettings(); applyOptions();
+      go(S.bookId, S.chap, { keepScroll: true });
+    });
     $('#fs-up').onclick = () => { S.opts.fs = Math.min(26, S.opts.fs + 1); saveSettings(); applyOptions(); };
     $('#fs-down').onclick = () => { S.opts.fs = Math.max(13, S.opts.fs - 1); saveSettings(); applyOptions(); };
 
@@ -576,6 +672,18 @@
     $('#chapter').addEventListener('click', (e) => {
       const chip = e.target.closest('.fn');
       if (chip) { openFootnotes(Number(chip.dataset.fn)); }
+    });
+
+    // 구약 연결 배지·절 · 구약 구절 이동 (본문·시트 어디서든)
+    document.addEventListener('click', (e) => {
+      const xr = e.target.closest('[data-xr]');
+      if (xr) { openXref(xr.dataset.xr); return; }
+      const ref = e.target.closest('.xr-ref');
+      if (ref) {
+        const p = String(ref.dataset.ot).split('|');
+        closeSheets();
+        go(p[0], +p[1], { verse: +String(p[2]).split('-')[0] });
+      }
     });
 
     // 검색
@@ -656,7 +764,7 @@
     tickProgress();
   }
 
-  window.FLApp = { go, S, openSheet, closeSheets, toast, applyTheme, readTheme };
+  window.FLApp = { go, S, openSheet, closeSheets, toast, applyTheme, readTheme, openXref };
 
   document.addEventListener('DOMContentLoaded', init);
 })();

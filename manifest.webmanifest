@@ -1,7 +1,7 @@
 {
-  "name": "새번역 말씀노트",
-  "short_name": "말씀노트",
-  "description": "가지고 있는 성경 TXT를 불러와 대화·시·편지 조판과 8색 코드, 다크/화이트로 읽는 한국어 성경 앱(PWA). 앱에는 본문이 들어 있지 않습니다.",
+  "name": "레마 바이블",
+  "short_name": "레마 바이블",
+  "description": "가지고 있는 성경 TXT를 불러와 대화·시·편지 조판과 8색 코드, 다크/화이트로 읽는 한국어 성경 앱(레마 바이블). 앱에는 본문이 들어 있지 않으며, 요한계시록 구약 연결 주석이 함께 들어 있습니다.",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "./index.html",
@@ -10,10 +10,29 @@
   "orientation": "portrait",
   "background_color": "#0D0F14",
   "theme_color": "#000000",
-  "categories": ["books", "lifestyle", "education"],
+  "categories": [
+    "books",
+    "lifestyle",
+    "education"
+  ],
   "icons": [
-    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

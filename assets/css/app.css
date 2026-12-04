@@ -1,5 +1,5 @@
 /* =========================================================
-   새번역 말씀노트 — Dark / White 테마
+   레마 바이블 — Dark / White 테마
    · :root = 다크(기본)  · [data-theme="light"] = 화이트 모드
    · 모든 색은 토큰으로만 쓰고, 테마 블록에서 토큰만 바꿉니다.
    ========================================================= */
@@ -648,6 +648,104 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 [data-theme="light"] .bar{box-shadow:0 1px 0 rgba(15,20,30,.04)}
 /* 시트 그림자 */
 [data-theme="light"] .sheet{box-shadow:var(--sheet-shadow)}
+
+/* =========================================================
+   구약 연결 주석 (요한계시록) — 절 옆 배지 + 장 끝 주석 목록
+   ========================================================= */
+/* 절 번호 옆 배지 */
+.xr{
+  display:inline-flex;align-items:center;gap:2px;
+  margin:0 .16em 0 .05em;padding:.1em .38em;
+  border:.5px solid var(--accent-line);border-radius:999px;
+  background:var(--accent-bg);color:var(--accent);
+  font-family:var(--ui);font-size:.5em;font-weight:600;letter-spacing:.02em;
+  line-height:1.45;vertical-align:.72em;cursor:pointer;
+  -webkit-user-select:none;user-select:none;
+}
+.xr::before{content:"✦";font-size:.85em;opacity:.85}
+.xr:active{background:var(--field-on);color:var(--accent)}
+.xr:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+/* 장 머리말의 '구약 연결 N항목' 버튼 */
+.xr-open{
+  display:inline-flex;align-items:center;gap:4px;margin-left:8px;
+  padding:3px 9px;border:1px solid var(--accent-line);border-radius:999px;
+  background:var(--accent-bg);color:var(--accent);
+  font-family:var(--ui);font-size:10px;font-weight:600;letter-spacing:.04em;
+  cursor:pointer;vertical-align:middle;
+}
+.xr-open:active{background:var(--field-on)}
+
+/* 장 끝 주석 목록 */
+.xr-chap{
+  margin:1.9em 0 .4em;border:1px solid var(--line);border-radius:14px;
+  background:var(--panel-2);overflow:hidden;
+}
+.xr-chap>summary{
+  display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
+  padding:13px 15px;cursor:pointer;list-style:none;
+  font-family:var(--ui);color:var(--ink-2);
+}
+.xr-chap>summary::-webkit-details-marker{display:none}
+.xr-chap>summary::before{
+  content:"▸";color:var(--accent);font-size:11px;transition:transform .2s;
+}
+.xr-chap[open]>summary::before{transform:rotate(90deg)}
+.xr-chap>summary .xrc-ttl{font-size:13px;font-weight:600;color:var(--text-strong);letter-spacing:.03em}
+.xr-chap>summary .xrc-sub{font-size:10.5px;color:var(--ink-dim);letter-spacing:.04em}
+.xrc-body{padding:2px 15px 14px}
+
+.xrc-item{
+  padding:13px 0;border-top:1px solid var(--line-soft);
+}
+.xrc-item:first-child{border-top:0}
+.xrc-head{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;margin-bottom:6px}
+.xrc-v{
+  flex:0 0 auto;font-family:var(--ui);font-size:11px;font-weight:700;
+  color:var(--accent);background:var(--accent-bg);border:1px solid var(--accent-line);
+  border-radius:7px;padding:2px 7px;letter-spacing:.02em;line-height:1.5;
+}
+button.xrc-v{cursor:pointer}
+.xrc-v.static{pointer-events:none}
+.xrc-motif{
+  font-family:var(--fam);font-size:14px;font-weight:600;color:var(--text-strong);
+  line-height:1.5;letter-spacing:-.005em;
+}
+.xrc-lvl{
+  font-family:var(--ui);font-size:9.5px;font-weight:600;letter-spacing:.05em;
+  padding:2px 7px;border-radius:999px;border:1px solid transparent;white-space:nowrap;
+}
+.xrc-lvl.l3{color:var(--accent);background:var(--accent-bg);border-color:var(--accent-line)}
+.xrc-lvl.l2{color:var(--c-speaker);background:var(--field);border-color:var(--border)}
+.xrc-lvl.l1{color:var(--ink-dim);background:var(--field);border-color:var(--border)}
+
+.xrc-refs{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+.xr-ref{
+  font-family:var(--ui);font-size:11.5px;font-weight:600;letter-spacing:.02em;
+  padding:4px 9px;border-radius:8px;cursor:pointer;
+  color:var(--ink-2);background:var(--field);border:1px solid var(--border);
+}
+.xr-ref:hover{background:var(--field-hover)}
+.xr-ref:active{background:var(--field-on);color:var(--accent)}
+.xr-ref::after{content:"↗";font-size:.85em;opacity:.5;margin-left:4px}
+
+.xrc-note{
+  margin:0;font-family:var(--fam);font-size:13.5px;line-height:1.85;
+  color:var(--ink-2);letter-spacing:-.003em;word-break:keep-all;
+}
+.xrv-text{
+  margin:0 0 12px;padding:10px 12px;border-radius:10px;
+  background:var(--field);border-left:3px solid var(--accent-line);
+  font-family:var(--fam);font-size:13px;line-height:1.8;color:var(--ink-dim);
+}
+.xrv-text:empty{display:none}
+.sheet .xrc-head{margin-top:2px}
+.sheet .xrc-item{padding:16px 0}
+.sheet .xrc-note{font-size:14.5px}
+.sheet .xrc-motif{font-size:15px}
+
+/* 설정에서 배지를 끄면 본문의 배지만 숨고 장 끝 주석 목록은 남습니다 */
+.hide-xr .xr{display:none}
 
 /* =========================================================
    시작 화면 (본문 없이 배포된 셸 전용판)
