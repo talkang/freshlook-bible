@@ -602,7 +602,7 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 .row .lab{font-size:13px;color:var(--ink-2)}
 .row .hint{font-size:10.5px;color:var(--ink-faint);margin-top:3px;line-height:1.5}
 .seg{display:flex;background:var(--field);border:1px solid var(--border);border-radius:9px;overflow:hidden}
-.seg button{padding:7px 11px;font-size:11.5px;color:var(--ink-dim);letter-spacing:.04em}
+.seg button{padding:7px 11px;font-size:11.5px;color:var(--ink-dim);letter-spacing:.04em;white-space:nowrap}
 .seg button.on{background:var(--field-on);color:var(--accent)}
 .stepper{display:flex;align-items:center;gap:10px}
 .stepper button{width:30px;height:30px;border-radius:8px;background:var(--field);border:1px solid var(--border);color:var(--ink-2);font-size:15px}
