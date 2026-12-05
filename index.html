@@ -82,8 +82,10 @@
   <div class="tabs">
     <button class="on" data-testament="ot">구약</button>
     <button data-testament="nt">신약</button>
+    <button data-testament="tp">토라포션</button>
   </div>
   <div class="bookgrid" id="bookgrid"></div>
+  <div id="torahPanel" style="display:none"></div>
   <div id="chapterpick" style="display:none">
     <h2 style="margin-top:18px"><span id="pickTitle">창세기</span><button class="chipbtn" id="pickBack">‹ 책 목록</button></h2>
     <div class="chgrid" id="chgrid"></div>
@@ -136,6 +138,10 @@
     <div><div class="lab">구약 연결 배지</div><div class="hint">요한계시록 절 옆에 구약 연결 주석 배지를 붙입니다</div></div>
     <div class="seg" id="seg-xref"><button data-v="1" class="on">표시</button><button data-v="0">숨김</button></div>
   </div>
+  <div class="row">
+    <div><div class="lab">토라포션 배너</div><div class="hint">창세기~신명기에서 주간 단락이 시작되는 자리에 구분 배너를 붙입니다</div></div>
+    <div class="seg" id="seg-tp"><button data-v="1" class="on">표시</button><button data-v="0">숨김</button></div>
+  </div>
   <div class="row" id="row-print">
     <div><div class="lab">🖨️ 출력 / PDF</div><div class="hint">책별 여백성경으로 조판해 인쇄하거나 PDF로 저장합니다</div></div>
     <button class="chipbtn" id="btn-print">열기</button>
@@ -154,7 +160,7 @@
   </div>
   <div class="row">
     <div class="lab">정보</div>
-    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.6.3</div>
+    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.7.0</div>
   </div>
   <input type="file" id="file-input" accept=".txt,text/plain" hidden>
 </section>
@@ -204,6 +210,13 @@
   <div id="xrefBody" class="xrlist"></div>
 </section>
 
+<!-- 토라포션 상세 -->
+<section class="sheet" id="sheet-torah">
+  <div class="grab"></div>
+  <h2>토라포션 <span class="sub" id="torahSub"></span></h2>
+  <div id="torahBody" class="tp-d-wrap"></div>
+</section>
+
 <!-- 검색 -->
 <section class="sheet" id="sheet-search">
   <div class="grab"></div>
@@ -225,6 +238,7 @@
 </div>
 
 <script src="assets/js/colorize.js"></script>
+<script src="assets/js/torah.js"></script>
 <script src="assets/js/render.js"></script>
 <script src="assets/js/parser.js"></script>
 <script src="assets/js/print.js"></script>

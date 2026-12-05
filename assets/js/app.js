@@ -16,7 +16,7 @@
     books: {},          // id → book (내장 데이터 캐시)
     bookId: '01',
     chap: 1,
-    opts: { mode: 'all', fs: 17, fam: 'serif', lh: 1.95, fn: 1, xref: 1 },
+    opts: { mode: 'all', fs: 17, fam: 'serif', lh: 1.95, fn: 1, xref: 1, tp: 1 },
     custom: null,       // {index, books}
     hasBuiltin: false,  // 서버에 내장 본문(data/)이 있는가
     installEvent: null,
@@ -196,6 +196,7 @@
       : '"Noto Serif KR","Nanum Myeongjo","Noto Serif CJK KR","Apple SD Gothic Neo",serif');
     document.body.classList.toggle('hide-fn', !o.fn);
     document.body.classList.toggle('hide-xr', !o.xref);
+    document.body.classList.toggle('hide-tp', !o.tp);
     const modeName = { all: '전체 색상', essential: '핵심 색상', plain: '기본 흑백' }[o.mode];
     $('#btn-mode').textContent = modeName;
     $('#btn-mode').dataset.mode = o.mode;
@@ -204,6 +205,7 @@
     $$('#seg-lh button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.lh)));
     $$('#seg-fn button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.fn)));
     $$('#seg-xref button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.xref)));
+    $$('#seg-tp button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.tp)));
     $('#fs-val').textContent = o.fs;
   }
 
@@ -223,11 +225,22 @@
     await loadXref(bookId);
     const xrItems = xrefOf(bookId, chap);
     S.xrefCh = xrItems;
+
+    // 창세기~신명기: 이 장에서 시작하는 토라포션 배너
+    let tpBanners = null;
+    if (Number(bookId) <= 5 && window.FLTorah) {
+      try {
+        await FLTorah.load();
+        tpBanners = FLTorah.bannersFor(bookId, chap);
+      } catch (e) { tpBanners = null; }
+    }
+
     const body = chObj
       ? FLRender.renderChapter(book, chObj, {
           mode: S.opts.mode,
           xref: S.opts.xref ? xrItems : null,
-          showXref: !!S.opts.xref
+          showXref: !!S.opts.xref,
+          torahBanners: S.opts.tp ? tpBanners : null
         })
       : '<p class="empty">본문이 없습니다</p>';
 
@@ -350,7 +363,51 @@
   }
 
   /* ---------------- 목차 ---------------- */
+  /* ---------------- 토라포션 탭 ---------------- */
+  function hideTorahPanel() {
+    const p = $('#torahPanel');
+    if (p) { p.style.display = 'none'; p.innerHTML = ''; }
+    const g = $('#bookgrid');
+    if (g) g.style.display = '';
+    const sub = $('#menuSub');
+    if (sub) sub.textContent = '구약 39권 · 신약 27권';
+  }
+
+  function showTorahPanel() {
+    const panel = $('#torahPanel');
+    if (!panel) return;
+    $('#bookgrid').style.display = 'none';
+    $('#chapterpick').style.display = 'none';
+    const sub = $('#menuSub');
+    if (sub) sub.textContent = '54개 주간 단락';
+    panel.style.display = 'block';
+    panel.innerHTML = '<div class="empty">토라포션을 불러오는 중…</div>';
+    FLTorah.load().then(() => {
+      const week = FLTorah.weekFor(new Date());
+      panel.innerHTML = FLTorah.weekCardHtml(week) + FLTorah.listHtml();
+      const cur = week && week.cur;
+      if (cur && cur.p && cur.p.length === 1) {
+        const row = $('#tpRow' + cur.p[0]);
+        if (row) row.classList.add('cur');
+      }
+    }).catch(() => {
+      panel.innerHTML = '<div class="empty">토라포션 자료를 불러오지 못했습니다</div>';
+    });
+  }
+
+  function openTorahSheet(n) {
+    const p = window.FLTorah && FLTorah.portion(n);
+    if (!p) { toast('토라포션 자료를 불러오는 중입니다'); return; }
+    $('#torahSub').textContent = 'PARASHA ' + p.n + ' / 54';
+    $('#torahBody').innerHTML = FLTorah.detailHtml(n);
+    openSheet('sheet-torah');
+  }
+
   function renderBookGrid(testament) {
+    if (!S.index) {
+      $('#bookgrid').innerHTML = '<div class="empty">성경 TXT를 불러오면 66권 목차가 나타납니다</div>';
+      return;
+    }
     const books = S.index.books.filter(b => (testament === 'ot' ? +b.id <= 39 : +b.id >= 40));
     $('#bookgrid').innerHTML = books.map(b =>
       '<button data-book="' + b.id + '" class="' + (b.id === S.bookId ? 'on' : '') + '">' +
@@ -773,13 +830,19 @@
     setTimeout(() => $('#splash').classList.add('off'), 260);
 
     // 이벤트
-    $('#btn-menu').onclick = $('#btn-menu2').onclick = () => { renderBookGrid('ot'); $('#chapterpick').style.display = 'none'; openSheet('sheet-menu'); };
+    $('#btn-menu').onclick = $('#btn-menu2').onclick = () => {
+      $$('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.testament === 'ot'));
+      hideTorahPanel();
+      renderBookGrid('ot'); $('#chapterpick').style.display = 'none'; openSheet('sheet-menu');
+    };
     $('#veil').onclick = closeSheets;
     $('#pickBack').onclick = () => { $('#chapterpick').style.display = 'none'; };
     $$('.tabs button').forEach(b => {
       b.onclick = () => {
         $$('.tabs button').forEach(x => x.classList.toggle('on', x === b));
         $('#chapterpick').style.display = 'none';
+        if (b.dataset.testament === 'tp') { showTorahPanel(); return; }
+        hideTorahPanel();
         renderBookGrid(b.dataset.testament);
       };
     });
@@ -810,6 +873,10 @@
       S.opts.xref = +b.dataset.v; saveSettings(); applyOptions();
       go(S.bookId, S.chap, { keepScroll: true });
     });
+    $$('#seg-tp button').forEach(b => b.onclick = () => {
+      S.opts.tp = +b.dataset.v; saveSettings(); applyOptions();
+      if (S.book) go(S.bookId, S.chap, { keepScroll: true });
+    });
     $('#fs-up').onclick = () => { S.opts.fs = Math.min(26, S.opts.fs + 1); saveSettings(); applyOptions(); };
     $('#fs-down').onclick = () => { S.opts.fs = Math.max(13, S.opts.fs - 1); saveSettings(); applyOptions(); };
 
@@ -821,6 +888,16 @@
 
     // 구약 연결 배지·절 · 구약 구절 이동 (본문·시트 어디서든)
     document.addEventListener('click', (e) => {
+      const tp = e.target.closest('[data-tp]');
+      if (tp) { openTorahSheet(Number(tp.dataset.tp)); return; }
+      const jump = e.target.closest('[data-jump]');
+      if (jump) {
+        if (!S.index) { toast('먼저 내 성경 TXT를 불러와야 그 본문으로 갈 수 있습니다'); return; }
+        const p = String(jump.dataset.jump).split('|');
+        closeSheets();
+        go(p[0], +p[1], { verse: +p[2] });
+        return;
+      }
       const xr = e.target.closest('[data-xr]');
       if (xr) { openXref(xr.dataset.xr); return; }
       const ref = e.target.closest('.xr-ref');

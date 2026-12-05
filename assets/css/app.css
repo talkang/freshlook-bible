@@ -1,3 +1,9 @@
+@font-face{
+  /* 히브리어 이름 표시용 — Noto Sans Hebrew 서브셋(OFL), 필요한 글자만 담았습니다 */
+  font-family:'FL Hebrew';font-style:normal;font-weight:400;font-display:swap;
+  src:url(data:font/ttf;base64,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AC5jeXJsAC5ncmVrAC5oZWJyACBsYXRuAC4ABAAAAAD//wACAAAAAQAEAAAAAP//AAEAAQACa2VybgAObWFyawAUAAAAAQAAAAAABAABAAIAAwAEAAUADAQQBYAGeAeQAAIACAADAAwAKgCQAAEADgAAAAAAAgAWABoAAQACAAEAFAABACkAAQAKAAEAGAAFAAAABwAqADgAVgBAAEgAVgBeAAEABwABAAUAEgAXABsAHAAkAAIAGf/2//YAKP/s/+wAAQAD/9j/2AABABH/7P/sAAIAG//s/+wAJP/s/+wAAQAG/+L/4gABACT/7P/sAAEAMAAFAAAAEwBaAHQAggCiANoBBgEsAV4BigGkAdAB/AIcAloCmALEAwIDKANsAAEAEwABAAIAAwAFAAoAEQASABQAFQAXABsAHAAfACMAJAAlACcAKAApAAQAEf/6//oAEv/6//oAF//s/+wAH//s/+wAAgAc/+f/5wAk//n/+QAFAAX/9P/0AAb/7f/tABf/4P/gABv/5//nABz/4P/gAAkABv/O/84AB//n/+cADf/s/+wAEf/c/9wAFP/0//QAF//c/9wAG//c/9wAHP/g/+AAJP/t/+0ABwADAAQABAAR//T/9AAS//D/8AAU/+r/6gAX/+f/5wAk/+3/7QAo/+D/4AAGAAYAAAAAABH/9P/0ABT/8P/wABf/5v/mABz/8P/wACT/7f/tAAgAA//Y/9gACv/8//wAEf/m/+YAF//w//AAHP/t/+0AHwATABMAI//6//oAJP/t/+0ABwAH//T/9AAR/+z/7AAU/+z/7AAX/+T/5AAc/+r/6gAfAAAAAAAkAAAAAAAEABH/5//nABwAAAAAACT/8P/wACj/8v/yAAcABQAAAAAABv/5//kACAAAAAAAEv/5//kAF//8//wAHP/5//kAH//5//kABwAD/9j/2AAG//H/8QAR/+3/7QAU//n/+QAX//X/9QAc//X/9QAj/+r/6gAFABL//P/8ABf/9P/0ABv/9f/1ABz//P/8ACT//P/8AAoAA//o/+gABgAAAAAAB//5//kAEf/o/+gAF//5//kAGQAAAAAAG//5//kAHP/1//UAJP/8//wAKQAAAAAACgAC/9j/2AAF/9T/1AAR/+3/7QAS//z//AAU/97/3gAX/+f/5wAc/9j/2AAf/+z/7AAo//L/8gAp/87/zgAHAAX/9P/0AAb/7f/tAAn/7f/tABH/+v/6ABf/6v/qABn/7f/tABv/9P/0AAoAAf/0//QAA//n/+cABf/t/+0AB//n/+cADQAAAAAAFAAAAAAAF//m/+YAHP/g/+AAJAAAAAAAKP/s/+wABgAD//r/+gAH//b/9gAX/+z/7AAb//X/9QAc//n/+QAk//D/8AALAAP/wP/AAAf/4v/iAA3/7P/sAA7/+f/5ABH/+f/5ABT/+f/5ABf/6f/pABv/7P/sABz/+f/5ACP/7P/sACT/+f/5AAEAA//t/+0ABAAAAAEACAABAAwAIgABAFYArAABAAkACwAMAA8AFgAYABoAHQAeACYAAQAYAAEAAgADAAUABgAHAAoADQAOABEAEgAUABUAFwAZABsAHAAfACMAJAAlACcAKAApAAkAAAAmAAAALAAAADIAAAA4AAAAOAAAAD4AAABEAAAASgAAAFAAAQC9AAAAAQC7AAAAAQBTAAAAAQCMAAAAAQCfAAAAAQCJAAAAAQBSAAAAAQCGAAAAGAAyADgAPgCSAEQASgBQAFYAXABiAGgAbgB0AHoAgACGAIwAkgCYAJ4ApACqALAAtgABATMAAAABARsAAAABARIAAAABAMUA4gABAV0AAAABAMwAAAABASoAAAABAVIAAAABALYAAAABAPQAAAABAWMAAAABAKgAAAABARYAAAABAXUAAAABAZIAAAABAUoAAAABAW8AAAABAXcAAAABATv//QABAPMAAAABAK4AAAABAKkAAAABAKwAAAAEAAAAAQAIAAEADAEMAAEAEgAeAAEAAQAEAAEAAAAGAAEAUgEsABoANgA8AEIASABOAFQAWgBgAGYAbAByAHgAfgCEAIoAkACWAJwAogCoAK4AtAC6AMAAxgDMAAEBGgByAAEBRgFiAAEA0AEsAAEAogEsAAEAxQEsAAEBXQEpAAEAYAEsAAEBAAHGAAEAbAE4AAEBKAEsAAEBUgEsAAEAtwEsAAEAiAFEAAEBYwEsAAEAaQEsAAEBVAEiAAEBGgEzAAEAtAEsAAEBSgEsAAEBvQDlAAEBdwElAAEBPAE4AAEAjgDMAAEAJgEsAAEALAGOAAEAEQEsAAQAAAABAAgAAQAMABQAAQBMAFYAAQACABAAIQABABoAAQACAAMABQAGAAcACAAJAAoADQAOABEAEgAUABUAFwAZABsAHAAfACMAJAAlACcAKAApAAIAAADqAAAA6gAaADYAPABCAEgAVABOAH4AVABaAGAAZgBsAHIAeACcAH4AnACEAIoAkACWAJwAogCoAK4AtAABAEECGQABACYCGQABACECGQAB//8CGQABAFkCGQABAAQCGQABADgCGQABACkCGQABAE4CGQABAAMCGQAB/9ACGQABAE8CGQABADQCGQAB/+8CGQABAAsCGQABAG8CGQABAE0CGQABADUCGQABAA8CGQABAK8CGQABAIMCGQABACMCGQAEAAAAAQAIAAEADAASAAEAGAAkAAEAAQAgAAEAAQAfAAEAAAAGAAEAUwIZAAEABAABAm4CGQAAAAEAAAAKADgAOgAFREZMVAAgY3lybAAqZ3JlawAqaGVicgAqbGF0bgAqAAQAAAAA//8AAAAAAAAAAAAAAAEAAQAIAAIAAAAUAAIAAAAkAAJ3Z2h0AQAAAHdkdGgBAQABAAQAFAADAAAAAgACAZAAAAK8AAAAAQABAAIBNwBkAAA=) format('truetype');
+}
+
 /* =========================================================
    레마 바이블 — Dark / White 테마
    · :root = 다크(기본)  · [data-theme="light"] = 화이트 모드
@@ -748,85 +754,6 @@ button.xrc-v{cursor:pointer}
 .hide-xr .xr{display:none}
 
 /* =========================================================
-   시작 화면 (본문 없이 배포된 셸 전용판)
-   — 서버에 내장 본문(data/)이 없을 때 app.js 가 body.no-text 를 붙입니다.
-   ========================================================= */
-body.no-text #btn-menu,
-body.no-text #btn-overview,
-body.no-text #btn-mode,
-body.no-text .bottom,
-body.no-text #progressbar,
-body.no-text #chapter,
-body.no-text #row-print{display:none}
-body.no-text .bar .title{display:none}
-
-#welcome{padding:18px 4px 60px}
-#welcome .wl{
-  max-width:620px;margin:0 auto;
-  font-family:var(--fam);color:var(--ink);
-}
-.wl-eyebrow{
-  font-size:10.5px;letter-spacing:.24em;color:var(--accent-dim);
-  text-transform:uppercase;margin:8px 0 18px;
-}
-.wl-title{
-  font-family:var(--fam);font-weight:600;
-  font-size:clamp(24px,6.4vw,34px);line-height:1.42;
-  letter-spacing:-.01em;color:var(--text-strong);
-  margin:0 0 16px;
-}
-.wl-lead{
-  font-size:14.5px;line-height:1.95;color:var(--ink-2);
-  margin:0 0 26px;
-}
-.wl-import{
-  display:flex;align-items:center;justify-content:center;gap:8px;
-  width:100%;min-height:56px;padding:14px 18px;
-  border-radius:14px;border:1px solid var(--accent-dim);
-  background:linear-gradient(180deg,var(--accent-bg),var(--field-deep));
-  color:var(--tx-mark-ink);
-  font-family:var(--fam);font-size:15.5px;letter-spacing:.01em;
-  line-height:1.5;text-align:center;
-  box-shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 8px 24px rgba(0,0,0,.28);
-  transition:transform .12s, border-color .15s, background .15s;
-}
-.wl-import:hover{border-color:var(--accent)}
-.wl-import:active{transform:translateY(1px);background:var(--press)}
-.wl-note{
-  font-size:12.5px;line-height:1.9;color:var(--ink-dim);
-  margin:14px 0 0;
-}
-.wl-note b{color:var(--ink-2);font-weight:600}
-.wl-points{
-  list-style:none;margin:26px 0 0;padding:18px 0 0;
-  border-top:1px solid var(--line);
-  display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;
-}
-.wl-points li{
-  font-size:12px;line-height:1.7;color:var(--ink-dim);
-}
-.wl-points span{
-  display:block;color:var(--ink-2);font-size:12.5px;letter-spacing:.04em;
-  margin-bottom:2px;
-}
-.wl-fine{
-  font-size:11.5px;line-height:1.9;color:var(--ink-faint);
-  margin:26px 0 0;padding-top:16px;border-top:1px solid var(--line-soft);
-}
-.wl-fine code{
-  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
-  font-size:11px;color:var(--ink-dim);
-  background:var(--field-deep);border:1px solid var(--line-soft);
-  border-radius:5px;padding:1px 5px;
-}
-@media (max-width:420px){
-  .wl-points{grid-template-columns:1fr}
-}
-@media print{
-  #welcome{display:none !important}
-}
-
-/* =========================================================
    앱 설치 안내 (설정 메뉴 아래 '앱 설치' 행 + 안내 시트)
    ========================================================= */
 .row.installed .lab{color:var(--ink-faint)}
@@ -852,3 +779,105 @@ body.no-text .bar .title{display:none}
   color:var(--ink-2);font-size:13px;letter-spacing:.04em;
 }
 .inst-close:active{background:var(--press-2)}
+
+/* =========================================================
+   토라포션 (54개 주간 단락) — 목차 탭 · 이번 주 카드 · 본문 배너
+   ========================================================= */
+/* --- 본문 구분 배너 --- */
+.tp-banner{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  width:100%;margin:1.5em 0 .7em;padding:9px 12px;
+  border:1px solid var(--accent-line);border-left:3px solid var(--accent);
+  border-radius:0 10px 10px 0;background:var(--accent-bg);
+  text-align:left;cursor:pointer;font-family:var(--ui);
+  -webkit-user-select:none;user-select:none;
+}
+.tp-banner:active{background:var(--field-on)}
+.tp-banner:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tp-b-icon{font-size:12px;opacity:.85;line-height:1}
+.tp-b-n{font-size:9.5px;font-weight:600;letter-spacing:.12em;color:var(--accent)}
+.tp-b-name{font-family:var(--fam);font-size:13.5px;font-weight:600;letter-spacing:.02em;color:var(--text-strong)}
+.tp-b-mean{font-size:11px;color:var(--ink-dim)}
+.tp-b-mean::before{content:'·';margin-right:5px;opacity:.55}
+.tp-b-range{margin-left:auto;font-size:10.5px;color:var(--accent);letter-spacing:.02em;white-space:nowrap}
+.hide-tp .tp-banner{display:none}
+@media print{.tp-banner{display:none!important}}
+
+/* --- 이번 주 카드 --- */
+.tp-week{
+  margin:0 0 15px;padding:14px 15px 13px;border-radius:14px;
+  background:linear-gradient(180deg,var(--accent-bg),var(--panel-2));
+  border:1px solid var(--accent-line);
+}
+.tp-wk-eyebrow{font-family:var(--ui);font-size:10px;letter-spacing:.14em;color:var(--accent)}
+.tp-wk-title{margin:7px 0 2px;font-family:var(--fam);font-size:19px;letter-spacing:.02em;color:var(--text-strong)}
+.tp-wk-num{font-family:var(--ui);font-size:11px;color:var(--accent);vertical-align:.35em;margin-right:5px;letter-spacing:.04em}
+.tp-wk-he{margin-top:6px;font-family:'FL Hebrew',var(--ui);font-size:18px;line-height:1.8;color:var(--accent-dim);letter-spacing:0}
+.tp-wk-mean{font-family:var(--fam);font-size:12px;color:var(--ink-dim);margin-top:2px}
+.tp-wk-refs{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.tp-wk-fest{margin-top:10px;font-size:11px;line-height:1.85;color:var(--ink-dim)}
+.tp-wk-next{
+  margin-top:12px;padding-top:9px;border-top:1px solid var(--accent-line);
+  font-size:11px;color:var(--ink-faint);letter-spacing:.02em;
+}
+.tp-inline-ref{
+  display:inline;padding:0 2px;background:none;border:0;cursor:pointer;
+  font-family:var(--ui);font-size:inherit;color:var(--accent);
+  border-bottom:1px dotted var(--accent-line);
+}
+
+/* --- 범위 칩 --- */
+.tp-chip{
+  display:inline-flex;align-items:center;gap:5px;padding:4px 9px;
+  border-radius:999px;background:var(--field);border:1px solid var(--border);
+  color:var(--ink-2);cursor:pointer;font-family:var(--ui);line-height:1.5;
+}
+.tp-chip-k{font-size:9px;letter-spacing:.06em;color:var(--ink-faint);padding-right:5px;border-right:1px solid var(--border)}
+.tp-chip-v{font-size:10.5px;white-space:nowrap}
+.tp-chip.torah{border-color:var(--accent-line);background:var(--accent-bg);color:var(--accent)}
+.tp-chip.torah .tp-chip-k{color:var(--accent);border-color:var(--accent-line);opacity:.85}
+.tp-chip:active{background:var(--field-on)}
+.tp-chip.plain{padding:4px 10px}
+
+/* --- 54개 목록 --- */
+.tp-list{margin:2px -2px 0}
+.tp-row{padding:9px 2px 10px;border-bottom:1px solid var(--line-soft)}
+.tp-row:last-child{border-bottom:0}
+.tp-rowmain{display:flex;align-items:baseline;gap:9px;width:100%;padding:2px 4px}
+.tp-namelink{
+  display:flex;align-items:baseline;gap:9px;min-width:0;
+  padding:2px 4px;border-radius:8px;background:none;border:0;cursor:pointer;text-align:left;color:inherit;
+}
+.tp-namelink:active{background:var(--field)}
+.tp-num{font-family:var(--ui);font-size:10px;color:var(--accent);min-width:17px;text-align:right;letter-spacing:.02em}
+.tp-names{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;min-width:0}
+.tp-names b{font-family:var(--fam);font-size:14px;font-weight:600;color:var(--text-strong);letter-spacing:.01em}
+.tp-he{font-family:'FL Hebrew',var(--ui);font-size:15px;line-height:1.7;color:var(--accent-dim);font-style:normal;letter-spacing:0}
+.tp-mean{font-size:10.5px;color:var(--ink-faint);font-style:normal}
+.tp-range{
+  margin-left:auto;padding:2px 4px;border-radius:7px;background:none;border:0;cursor:pointer;
+  font-family:var(--ui);font-size:10.5px;color:var(--accent);white-space:nowrap;
+}
+.tp-range:active{background:var(--field)}
+.tp-rowchips{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0 0 26px}
+
+/* --- 상세 시트 --- */
+.tp-d{padding:2px 0 4px}
+.tp-d-he{margin:8px 0 4px;font-family:'FL Hebrew',var(--ui);font-size:30px;color:var(--accent);letter-spacing:0;line-height:1.5}
+.tp-d-name{font-family:var(--fam);font-size:20px;color:var(--text-strong);letter-spacing:.02em}
+.tp-d-tr{font-family:var(--ui);font-size:11px;color:var(--ink-faint);letter-spacing:.08em;margin-left:6px}
+.tp-d-mean{font-family:var(--fam);font-size:13px;color:var(--ink-dim);margin-top:3px}
+.tp-d-theme{font-family:var(--fam);font-size:13.5px;line-height:1.95;color:var(--ink-2);margin:13px 0 2px}
+.tp-d-rows{margin:12px 0 2px;border-top:1px solid var(--line-soft)}
+.tp-d-row{display:flex;align-items:flex-start;gap:12px;padding:11px 0;border-bottom:1px solid var(--line-soft)}
+.tp-d-k{font-family:var(--ui);font-size:10px;letter-spacing:.1em;color:var(--ink-faint);min-width:46px;padding-top:5px}
+.tp-d-v{display:flex;flex-wrap:wrap;gap:6px;flex:1}
+.tp-go{
+  width:100%;height:44px;margin:15px 0 4px;border-radius:11px;
+  background:var(--accent-bg);border:1px solid var(--accent-line);color:var(--accent);
+  font-family:var(--ui);font-size:13px;letter-spacing:.02em;cursor:pointer;
+}
+.tp-go:active{background:var(--field-on)}
+.tp-d-note{font-size:10.5px;line-height:1.85;color:var(--ink-faint);margin:8px 0 0}
+/* 지금 읽는 주의 포션 줄 강조 */
+.tp-row.cur{background:var(--accent-bg);border-radius:11px;box-shadow:inset 0 0 0 1px var(--accent-line);padding-left:8px;padding-right:8px;margin:0 -6px}

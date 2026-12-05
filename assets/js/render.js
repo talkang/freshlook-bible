@@ -278,12 +278,44 @@
   }
 
   /* ---------- 장 ---------- */
+  /* 한 블록 안에 토라포션 시작 절이 있으면 그 절 앞에서 블록을 끊고 배너를 넣습니다. */
+  function blockHtml(blk, ctx, banners) {
+    const poem = blk.k === 'po';
+    const wrap = (vs) => poem
+      ? '<div class="po">' + renderPoemVerses(vs, ctx) + '</div>'
+      : '<div class="p">' + renderStream(vs, ctx) + '</div>';
+    if (!banners) return wrap(blk.vs);
+
+    const vs = blk.vs || [];
+    const segs = [];
+    let cur = { vs: [], banner: null };
+    for (const v of vs) {
+      if (banners[v.n]) {
+        if (cur.vs.length) segs.push(cur);
+        cur = { vs: [], banner: banners[v.n] };
+      }
+      cur.vs.push(v);
+    }
+    if (cur.vs.length) segs.push(cur);
+    if (segs.length === 1 && !segs[0].banner) return wrap(blk.vs);
+    return segs.map(s => (s.banner ? s.banner.html : '') + wrap(s.vs)).join('');
+  }
+
   function renderChapter(book, chObj, opts) {
     const ctx = makeCtx(book, chObj, opts);
     const blocks = chObj.b || [];
+    let banners = opts.torahBanners || null;
     let html = '';
     let sec = null;
     let secIdx = -1;
+
+    // 1절에서 시작하는 포션은 소제목보다 위(장 머리)에 배너를 둡니다
+    if (banners && banners[1]) {
+      html += banners[1].html;
+      banners = Object.assign({}, banners);
+      delete banners[1];
+      if (!Object.keys(banners).length) banners = null;
+    }
 
     const openSec = (title) => {
       if (sec !== null) html += '</div></section>';
@@ -306,11 +338,12 @@
         }
         continue;
       }
-      if (blk.k === 'p') {
-        html += '<div class="p">' + renderStream(blk.vs, ctx) + '</div>';
-      } else if (blk.k === 'po') {
-        html += '<div class="po">' + renderPoemVerses(blk.vs, ctx) + '</div>';
+      if (blk.k === 'p' || blk.k === 'po') {
+        html += blockHtml(blk, ctx, banners);
       } else if (blk.k === 'lt') {
+        if (banners) {
+          for (const v of blk.vs || []) if (banners[v.n]) html += banners[v.n].html;
+        }
         html += '<div class="box"><div class="box-ttl">' + esc(blk.ttl || '문서') + '</div>' +
           renderStream(blk.vs, ctx, { inline: true }) + '</div>';
       }
