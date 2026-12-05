@@ -788,6 +788,9 @@
       }
     } catch (e) {
       stored = false;
+      // 중간에 실패하면 반쯤 저장된 레코드를 지워, 다음 실행에 깨진 번역본이 남지 않게 합니다
+      try { await idbDel(ST_TR, id); } catch (e2) {}
+      try { await idbDelPrefix(ST_TRB, id + ':'); } catch (e2) {}
     }
     if (!stored) {
       // 저장소가 막혔거나 공간이 부족한 경우 — 이번 실행 동안만 쓸 수 있게
