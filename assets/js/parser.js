@@ -1,6 +1,16 @@
 /* =========================================================
-   parser.js — 사용자가 불러온 새번역 TXT 파서 (브라우저)
+   parser.js — 사용자가 불러온 성경 TXT 파서 (브라우저)
    tools/parse_bible.py 와 같은 규칙
+
+   두 가지 파일 형식을 자동으로 알아봅니다.
+   1) 책 머리말 형식 (내장 새번역과 같은 원본)
+        01 0:0 창세기,창,50
+        01 1:1 태초에 하나님이 …
+   2) 장절 형식 (흔한 번역본 TXT)
+        창1:1 태초에 하나님이 천지를 창조하시니라
+        창 1:1 …            (책약어와 장 사이 공백)
+        Gen 1:1 In the beginning …   (영문 약어)
+   파일 인코딩은 UTF-8 → (실패하면) EUC-KR/CP949 순서로 풀어냅니다.
    ========================================================= */
 (function (global) {
   'use strict';
@@ -8,6 +18,113 @@
   const VERSE_RE = /^(\d\d) (\d+):(\d+)(?: (.*))?$/;
   const BOOK_RE = /^(\d\d) 0:0 ([^,]+),([^,]+),(\d+)\s*$/;
   const TITLE_RE = /0:0 ([^,]+),([^,]+),(\d+)/;
+
+  /* ---------- 66권 표 ----------
+     id, 한글 이름, 대표 약어, 한글 별칭, 영문 별칭(소문자·공백/점 제거) */
+  const BOOK_TABLE = [
+    ['01', '창세기', '창', ['창', '창세', '창세기'], ['gen', 'ge', 'gn', 'genesis']],
+    ['02', '출애굽기', '출', ['출', '출애굽', '출애굽기', '탈출'], ['ex', 'exo', 'exod', 'exodus']],
+    ['03', '레위기', '레', ['레', '레위', '레위기'], ['lev', 'le', 'lv', 'leviticus']],
+    ['04', '민수기', '민', ['민', '민수', '민수기'], ['num', 'nu', 'nm', 'numbers']],
+    ['05', '신명기', '신', ['신', '신명', '신명기'], ['deu', 'deut', 'dt', 'deuteronomy']],
+    ['06', '여호수아', '수', ['수', '여호수아'], ['jos', 'josh', 'joshua']],
+    ['07', '사사기', '삿', ['삿', '사사', '사사기'], ['jdg', 'judg', 'jg', 'judges']],
+    ['08', '룻기', '룻', ['룻', '룻기'], ['rut', 'ruth', 'ru']],
+    ['09', '사무엘상', '삼상', ['삼상', '사무엘상'], ['1sa', '1sam', '1samuel', '1s']],
+    ['10', '사무엘하', '삼하', ['삼하', '사무엘하'], ['2sa', '2sam', '2samuel', '2s']],
+    ['11', '열왕기상', '왕상', ['왕상', '열왕기상'], ['1ki', '1kgs', '1king', '1kings']],
+    ['12', '열왕기하', '왕하', ['왕하', '열왕기하'], ['2ki', '2kgs', '2king', '2kings']],
+    ['13', '역대상', '대상', ['대상', '역대상'], ['1ch', '1chr', '1chronicles']],
+    ['14', '역대하', '대하', ['대하', '역대하'], ['2ch', '2chr', '2chronicles']],
+    ['15', '에스라', '스', ['스', '라', '에스라'], ['ezr', 'ezra']],
+    ['16', '느헤미야', '느', ['느', '느헤미야'], ['neh', 'nehemiah']],
+    ['17', '에스더', '에', ['에', '더', '에스더'], ['est', 'esth', 'esther']],
+    ['18', '욥기', '욥', ['욥', '욥기'], ['job', 'jb']],
+    ['19', '시편', '시', ['시', '시편'], ['psa', 'ps', 'psalm', 'psalms']],
+    ['20', '잠언', '잠', ['잠', '잠언'], ['pro', 'prov', 'pr', 'proverbs']],
+    ['21', '전도서', '전', ['전', '전도', '전도서'], ['ecc', 'eccl', 'eccles', 'ecclesiastes', 'qoh']],
+    ['22', '아가', '아', ['아', '아가'], ['sng', 'song', 'sos', 'songofsongs', 'songofsolomon']],
+    ['23', '이사야', '사', ['사', '이사야'], ['isa', 'is', 'isaiah']],
+    ['24', '예레미야', '렘', ['렘', '예레미야'], ['jer', 'je', 'jeremiah']],
+    ['25', '예레미야애가', '애', ['애', '애가', '예레미야애가'], ['lam', 'la', 'lamentations']],
+    ['26', '에스겔', '겔', ['겔', '에스겔'], ['eze', 'ezek', 'ezk', 'ezekiel']],
+    ['27', '다니엘', '단', ['단', '다니엘'], ['dan', 'da', 'dn', 'daniel']],
+    ['28', '호세아', '호', ['호', '호세아'], ['hos', 'ho', 'hosea']],
+    ['29', '요엘', '욜', ['욜', '요엘'], ['joe', 'joel', 'jl']],
+    ['30', '아모스', '암', ['암', '아모스'], ['amo', 'am', 'amos']],
+    ['31', '오바댜', '옵', ['옵', '오바댜', '오바디야'], ['oba', 'ob', 'obad', 'obadiah']],
+    ['32', '요나', '욘', ['욘', '요나'], ['jon', 'jonah']],
+    ['33', '미가', '미', ['미', '미가'], ['mic', 'mi', 'micah']],
+    ['34', '나훔', '나', ['나', '나훔'], ['nah', 'na', 'nahum']],
+    ['35', '하박국', '합', ['합', '하박국'], ['hab', 'hb', 'habakkuk']],
+    ['36', '스바냐', '습', ['습', '스바냐'], ['zep', 'zeph', 'zp', 'zephaniah']],
+    ['37', '학개', '학', ['학', '학개'], ['hag', 'hg', 'haggai']],
+    ['38', '스가랴', '슥', ['슥', '스가랴', '즈가리야'], ['zec', 'zech', 'zc', 'zechariah']],
+    ['39', '말라기', '말', ['말', '말라기'], ['mal', 'ml', 'malachi']],
+    ['40', '마태복음', '마', ['마', '마태', '마태복음'], ['mat', 'matt', 'mt', 'matthew']],
+    ['41', '마가복음', '막', ['막', '마가', '마가복음'], ['mar', 'mark', 'mk', 'mr']],
+    ['42', '누가복음', '눅', ['눅', '누가', '누가복음'], ['luk', 'luke', 'lk']],
+    ['43', '요한복음', '요', ['요', '요한', '요한복음'], ['joh', 'john', 'jn']],
+    ['44', '사도행전', '행', ['행', '사도행전'], ['act', 'acts', 'ac']],
+    ['45', '로마서', '롬', ['롬', '로마', '로마서'], ['rom', 'ro', 'rm', 'romans']],
+    ['46', '고린도전서', '고전', ['고전', '고린도전서'], ['1co', '1cor', '1corinthians']],
+    ['47', '고린도후서', '고후', ['고후', '고린도후서'], ['2co', '2cor', '2corinthians']],
+    ['48', '갈라디아서', '갈', ['갈', '갈라디아', '갈라디아서'], ['gal', 'ga', 'galatians']],
+    ['49', '에베소서', '엡', ['엡', '에베소', '에베소서'], ['eph', 'ep', 'ephesians']],
+    ['50', '빌립보서', '빌', ['빌', '빌립보', '빌립보서'], ['php', 'phil', 'philippians']],
+    ['51', '골로새서', '골', ['골', '골로새', '골로새서'], ['col', 'co', 'colossians']],
+    ['52', '데살로니가전서', '살전', ['살전', '데살로니가전서'], ['1th', '1thess', '1thessalonians']],
+    ['53', '데살로니가후서', '살후', ['살후', '데살로니가후서'], ['2th', '2thess', '2thessalonians']],
+    ['54', '디모데전서', '딤전', ['딤전', '디모데전서'], ['1ti', '1tim', '1timothy']],
+    ['55', '디모데후서', '딤후', ['딤후', '디모데후서'], ['2ti', '2tim', '2timothy']],
+    ['56', '디도서', '딛', ['딛', '디도', '디도서'], ['tit', 'ti', 'titus']],
+    ['57', '빌레몬서', '몬', ['몬', '빌레몬', '빌레몬서'], ['phm', 'philem', 'philemon']],
+    ['58', '히브리서', '히', ['히', '히브리', '히브리서'], ['heb', 'he', 'hebrews']],
+    ['59', '야고보서', '약', ['약', '야고보', '야고보서'], ['jas', 'jam', 'ja', 'james']],
+    ['60', '베드로전서', '벧전', ['벧전', '베드로전서'], ['1pe', '1pet', '1peter']],
+    ['61', '베드로후서', '벧후', ['벧후', '베드로후서'], ['2pe', '2pet', '2peter']],
+    ['62', '요한일서', '요일', ['요일', '요한일서', '요한1서'], ['1jn', '1john']],
+    ['63', '요한이서', '요이', ['요이', '요한이서', '요한2서'], ['2jn', '2john']],
+    ['64', '요한삼서', '요삼', ['요삼', '요한삼서', '요한3서'], ['3jn', '3john']],
+    ['65', '유다서', '유', ['유', '유다', '유다서'], ['jud', 'jude']],
+    ['66', '요한계시록', '계', ['계', '요한계시록', '계시록', '묵시록'], ['rev', 're', 'revelation', 'revelations', 'apocalypse']]
+  ];
+
+  const KO_MAP = new Map();
+  const EN_MAP = new Map();
+  const BOOK_INFO = {};
+  for (const [id, name, abbr, ko, en] of BOOK_TABLE) {
+    BOOK_INFO[id] = { id: id, name: name, abbr: abbr };
+    for (const a of ko) KO_MAP.set(a, id);
+    for (const a of en) EN_MAP.set(a, id);
+  }
+
+  /* 장절 형식 — 한글 약어(공백 허용) / 영문 약어 */
+  const KO_SIMPLE_RE = /^([\uac00-\ud7a3]{1,6})\s*(\d{1,3}):(\d{1,3})(?:\s*[-–—~]\s*\d{1,3})?\s+(.+)$/;
+  const EN_SIMPLE_RE = /^([0-9]?\s*[A-Za-z][A-Za-z.'’]*(?:\s+(?:of\s+)?[A-Za-z][A-Za-z.'’]*){0,2})\s+(\d{1,3}):(\d{1,3})(?:\s*[-–—~]\s*\d{1,3})?\s+(.+)$/;
+
+  function enKey(s) {
+    return s.toLowerCase().replace(/\./g, '').replace(/[\s'’]+/g, '');
+  }
+
+  /* ---------- 파일 인코딩 ---------- */
+  function decode(buffer) {
+    const u8 = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+    if (u8.length > 1 && u8[0] === 0xFF && u8[1] === 0xFE) {
+      try { return new TextDecoder('utf-16le').decode(u8.subarray(2)); } catch (e) {}
+    }
+    if (u8.length > 1 && u8[0] === 0xFE && u8[1] === 0xFF) {
+      try { return new TextDecoder('utf-16be').decode(u8.subarray(2)); } catch (e) {}
+    }
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(u8);
+    } catch (e) {
+      // UTF-8 이 아니면 EUC-KR(CP949) 로 다시 풉니다
+      try { return new TextDecoder('euc-kr').decode(u8); } catch (e2) {}
+      try { return new TextDecoder('cp949').decode(u8); } catch (e3) {}
+      return new TextDecoder('utf-8').decode(u8);
+    }
+  }
 
   const POETRY_CHAPTERS = {
     '18': [3, 41], '19': [1, 150], '20': [1, 31], '21': [1, 12],
@@ -39,7 +156,12 @@
   const SENT_END = ['.', '?', '!', '다', '요', '니', '오', '까', '죠', '"', "'", ')', ':'];
 
   function norm(s) {
-    return s.replace(/\u00a0/g, ' ').replace(/[ \t]{2,}/g, ' ').trim();
+    return s
+      .replace(/[\u201c\u201d\u2033]/g, '"')
+      .replace(/[\u2018\u2019\u2032]/g, "'")
+      .replace(/\u00a0/g, ' ')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
   }
 
   function splitTrailingParen(text) {
@@ -308,119 +430,92 @@
     else verse.t = verse.t.replace(/\s+$/, '') + ' ' + seg;
   }
 
-  /* ---------- 메인 ---------- */
-  function parse(raw) {
-    const lines = raw.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
-    const books = [];
-    let cur = null;
-    for (const ln of lines) {
-      if (!ln.trim()) continue;
-      let m = BOOK_RE.exec(ln);
-      if (m) {
-        cur = { id: m[1], abbr: m[2], name: m[3], nc: +m[4], ch: {} };
-        books.push(cur); continue;
-      }
-      if (/^\s*'/.test(ln) && /0:0 /.test(ln) && !BOOK_RE.test(ln)) {
-        const t = TITLE_RE.exec(ln);
-        if (t) {
-          cur = { id: '01', abbr: t[1], name: t[2], nc: +t[3], ch: {} };
-          books.push(cur); continue;
+  /* ---------- 한 책의 장·절 → 조판 블록 ---------- */
+  function buildBook(b) {
+    const bid = b.id;
+    const outChapters = [], outline = [];
+    let totalV = 0;
+    const chapNums = Object.keys(b.ch).map(Number).sort((a, z) => a - z);
+    for (const c of chapNums) {
+      const vsRaw = b.ch[c];
+      totalV += vsRaw.length;
+
+      // 각주 분리
+      const rawVerses = vsRaw.map(([v, text]) => {
+        const [body, paren] = splitTrailingParen(norm(text));
+        const fns = paren ? parseFootnotes(paren) : null;
+        return [v, body, fns || []];
+      });
+      const fnTable = [];
+      const defs = {};
+      for (const [v, , fns] of rawVerses) {
+        for (const [letter, t] of fns) {
+          fnTable.push([letter, t]);
+          (defs[letter] = defs[letter] || []).push([v, fnTable.length - 1]);
         }
       }
-      m = VERSE_RE.exec(ln);
-      if (m && cur) {
-        const c = +m[2], v = +m[3];
-        if (v === 0) continue;
-        (cur.ch[c] = cur.ch[c] || []).push([v, m[4] || '']);
-      }
-    }
-
-    const index = { version: 1, translation: '표준새번역', books: [] };
-    for (const b of books) {
-      const bid = b.id;
-      const outChapters = [], outline = [];
-      let totalV = 0;
-      const chapNums = Object.keys(b.ch).map(Number).sort((a, z) => a - z);
-      for (const c of chapNums) {
-        const vsRaw = b.ch[c];
-        totalV += vsRaw.length;
-
-        // 각주 분리
-        const rawVerses = vsRaw.map(([v, text]) => {
-          const [body, paren] = splitTrailingParen(norm(text));
-          const fns = paren ? parseFootnotes(paren) : null;
-          return [v, body, fns || []];
+      const letters = new Set(Object.keys(defs));
+      const cleaned = rawVerses.map(([v, body, fns]) => {
+        body = stripMarkers(body, letters).replace(/⟦([a-z])⟧/g, (mm, letter) => {
+          const cands = defs[letter];
+          if (!cands) return '';
+          let best = null;
+          for (const [dv, idx] of cands) { if (dv <= v) best = idx; else break; }
+          if (best === null) best = cands[0][1];
+          return '⟦' + best + '⟧';
         });
-        const fnTable = [];
-        const defs = {};
-        for (const [v, , fns] of rawVerses) {
-          for (const [letter, t] of fns) {
-            fnTable.push([letter, t]);
-            (defs[letter] = defs[letter] || []).push([v, fnTable.length - 1]);
+        return [v, body, fns];
+      });
+
+      const plain = cleaned.map(r => [r[0], r[1]]);
+      const docs = EPISTLES[bid] ? {} : findDocuments(plain);
+      const pieces = docParts(cleaned, docs);
+      let epiHead = [], epiClose = [];
+      if (EPISTLES[bid]) {
+        [epiHead, epiClose] = epistleSections(cleaned);
+        if (c !== 1) epiHead = [];
+      }
+
+      const blocks = [];
+      let curBlock = null, curVerse = null;
+      let firstHeadingDone = false, pendingStanza = false;
+
+      const newBlock = (kind, kw) => {
+        curBlock = Object.assign({ k: kind }, kw || {}, { vs: [] });
+        blocks.push(curBlock); curVerse = null; return curBlock;
+      };
+
+      cleaned.forEach(([v, text, fns], idx) => {
+        if ((epiHead.length && epiHead.indexOf(v) >= 0) || (epiClose.length && epiClose.indexOf(v) >= 0)) {
+          // 서신 인사·맺음 박스 — 소제목은 박스 밖에 남겨 개요에 살린다
+          for (const [kind, seg] of segmentVerse(text)) {
+            if (kind !== 'h') continue;
+            blocks.push({ k: 'h', l: 1, t: seg, v });
+            outline.push({ c, v, t: seg });
+            curBlock = null; curVerse = null;
           }
-        }
-        const letters = new Set(Object.keys(defs));
-        const cleaned = rawVerses.map(([v, body, fns]) => {
-          body = stripMarkers(body, letters).replace(/⟦([a-z])⟧/g, (mm, letter) => {
-            const cands = defs[letter];
-            if (!cands) return '';
-            let best = null;
-            for (const [dv, idx] of cands) { if (dv <= v) best = idx; else break; }
-            if (best === null) best = cands[0][1];
-            return '⟦' + best + '⟧';
-          });
-          return [v, body, fns];
-        });
-
-        const plain = cleaned.map(r => [r[0], r[1]]);
-        const docs = EPISTLES[bid] ? {} : findDocuments(plain);
-        const pieces = docParts(cleaned, docs);
-        let epiHead = [], epiClose = [];
-        if (EPISTLES[bid]) {
-          [epiHead, epiClose] = epistleSections(cleaned);
-          if (c !== 1) epiHead = [];
+          if (epiHead.length && v === epiHead[0]) newBlock('lt', { ttl: '서신 · 인사' });
+          else if (epiClose.length && v === epiClose[0]) newBlock('lt', { ttl: '서신 · 맺음' });
+          if (!curBlock || curBlock.k !== 'lt') newBlock('lt', { ttl: '서신' });
+          const bt = boxText(text);
+          const last = curBlock.vs[curBlock.vs.length - 1];
+          if (last && last.n === v) last.t += ' ' + bt;
+          else curBlock.vs.push({ n: v, t: bt });
+          return;
         }
 
-        const blocks = [];
-        let curBlock = null, curVerse = null;
-        let firstHeadingDone = false, pendingStanza = false;
-
-        const newBlock = (kind, kw) => {
-          curBlock = Object.assign({ k: kind }, kw || {}, { vs: [] });
-          blocks.push(curBlock); curVerse = null; return curBlock;
-        };
-
-        cleaned.forEach(([v, text, fns], idx) => {
-          if ((epiHead.length && epiHead.indexOf(v) >= 0) || (epiClose.length && epiClose.indexOf(v) >= 0)) {
-            // 서신 인사·맺음 박스 — 소제목은 박스 밖에 남겨 개요에 살린다
-            for (const [kind, seg] of segmentVerse(text)) {
-              if (kind !== 'h') continue;
-              blocks.push({ k: 'h', l: 1, t: seg, v });
-              outline.push({ c, v, t: seg });
-              curBlock = null; curVerse = null;
-            }
-            if (epiHead.length && v === epiHead[0]) newBlock('lt', { ttl: '서신 · 인사' });
-            else if (epiClose.length && v === epiClose[0]) newBlock('lt', { ttl: '서신 · 맺음' });
-            if (!curBlock || curBlock.k !== 'lt') newBlock('lt', { ttl: '서신' });
-            const bt = boxText(text);
+        for (const piece of pieces[idx]) {
+          // 문서 박스: 인용된 본문만
+          if (piece[0] === 'd') {
+            const did = piece[1], body = piece[2];
+            if (!curBlock || curBlock.lid !== did) newBlock('lt', { ttl: docs[did].ttl, lid: did });
+            const bt = boxText(body);
+            if (!bt) continue;
             const last = curBlock.vs[curBlock.vs.length - 1];
-            if (last && last.n === v) last.t += ' ' + bt;
+            if (last && last.n === v) last.t += '\n' + bt;
             else curBlock.vs.push({ n: v, t: bt });
-            return;
+            continue;
           }
-
-          for (const piece of pieces[idx]) {
-            // 문서 박스: 인용된 본문만
-            if (piece[0] === 'd') {
-              const did = piece[1], body = piece[2];
-              if (!curBlock || curBlock.lid !== did) newBlock('lt', { ttl: docs[did].ttl, lid: did });
-              const bt = boxText(body);
-              if (!bt) continue;
-              const last = curBlock.vs[curBlock.vs.length - 1];
-              if (last && last.n === v) last.t += '\n' + bt;
-              else curBlock.vs.push({ n: v, t: bt });
-              continue;
-            }
 
           for (const [kind, seg] of splitParagraphs(segmentVerse(piece[1]))) {
             if (kind === 'h') {
@@ -445,21 +540,151 @@
               else { curVerse = { n: v, t: seg }; curBlock.vs.push(curVerse); }
             }
           }
-          }
-        });
+        }
+      });
 
-        for (const bl of blocks) delete bl.lid;
-        outChapters.push({ n: c, b: blocks.filter(bl => (bl.vs && bl.vs.length) || bl.k === 'h'), fn: fnTable });
-      }
-      index.books.push({ id: bid, name: b.name, abbr: b.abbr, nc: b.nc, vs: totalV });
-      // 메모리 절약: 필요한 형태만 유지
-      b.out = { id: bid, name: b.name, abbr: b.abbr, nc: b.nc, outline, ch: outChapters };
+      for (const bl of blocks) delete bl.lid;
+      outChapters.push({ n: c, b: blocks.filter(bl => (bl.vs && bl.vs.length) || bl.k === 'h'), fn: fnTable });
     }
-
-    const outBooks = {};
-    for (const b of books) outBooks[b.id] = b.out;
-    return { index, books: outBooks };
+    return {
+      out: { id: bid, name: b.name, abbr: b.abbr, nc: b.nc, outline: outline, ch: outChapters },
+      totalV: totalV
+    };
   }
 
-  global.FLParse = { parse };
+  /* ---------- 책 목록 만들기 ----------
+     meta(내장 index.json 의 books)가 있으면 장르·소개글·한글 이름을 함께 붙입니다. */
+  function makeIndex(bookEntries, opts) {
+    const meta = opts.meta || {};
+    const books = bookEntries.map((b) => {
+      const m = meta[b.id] || {};
+      return {
+        id: b.id, name: b.name || m.name || b.id, abbr: b.abbr || m.abbr || '',
+        nc: b.nc, vs: b.totalV,
+        g: m.g || '', ov: m.ov || ''
+      };
+    });
+    return { version: 1, translation: opts.name || '사용자 본문', books: books };
+  }
+
+  /* ---------- 1) 책 머리말 형식 ---------- */
+  function parseLegacy(lines, opts) {
+    const books = [];
+    let cur = null;
+    for (const ln of lines) {
+      if (!ln.trim()) continue;
+      let m = BOOK_RE.exec(ln);
+      if (m) {
+        cur = { id: m[1], abbr: m[2], name: m[3], nc: +m[4], ch: {} };
+        books.push(cur); continue;
+      }
+      if (/^\s*'/.test(ln) && /0:0 /.test(ln) && !BOOK_RE.test(ln)) {
+        const t = TITLE_RE.exec(ln);
+        if (t) {
+          cur = { id: '01', abbr: t[1], name: t[2], nc: +t[3], ch: {} };
+          books.push(cur); continue;
+        }
+      }
+      m = VERSE_RE.exec(ln);
+      if (m && cur) {
+        const c = +m[2], v = +m[3];
+        if (v === 0) continue;
+        (cur.ch[c] = cur.ch[c] || []).push([v, m[4] || '']);
+      }
+    }
+    return finish(books, opts, 'book-header');
+  }
+
+  /* ---------- 2) 장절 형식 (창1:1 / Gen 1:1) ---------- */
+  function parseSimple(lines, opts) {
+    const map = {};               // id → {id,name,abbr,nc,ch:{},seen:{}}
+    let skipped = 0;
+    const samples = [];
+    for (const rawLn of lines) {
+      const ln = rawLn.trim();
+      if (!ln) continue;
+      let m = KO_SIMPLE_RE.exec(ln);
+      let bid = null;
+      let abbr = '';
+      if (m) {
+        abbr = m[1];
+        bid = KO_MAP.get(abbr) || null;
+      } else {
+        m = EN_SIMPLE_RE.exec(ln);
+        if (m) {
+          abbr = m[1].replace(/\s+/g, ' ').trim();
+          bid = EN_MAP.get(enKey(abbr)) || null;
+        }
+      }
+      if (!m || !bid) {
+        skipped++;
+        if (samples.length < 30) samples.push(ln.slice(0, 90));
+        continue;
+      }
+      const c = +m[2], v = +m[3];
+      if (!c || !v) { skipped++; continue; }
+      let bk = map[bid];
+      if (!bk) {
+        bk = map[bid] = { id: bid, name: BOOK_INFO[bid].name, abbr: BOOK_INFO[bid].abbr,
+                          short: abbr, nc: 0, ch: {}, seen: {} };
+      }
+      const key = c + ':' + v;
+      if (bk.seen[key]) continue;             // 같은 절이 두 번 나오면 처음 것만
+      bk.seen[key] = 1;
+      (bk.ch[c] = bk.ch[c] || []).push([v, m[4] || '']);
+      if (c > bk.nc) bk.nc = c;
+    }
+    const books = Object.keys(map)
+      .sort((a, z) => Number(a) - Number(z))
+      .map((id) => {
+        const bk = map[id];
+        delete bk.seen;
+        bk.name = BOOK_INFO[id].name;
+        bk.abbr = BOOK_INFO[id].abbr;
+        return bk;
+      });
+    const res = finish(books, opts, 'chapter-verse');
+    res.stats.skipped = skipped;
+    res.stats.samples = samples;
+    return res;
+  }
+
+  function finish(books, opts, format) {
+    const entries = [];
+    const outBooks = {};
+    let verses = 0;
+    for (const b of books) {
+      const { out, totalV } = buildBook(b);
+      verses += totalV;
+      entries.push({ id: b.id, name: b.name, abbr: b.abbr, nc: b.nc, totalV: totalV });
+      outBooks[b.id] = out;
+    }
+    const index = makeIndex(entries, opts);
+    index.stats = { format: format, books: entries.length, verses: verses, chapters:
+      entries.reduce((a, e) => a + e.nc, 0) };
+    return { index: index, books: outBooks, stats: index.stats };
+  }
+
+  /* ---------- 메인 ---------- */
+  function parse(raw, opts) {
+    opts = opts || {};
+    const text = String(raw == null ? '' : raw).replace(/^\uFEFF/, '');
+    const lines = text.split(/\r\n|\r|\n/);
+
+    // 어떤 형식인지 먼저 알아봅니다
+    let headers = 0, simple = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i];
+      if (!ln.trim()) continue;
+      if (BOOK_RE.test(ln)) { headers++; continue; }
+      if (simple < 50) {
+        const t = ln.trim();
+        if (KO_SIMPLE_RE.test(t) || EN_SIMPLE_RE.test(t)) simple++;
+      }
+    }
+    const legacy = headers >= 20 || (headers > 0 && simple < 20);
+    return legacy ? parseLegacy(lines, opts) : parseSimple(lines, opts);
+  }
+
+  global.FLParse = { parse, decode, BOOKS: BOOK_INFO, BOOK_TABLE: BOOK_TABLE };
 })(window);

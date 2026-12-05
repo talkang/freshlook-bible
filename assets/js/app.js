@@ -7,22 +7,43 @@
   const LS_SET = 'fl.settings.v1';
   const LS_THEME = 'fl.theme.v1';
   const LS_POS = 'fl.pos.v1';
-  const LS_CUSTOM = 'fl.custom.v1';
+  const LS_CUSTOM = 'fl.custom.v1';        // 옛 단일 본문 기록 (번역본으로 옮겨 옵니다)
+  const LS_TR = 'fl.tr.v1';                // { active: 번역본 id }
   const DB_NAME = 'fl-bible';
-  const DB_STORE = 'docs';
+  const DB_VER = 2;
+  const ST_DOCS = 'docs';                  // 옛 저장소 (마이그레이션용으로만 읽습니다)
+  const ST_TR = 'translations';            // 번역본 목록 (id → {id,name,index,…})
+  const ST_TRB = 'transbooks';             // 번역본별 책 ("id:책번호" → book)
+  const BUILTIN = 'builtin';               // 내장 새번역
 
   const S = {
     index: null,
-    books: {},          // id → book (내장 데이터 캐시)
+    books: {},          // "번역본id:책번호" → book (지금 불러온 책 캐시)
     bookId: '01',
     chap: 1,
     opts: { mode: 'all', fs: 17, fam: 'serif', lh: 1.95, fn: 1, xref: 1, tp: 1 },
-    custom: null,       // {index, books}
-    hasBuiltin: false,  // 서버에 내장 본문(data/)이 있는가
+    trId: BUILTIN,      // 지금 읽는 번역본
+    trList: [],         // [{id,name,books,verses,builtin}]
+    builtinIndex: null, // 내장 index.json
+    builtinName: '표준새번역',
+    builtinMeta: null,  // 내장 책 소개 (장르·개요) — 불러온 번역본에도 붙입니다
+    hasBuiltin: true,   // 내장 본문이 서버에 있는가
+    memTr: {},          // 저장소가 막힌 환경에서 이번 실행동안만 쓰는 번역본
+    pending: null,      // 이름 입력 대기 {parsed, file, renameId}
     installEvent: null,
     xref: null,         // {book:'66', chapters:{'1':[...]}, ...} 구약 연결 주석
     xrefCh: null        // 지금 장의 주석 항목
   };
+
+  function trName(id) {
+    const t = S.trList.find(x => x.id === id);
+    if (t) return t.name;
+    if (id === BUILTIN) return S.builtinName || '표준새번역';
+    return '';
+  }
+  function currentTr() {
+    return S.trList.find(x => x.id === S.trId) || null;
+  }
 
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -73,7 +94,7 @@
     const sub = $('#themeSub');
     if (sub) sub.textContent = light ? 'White Mode' : 'Dark Mode';
     const splash = $('#splashSub');
-    if (splash) splash.textContent = '표준새번역 · ' + (light ? 'WHITE MODE' : 'DARK MODE');
+    if (splash) splash.textContent = (trName(S.trId) || '표준새번역') + ' · ' + (light ? 'WHITE MODE' : 'DARK MODE');
     $$('#seg-theme button').forEach(b =>
       b.classList.toggle('on', b.dataset.v === (light ? 'light' : 'dark')));
 
@@ -88,73 +109,118 @@
     toast(next === 'light' ? '화이트 모드' : '다크 모드');
   }
 
-  /* IndexedDB (불러온 본문 보관) */
+  /* IndexedDB — 번역본 목록·번역본별 책 보관
+     v1 의 'docs' 저장소(옛 단일 본문)는 그대로 두고, v2 에서 두 저장소를 더 만듭니다. */
   function idb() {
     return new Promise((res, rej) => {
-      const r = indexedDB.open(DB_NAME, 1);
-      r.onupgradeneeded = () => { r.result.createObjectStore(DB_STORE); };
+      const r = indexedDB.open(DB_NAME, DB_VER);
+      r.onupgradeneeded = () => {
+        const db = r.result;
+        if (!db.objectStoreNames.contains(ST_DOCS)) db.createObjectStore(ST_DOCS);
+        if (!db.objectStoreNames.contains(ST_TR)) db.createObjectStore(ST_TR);
+        if (!db.objectStoreNames.contains(ST_TRB)) db.createObjectStore(ST_TRB);
+      };
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
     });
   }
-  async function idbSet(key, val) {
+  async function idbSet(store, key, val) {
     const db = await idb();
     return new Promise((res, rej) => {
-      const tx = db.transaction(DB_STORE, 'readwrite');
-      tx.objectStore(DB_STORE).put(val, key);
+      const tx = db.transaction(store, 'readwrite');
+      tx.objectStore(store).put(val, key);
       tx.oncomplete = () => res();
       tx.onerror = () => rej(tx.error);
     });
   }
-  async function idbGet(key) {
+  async function idbGet(store, key) {
     const db = await idb();
     return new Promise((res, rej) => {
-      const tx = db.transaction(DB_STORE, 'readonly');
-      const req = tx.objectStore(DB_STORE).get(key);
+      const tx = db.transaction(store, 'readonly');
+      const req = tx.objectStore(store).get(key);
       req.onsuccess = () => res(req.result);
       req.onerror = () => rej(req.error);
     });
   }
-  async function idbDel(key) {
+  async function idbDel(store, key) {
     const db = await idb();
     return new Promise((res) => {
-      const tx = db.transaction(DB_STORE, 'readwrite');
-      tx.objectStore(DB_STORE).delete(key);
+      const tx = db.transaction(store, 'readwrite');
+      tx.objectStore(store).delete(key);
       tx.oncomplete = () => res();
+      tx.onerror = () => res();
+    });
+  }
+  async function idbAll(store) {
+    const db = await idb();
+    return new Promise((res) => {
+      const tx = db.transaction(store, 'readonly');
+      const req = tx.objectStore(store).getAll();
+      req.onsuccess = () => res(req.result || []);
+      req.onerror = () => res([]);
+    });
+  }
+  async function idbDelPrefix(store, prefix) {
+    const db = await idb();
+    return new Promise((res) => {
+      const tx = db.transaction(store, 'readwrite');
+      const st = tx.objectStore(store);
+      const req = st.openKeyCursor(IDBKeyRange.bound(prefix, prefix + '\uffff'));
+      req.onsuccess = () => {
+        const cur = req.result;
+        if (!cur) return;
+        st.delete(cur.key);
+        cur.continue();
+      };
+      tx.oncomplete = () => res();
+      tx.onerror = () => res();
     });
   }
 
-  /* ---------------- 데이터 ---------------- */
-  async function loadIndex() {
-    if (S.custom) { S.index = S.custom.index; return; }
-    const r = await fetch('data/index.json');
-    if (!r.ok) throw new Error('index ' + r.status);
-    S.index = await r.json();
+  /* ---------------- 데이터 ----------------
+     내장 새번역은 data/ 에서, 불러온 번역본은 IndexedDB 에서 책 하나씩 읽습니다. */
+  async function loadBuiltinMeta() {
+    if (S.builtinMeta) return S.builtinMeta;
+    try {
+      const r = await fetch('data/index.json');
+      if (r.ok) {
+        const d = await r.json();
+        if (d && Array.isArray(d.books) && d.books.length) {
+          S.builtinIndex = d;
+          S.builtinName = d.translation || '표준새번역';
+          const map = {};
+          for (const b of d.books) map[b.id] = b;
+          S.builtinMeta = map;
+        }
+      }
+    } catch (e) {}
+    return S.builtinMeta;
   }
 
-  /* 서버에 내장 본문(data/)이 실려 있는지 확인합니다.
-     본문 없이 앱 껍데기만 배포된 경우(공개 저장소)에는 조용히 false 를 돌려줍니다. */
-  async function detectBuiltin() {
-    try {
-      const r = await fetch('data/index.json', { cache: 'no-store' });
-      if (!r.ok) return false;
-      const idx = await r.json();
-      if (!idx || !Array.isArray(idx.books) || !idx.books.length) return false;
-      const first = idx.books[0].id;
-      const b = await fetch('data/books/' + first + '.json', { cache: 'no-store' });
-      if (!b.ok) return false;
-      S.index = idx;
-      return true;
-    } catch (e) { return false; }
+  async function loadIndex() {
+    if (S.trId === BUILTIN) {
+      if (!S.hasBuiltin) { S.index = null; return; }
+      await loadBuiltinMeta();
+      S.index = S.builtinIndex || null;
+      return;
+    }
+    const t = currentTr() || await idbGet(ST_TR, S.trId);
+    S.index = (t && t.index) || null;
   }
 
   async function getBook(id) {
-    if (S.custom) return S.custom.books[id];
-    if (S.books[id]) return S.books[id];
-    const r = await fetch('data/books/' + id + '.json');
-    if (!r.ok) throw new Error('book ' + r.status);
-    const b = await r.json();
-    S.books[id] = b;
+    const key = S.trId + ':' + id;
+    if (S.books[key]) return S.books[key];
+    let b = null;
+    const mem = S.memTr[S.trId];
+    if (mem && mem.books && mem.books[id]) b = mem.books[id];
+    else if (S.trId === BUILTIN) {
+      const r = await fetch('data/books/' + id + '.json');
+      b = await r.json();
+    } else {
+      b = await idbGet(ST_TRB, key);
+    }
+    if (b) S.books[key] = b;
     return b;
   }
 
@@ -163,12 +229,11 @@
   }
 
   /* ---------------- 구약 연결 주석 (저작권 없는 자체 정리 자료) ----------------
-     앱 껍데기에는 성경 본문이 없지만, 이 주석은 우리가 직접 쓴 메타데이터라서
-     사용자가 나중에 자기 TXT를 불러오면 요한계시록에서 바로 뜨도록 함께 배포합니다. */
+     앱 본문(data/books)과 따로 두고, 요한계시록을 열 때 한 번만 받아 둡니다. */
   async function loadXref(bookId) {
     if (bookId !== '66') return null;     // 지금은 요한계시록 주석만 있습니다
     if (S.xref && S.xref.book === bookId) return S.xref;
-    if (S.xrefTried && S.xrefTried[bookId]) return null;
+    if (S.xrefTried && S.xrefTried[bookId]) return S.xref && S.xref.book === bookId ? S.xref : null;
     S.xrefTried = S.xrefTried || {};
     S.xrefTried[bookId] = true;
     try {
@@ -211,10 +276,13 @@
 
   async function go(bookId, chap, opts) {
     opts = opts || {};
-    if (!S.index) return;
+    if (!S.index || !S.index.books || !S.index.books.length) {
+      toast(opts.notice || '먼저 성경 TXT를 불러와 주세요');
+      return;
+    }
     S.bookId = bookId;
     S.chap = chap;
-    let book;
+    let book = null;
     try { book = await getBook(bookId); } catch (e) { book = null; }
     if (!book) { toast('본문을 불러오지 못했습니다'); return; }
     S.book = book;
@@ -249,7 +317,7 @@
       '<div class="chap-head">' +
         '<div class="eyebrow">' + esc(book.name) + '</div>' +
         '<h1>' + chap + '</h1>' +
-        '<div class="meta">총 ' + book.nc + '장' +
+        '<div class="meta">' + esc(trName(S.trId) || '표준새번역') + ' · ' + book.nc + '장' +
           (secCount ? ' · 소제목 ' + secCount + '개' : '') +
           (xrItems ? '<button type="button" class="xr-open" id="xrOpen">✦ 구약 연결 ' +
             xrItems.length + '항목</button>' : '') +
@@ -271,6 +339,7 @@
     prefetchNeighbors();
   }
 
+  /* 절 번호에 id — 검색·구약 구절 링크에서 그 절로 바로 갑니다 */
   function stampIds() {
     $$('#chapter sup.vn').forEach(el => {
       const n = (el.textContent || '').trim();
@@ -320,7 +389,7 @@
     if (i < 0) return;
     [i - 1, i + 1].forEach(k => {
       const b = S.index.books[k];
-      if (b && !S.custom && !S.books[b.id]) getBook(b.id).catch(() => {});
+      if (b && !S.books[S.trId + ':' + b.id]) getBook(b.id).catch(() => {});
     });
   }
 
@@ -363,6 +432,20 @@
   }
 
   /* ---------------- 목차 ---------------- */
+  function renderBookGrid(testament) {
+    if (!S.index || !S.index.books || !S.index.books.length) {
+      $('#bookgrid').innerHTML = '<div class="empty">성경 TXT를 불러오면 66권 목차가 나타납니다</div>';
+      return;
+    }
+    const books = S.index.books.filter(b => (testament === 'ot' ? +b.id <= 39 : +b.id >= 40));
+    $('#bookgrid').innerHTML = books.map(b =>
+      '<button data-book="' + b.id + '" class="' + (b.id === S.bookId ? 'on' : '') + '">' +
+      esc(b.name) + '</button>').join('');
+    $$('#bookgrid button').forEach(btn => {
+      btn.onclick = () => showChapters(btn.dataset.book);
+    });
+  }
+
   /* ---------------- 토라포션 탭 ---------------- */
   function hideTorahPanel() {
     const p = $('#torahPanel');
@@ -401,20 +484,6 @@
     $('#torahSub').textContent = 'PARASHA ' + p.n + ' / 54';
     $('#torahBody').innerHTML = FLTorah.detailHtml(n);
     openSheet('sheet-torah');
-  }
-
-  function renderBookGrid(testament) {
-    if (!S.index) {
-      $('#bookgrid').innerHTML = '<div class="empty">성경 TXT를 불러오면 66권 목차가 나타납니다</div>';
-      return;
-    }
-    const books = S.index.books.filter(b => (testament === 'ot' ? +b.id <= 39 : +b.id >= 40));
-    $('#bookgrid').innerHTML = books.map(b =>
-      '<button data-book="' + b.id + '" class="' + (b.id === S.bookId ? 'on' : '') + '">' +
-      esc(b.name) + '</button>').join('');
-    $$('#bookgrid button').forEach(btn => {
-      btn.onclick = () => showChapters(btn.dataset.book);
-    });
   }
 
   function showChapters(bookId) {
@@ -560,45 +629,274 @@
     });
   }
 
-  /* ---------------- TXT 불러오기 ---------------- */
-  async function importTxt(file) {
-    const text = await file.text();
-    toast('본문을 읽는 중…');
-    let parsed;
-    try { parsed = FLParse.parse(text); } catch (e) { toast('파일을 해석하지 못했습니다'); return; }
-    const n = parsed.index.books.length;
-    if (n < 20) { toast('성경 TXT 형식이 아닌 것 같습니다 (책 ' + n + '권)'); return; }
-    const total = parsed.index.books.reduce((a, b) => a + b.vs, 0);
-    S.custom = parsed;
-    try {
-      await idbSet('custom', parsed);
-      localStorage.setItem(LS_CUSTOM, JSON.stringify({ name: file.name, books: n, verses: total, at: Date.now() }));
-    } catch (e) { toast('저장 공간이 부족합니다'); }
-    $('#row-reset').style.display = 'flex';
-    $('#customName').textContent = file.name + ' · ' + n + '권 ' + total.toLocaleString() + '절';
-    await loadIndex();
-    hideWelcome();
-    renderBookGrid('ot');
-    await go('01', 1);
-    toast(n + '권 ' + total.toLocaleString() + '절을 불러왔습니다');
+  /* ---------------- 번역본 (여러 TXT 저장 · 전환) ----------------
+     · 내장 새번역(BUILTIN)은 data/ 에서 읽고,
+     · 불러온 번역본은 IndexedDB 에 책별로 나누어 저장합니다.
+     · 번역본을 바꾸면 읽던 책·장 자리를 그대로 두고 본문만 갈아끼웁니다. */
+  function suggestName(fname) {
+    let s = String(fname || '').replace(/\.[a-z0-9]{1,5}$/i, '');
+    s = s.replace(/[-_ ]?[0-9a-f]{8,}$/i, '');      // 내려받은 파일에 붙는 해시
+    s = s.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return s || '내 성경';
   }
 
-  async function resetCustom() {
-    S.custom = null;
-    try { await idbDel('custom'); } catch (e) {}
-    try { localStorage.removeItem(LS_CUSTOM); } catch (e) {}
-    $('#row-reset').style.display = 'none';
-    if (!S.hasBuiltin) {
-      S.index = null;
-      S.books = {};
-      try { localStorage.removeItem(LS_POS); } catch (e) {}
-      showWelcome();
-      toast('불러온 본문을 지웠습니다');
+  function sortTrList() {
+    S.trList.sort((a, b) => {
+      if (!!a.builtin !== !!b.builtin) return a.builtin ? -1 : 1;
+      return (a.at || 0) - (b.at || 0);
+    });
+  }
+
+  async function loadTrList() {
+    let list = [];
+    try { list = await idbAll(ST_TR); } catch (e) { list = []; }
+    list = list.filter(t => t && t.id && t.index && Array.isArray(t.index.books));
+    if (S.hasBuiltin) {
+      const bi = await loadBuiltinMeta();
+      const books = bi ? Object.keys(bi).length : 66;
+      list.unshift({ id: BUILTIN, name: S.builtinName || '표준새번역', builtin: true,
+                     books: books, verses: (S.builtinIndex ? S.builtinIndex.books.reduce((a, b) => a + (b.vs || 0), 0) : 0) });
+    } else {
+      list = list.filter(t => t.id !== BUILTIN);
+    }
+    S.trList = list;
+    sortTrList();
+    return list;
+  }
+
+  function trSummary(t) {
+    const bits = [];
+    if (t.books) bits.push(t.books + '권');
+    if (t.verses) bits.push(t.verses.toLocaleString() + '절');
+    if (t.format === 'chapter-verse') bits.push('장절 형식');
+    return bits.join(' · ');
+  }
+
+  function trRowHtml(t, ctx) {
+    const on = t.id === S.trId;
+    return '<div class="trrow' + (on ? ' on' : '') + '">' +
+      '<button type="button" class="trpick" data-trpick="' + esc(t.id) + '" aria-pressed="' + on + '">' +
+        '<span class="trdot" aria-hidden="true">' + (on ? '✓' : '') + '</span>' +
+        '<span class="trtxt"><span class="trnm">' + esc(t.name) + '</span>' +
+        '<span class="trmeta">' + (t.builtin ? '내장 본문 · ' : '') + esc(trSummary(t)) + '</span></span>' +
+      '</button>' +
+      (t.builtin || ctx === 'quick' ? '' :
+        '<button type="button" class="trx" data-trren="' + esc(t.id) + '" title="이름 바꾸기" aria-label="' + esc(t.name) + ' 이름 바꾸기">✎</button>' +
+        '<button type="button" class="trx" data-trdel="' + esc(t.id) + '" title="지우기" aria-label="' + esc(t.name) + ' 지우기">✕</button>') +
+      '</div>';
+  }
+
+  function renderTrList() {
+    const list = S.trList;
+    const empty = '<div class="empty">불러온 번역본이 없습니다</div>';
+    const box = $('#trList');
+    if (box) box.innerHTML = list.length ? list.map(t => trRowHtml(t, 'manage')).join('') : empty;
+    const quick = $('#trQuick');
+    if (quick) quick.innerHTML = list.length ? list.map(t => trRowHtml(t, 'quick')).join('') : empty;
+  }
+
+  function updateTrUI() {
+    const name = trName(S.trId) || '본문 없음';
+    const btn = $('#btn-tr');
+    if (btn) {
+      btn.hidden = S.trList.length < 2 || !S.index;
+      const tx = $('#btn-tr-tx');
+      if (tx) tx.textContent = name;
+      btn.title = '번역본 바꾸기 — 지금 ' + name;
+      btn.setAttribute('aria-label', '번역본 바꾸기, 지금 ' + name);
+    }
+    renderTrList();
+    const legend = $('#trNow');
+    if (legend) legend.textContent = name;
+  }
+
+  /* 번역본 전환 — 읽던 책·장 자리를 그대로 유지합니다 */
+  async function activateTranslation(id, opts) {
+    opts = opts || {};
+    if (id === S.trId && !opts.force) { updateTrUI(); return; }
+    const pos = { b: S.bookId, c: S.chap, y: window.scrollY };
+    S.trId = id;
+    S.index = null;
+    S.books = {};
+    try { localStorage.setItem(LS_TR, JSON.stringify({ active: id })); } catch (e) {}
+    await loadIndex();
+    updateTrUI();
+    if (!S.index || !S.index.books || !S.index.books.length) { showWelcome(); return; }
+    hideWelcome();
+    const meta = bookMeta(pos.b) || S.index.books[0];
+    const c = Math.max(1, Math.min(pos.c || 1, meta.nc || 1));
+    await go(meta.id, c, { y: pos.y });
+    const tab = ($('.tabs button.on') || {}).dataset;
+    renderBookGrid(tab && tab.testament === 'nt' ? 'nt' : 'ot');
+  }
+
+  /* 파일 → 파싱 → 이름 확인 → 저장 */
+  async function pickTxtFile(file) {
+    if (!file) return;
+    toast('본문을 읽는 중…');
+    let parsed = null;
+    const t0 = Date.now();
+    try {
+      const buf = await file.arrayBuffer();
+      const text = FLParse.decode(buf);
+      await new Promise(r => setTimeout(r, 20));
+      parsed = FLParse.parse(text, { name: suggestName(file.name), meta: S.builtinMeta || {} });
+    } catch (e) {
+      toast('파일을 해석하지 못했습니다');
       return;
     }
-    await loadIndex();
-    await go('01', 1);
-    toast('내장 본문으로 되돌렸습니다');
+    const n = parsed.index.books.length;
+    if (n < 20) { toast('성경 TXT 형식이 아닌 것 같습니다 (책 ' + n + '권)'); return; }
+    S.pending = { parsed: parsed, file: file, ms: Date.now() - t0 };
+    openTrNameSheet(suggestName(file.name), parsed, file);
+  }
+
+  function openTrNameSheet(name, parsed, file) {
+    const input = $('#trName');
+    if (input) input.value = name;
+    const info = $('#trInfo');
+    if (info) {
+      const total = parsed.index.books.reduce((a, b) => a + b.vs, 0);
+      info.textContent = (file ? file.name + ' · ' : '') + parsed.index.books.length + '권 ' +
+        (parsed.stats.chapters || '') + '장 ' + total.toLocaleString() + '절';
+    }
+    const ok = $('#trNameOk');
+    if (ok) ok.textContent = S.pending && S.pending.renameId ? '이름 바꾸기' : '추가하기';
+    const ttl = $('#trNameTitle');
+    if (ttl) ttl.textContent = S.pending && S.pending.renameId ? '번역본 이름 바꾸기' : '번역본 추가';
+    openSheet('sheet-trname');
+    setTimeout(() => { if (input) { input.focus(); input.select(); } }, 260);
+  }
+
+  async function saveTranslation(parsed, name) {
+    const id = 'tr' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+    const books = parsed.index.books;
+    const total = books.reduce((a, b) => a + b.vs, 0);
+    const meta = {
+      id: id, name: name, at: Date.now(),
+      books: books.length, verses: total, chapters: parsed.stats.chapters || 0,
+      format: parsed.stats.format || '', index: parsed.index
+    };
+    let stored = true;
+    try {
+      await idbSet(ST_TR, id, meta);
+      let i = 0;
+      for (const bm of books) {
+        await idbSet(ST_TRB, id + ':' + bm.id, parsed.books[bm.id]);
+        i++;
+        if (i % 8 === 0) toast('저장 중… ' + i + '/' + books.length + '권');
+      }
+    } catch (e) {
+      stored = false;
+    }
+    if (!stored) {
+      // 저장소가 막혔거나 공간이 부족한 경우 — 이번 실행 동안만 쓸 수 있게
+      S.memTr[id] = { meta: meta, books: parsed.books };
+    }
+    S.trList = S.trList.filter(t => t.id !== id).concat([meta]);
+    sortTrList();
+    await activateTranslation(id, { force: true });
+    toast(stored
+      ? name + ' · ' + books.length + '권 ' + total.toLocaleString() + '절을 저장했습니다'
+      : name + ' 불러옴 (저장 공간이 없어 이번 실행에만 적용)');
+    return stored;
+  }
+
+  async function renameTranslation(id, name) {
+    const t = S.trList.find(x => x.id === id);
+    if (!t || t.builtin) return;
+    t.name = name;
+    try {
+      const rec = await idbGet(ST_TR, id) || {};
+      rec.name = name;
+      await idbSet(ST_TR, id, rec);
+    } catch (e) {}
+    updateTrUI();
+    toast('이름을 “' + name + '”(으)로 바꿨습니다');
+  }
+
+  async function deleteTranslation(id) {
+    const t = S.trList.find(x => x.id === id);
+    if (!t || t.builtin) return;
+    if (!window.confirm('“' + t.name + '” 번역본을 이 기기에서 지울까요?\n(가진 TXT 파일은 그대로 있고, 언제든 다시 불러올 수 있습니다.)')) return;
+    try { await idbDel(ST_TR, id); } catch (e) {}
+    try { await idbDelPrefix(ST_TRB, id + ':'); } catch (e) {}
+    delete S.memTr[id];
+    S.trList = S.trList.filter(x => x.id !== id);
+    if (S.trId === id) {
+      const next = S.trList.find(x => x.id === BUILTIN) || S.trList[0];
+      if (next) { S.trId = ''; await activateTranslation(next.id, { force: true }); }
+      else { S.trId = ''; S.index = null; updateTrUI(); showWelcome(); }
+    } else {
+      updateTrUI();
+    }
+    toast('번역본을 지웠습니다');
+  }
+
+  function bindTrButtons(root) {
+    if (!root) return;
+    root.addEventListener('click', (e) => {
+      const pick = e.target.closest('[data-trpick]');
+      if (pick) {
+        const id = pick.dataset.trpick;
+        closeSheets();
+        if (id !== S.trId) activateTranslation(id);
+        return;
+      }
+      const ren = e.target.closest('[data-trren]');
+      if (ren) {
+        const t = S.trList.find(x => x.id === ren.dataset.trren);
+        if (!t) return;
+        S.pending = { renameId: t.id };
+        openTrNameSheet(t.name, { index: { books: [] }, stats: {} });
+        const info = $('#trInfo');
+        if (info) info.textContent = '이 기기에 저장된 번역본의 이름만 바꿉니다';
+        return;
+      }
+      const del = e.target.closest('[data-trdel]');
+      if (del) deleteTranslation(del.dataset.trdel);
+    });
+  }
+
+  /* 옛 단일 본문(localStorage + IndexedDB 'custom')을 첫 번역본으로 옮깁니다 */
+  async function migrateLegacy() {
+    let old = null;
+    try { old = await idbGet(ST_DOCS, 'custom'); } catch (e) { return; }
+    if (!old || !old.index || !old.books) return;
+    let fname = '';
+    try { fname = (JSON.parse(localStorage.getItem(LS_CUSTOM) || '{}') || {}).name || ''; } catch (e) {}
+    const name = suggestName(fname) || '내가 불러온 본문';
+    const id = 'tr-old';
+    const index = old.index;
+    const meta = { id: id, name: name, at: Date.now() - 1, books: (index.books || []).length,
+      verses: (index.books || []).reduce((a, b) => a + (b.vs || 0), 0), index: index,
+      format: index.stats ? index.stats.format : '' };
+    try {
+      await idbSet(ST_TR, id, meta);
+      for (const bid of Object.keys(old.books)) await idbSet(ST_TRB, id + ':' + bid, old.books[bid]);
+      try { localStorage.setItem(LS_TR, JSON.stringify({ active: id })); } catch (e) {}
+      await idbDel(ST_DOCS, 'custom');
+      localStorage.removeItem(LS_CUSTOM);
+    } catch (e) {}
+  }
+
+  /* ---------------- 시작 화면 (본문 없이 배포된 경우) ---------------- */
+  function showWelcome() {
+    document.body.classList.add('no-text');
+    const w = $('#welcome');
+    if (w) w.hidden = false;
+    const ch = $('#chapter');
+    if (ch) ch.innerHTML = '';
+    const tb = $('#topBook');
+    if (tb) tb.textContent = '성경';
+    const tc = $('#topChap');
+    if (tc) tc.textContent = 'TXT';
+  }
+
+  function hideWelcome() {
+    document.body.classList.remove('no-text');
+    const w = $('#welcome');
+    if (w) w.hidden = true;
   }
 
   /* ---------------- 기타 ---------------- */
@@ -764,25 +1062,6 @@
     $('#progressbar').style.width = (p * 100).toFixed(1) + '%';
   }
 
-  /* ---------------- 시작 화면 (본문 없이 배포된 경우) ---------------- */
-  function showWelcome() {
-    document.body.classList.add('no-text');
-    const w = $('#welcome');
-    if (w) w.hidden = false;
-    const ch = $('#chapter');
-    if (ch) ch.innerHTML = '';
-    const tb = $('#topBook');
-    if (tb) tb.textContent = '새번역';
-    const tc = $('#topChap');
-    if (tc) tc.textContent = '바이블';
-  }
-
-  function hideWelcome() {
-    document.body.classList.remove('no-text');
-    const w = $('#welcome');
-    if (w) w.hidden = true;
-  }
-
   /* ---------------- 초기화 ---------------- */
   async function init() {
     loadSettings();
@@ -790,43 +1069,34 @@
     applyTheme(readTheme(), false);
     renderLegend();
 
-    // 불러온 본문 복원
-    try {
-      const saved = localStorage.getItem(LS_CUSTOM);
-      if (saved) {
-        const custom = await idbGet('custom');
-        if (custom && custom.index && custom.books) {
-          S.custom = custom;
-          $('#row-reset').style.display = 'flex';
-          const info = JSON.parse(saved);
-          $('#customName').textContent = info.name + ' · ' + info.books + '권 ' + info.verses.toLocaleString() + '절';
-        }
-      }
-    } catch (e) {}
+    // 내장 본문이 서버에 있는지 확인하고, 옛 단일 본문이 있으면 번역본으로 옮깁니다
+    await loadBuiltinMeta();
+    S.hasBuiltin = !!S.builtinMeta;
+    try { await migrateLegacy(); } catch (e) {}
+    await loadTrList();
 
-    if (S.custom) {
-      S.hasBuiltin = false;
-      try { await loadIndex(); } catch (e) {}
-    } else {
-      S.hasBuiltin = await detectBuiltin();
+    // 마지막에 읽던 번역본
+    let active = '';
+    try { active = (JSON.parse(localStorage.getItem(LS_TR) || 'null') || {}).active || ''; } catch (e) {}
+    if (!S.trList.some(t => t.id === active)) {
+      active = S.trList.length ? S.trList[0].id : '';
     }
+    S.trId = active;
+    S.books = {};
+    await loadIndex();
+    updateTrUI();
 
-    // ‘내장 본문으로 되돌리기’ 문구 — 내장 본문이 없으면 ‘지우기’
-    const resetLab = $('#row-reset .lab');
-    if (resetLab) resetLab.textContent = S.hasBuiltin ? '내장 본문으로 되돌리기' : '불러온 본문 지우기';
-
-    if (!S.index) {
-      showWelcome();
-    } else {
-      let pos = null;
-      try { pos = JSON.parse(localStorage.getItem(LS_POS) || 'null'); } catch (e) {}
-      const first = (S.index.books && S.index.books[0]) || { id: '01', nc: 50 };
+    let pos = null;
+    try { pos = JSON.parse(localStorage.getItem(LS_POS) || 'null'); } catch (e) {}
+    if (S.index && S.index.books && S.index.books.length) {
+      const first = S.index.books[0];
       const bid = pos && bookMeta(pos.b) ? pos.b : first.id;
       const c = pos && pos.c ? pos.c : 1;
-      await go(bid, c, { y: pos ? pos.y : 0 });
+      await go(bid, Math.max(1, Math.min(c, (bookMeta(bid) || first).nc || 1)), { y: pos ? pos.y : 0 });
       renderBookGrid('ot');
+    } else {
+      showWelcome();
     }
-
     setTimeout(() => $('#splash').classList.add('off'), 260);
 
     // 이벤트
@@ -892,7 +1162,6 @@
       if (tp) { openTorahSheet(Number(tp.dataset.tp)); return; }
       const jump = e.target.closest('[data-jump]');
       if (jump) {
-        if (!S.index) { toast('먼저 내 성경 TXT를 불러와야 그 본문으로 갈 수 있습니다'); return; }
         const p = String(jump.dataset.jump).split('|');
         closeSheets();
         go(p[0], +p[1], { verse: +p[2] });
@@ -913,16 +1182,47 @@
     $('#searchGo').onclick = () => runSearch(si.value);
     si.addEventListener('keydown', e => { if (e.key === 'Enter') { si.blur(); runSearch(si.value); } });
 
-    // 파일 불러오기
-    $('#btn-import').onclick = () => $('#file-input').click();
-    const btnImportMain = $('#btn-import-main');
-    if (btnImportMain) btnImportMain.onclick = () => $('#file-input').click();
-    $('#file-input').onchange = (e) => {
+    // 파일 불러오기 (번역본 추가)
+    const fileInput = $('#file-input');
+    const openFile = () => fileInput.click();
+    if ($('#btn-import')) $('#btn-import').onclick = openFile;
+    if ($('#btn-add-tr')) $('#btn-add-tr').onclick = openFile;
+    if ($('#btn-import-main')) $('#btn-import-main').onclick = openFile;
+    fileInput.onchange = (e) => {
       const f = e.target.files && e.target.files[0];
-      if (f) importTxt(f);
       e.target.value = '';
+      if (f) pickTxtFile(f);
     };
-    $('#btn-reset').onclick = resetCustom;
+
+    // 번역본 이름 시트
+    const nameOk = $('#trNameOk');
+    if (nameOk) nameOk.onclick = async () => {
+      const input = $('#trName');
+      const name = (input ? input.value : '').trim() || '내 성경';
+      const p = S.pending;
+      S.pending = null;
+      closeSheets();
+      if (!p) return;
+      if (p.renameId) await renameTranslation(p.renameId, name);
+      else await saveTranslation(p.parsed, name);
+    };
+    if ($('#trName')) $('#trName').addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); if ($('#trNameOk')) $('#trNameOk').click(); }
+    });
+    if ($('#trNameCancel')) $('#trNameCancel').onclick = () => { S.pending = null; closeSheets(); };
+
+    // 빠른 전환 칩 · 번역본 관리
+    if ($('#btn-tr')) $('#btn-tr').onclick = () => { renderTrList(); openSheet('sheet-version'); };
+    if ($('#btn-tr-manage')) $('#btn-tr-manage').onclick = () => {
+      closeSheets();
+      setTimeout(() => {
+        openSheet('sheet-settings');
+        const sec = $('#trSection');
+        if (sec) sec.scrollIntoView({ block: 'start' });
+      }, 120);
+    };
+    bindTrButtons($('#trList'));
+    bindTrButtons($('#trQuick'));
 
     // 출력 / PDF (여백성경 조판)
     $('#btn-print').onclick = () => {

@@ -29,10 +29,13 @@
 
 <header class="bar">
   <button class="icon" id="btn-menu" aria-label="책 선택">☰</button>
-  <button class="title" id="btn-overview" aria-label="책 개요">
-    <span class="bname" id="topBook">창세기</span>
-    <span class="chnum" id="topChap">1</span>
-  </button>
+  <div class="titlewrap">
+    <button class="title" id="btn-overview" aria-label="책 개요">
+      <span class="bname" id="topBook">창세기</span>
+      <span class="chnum" id="topChap">1</span>
+    </button>
+    <button class="trtag" id="btn-tr" type="button" hidden><span id="btn-tr-tx">내 본문</span><i aria-hidden="true">▾</i></button>
+  </div>
   <div class="right">
     <button class="chipbtn" id="btn-theme" type="button" aria-label="화이트 모드로 전환" aria-pressed="false" title="화이트 모드로 전환"><span class="tglyph" aria-hidden="true">☀</span><span id="btn-theme-tx">화이트</span></button>
     <button class="chipbtn" id="btn-mode" data-mode="all">전체 색상</button>
@@ -48,7 +51,7 @@
       <div class="wl-eyebrow">레마 바이블 · KOREAN BIBLE PWA</div>
       <h1 class="wl-title">내 성경 TXT로 읽는<br>레마 바이블</h1>
       <p class="wl-lead">이 앱은 성경 본문을 담고 있지 않습니다. 가지고 있는 성경 TXT 파일을 한 번 불러오면 66권 전체를 대화·시·편지 조판과 8색 색상 코드로 읽고, 검색하고, 인쇄하거나 PDF로 저장할 수 있습니다. 요한계시록에는 구약 연결 주석 293항목이 함께 들어 있습니다.</p>
-      <button class="wl-import" id="btn-import-main">📄 내 새번역 TXT 파일 불러오기</button>
+      <button class="wl-import" id="btn-import-main">📄 내 성경 TXT 파일 불러오기</button>
       <p class="wl-note">불러온 본문은 <b>이 기기의 브라우저 저장소</b>에만 저장되고 어디로도 전송되지 않습니다. 한 번 불러오면 인터넷 없이도 열립니다.</p>
       <ul class="wl-points">
         <li><span>66권 · 1,189장</span>목차와 장 이동</li>
@@ -59,7 +62,7 @@
         <li><span>오프라인</span>홈 화면에 추가해 앱처럼</li>
         <li><span>구약 연결</span>요한계시록 293항목 주석</li>
       </ul>
-      <p class="wl-fine">지원하는 파일은 장·절 머리말이 있는 TXT입니다(예: <code>01 0:0 창세기,창,50</code>). 불러온 본문의 저작권은 해당 권리자에게 있으며, 이 앱은 본문 파일을 배포하지 않습니다. 각자 정당하게 가진 파일을 사용하세요.</p>
+      <p class="wl-fine">지원하는 파일은 <code>창1:1 태초에…</code> 같은 장·절 형식과, 장·절 머리말이 있는 TXT입니다(<code>창 1:1</code>, <code>Gen 1:1</code>도 됩니다). UTF-8·EUC-KR 모두 읽습니다. 불러온 본문의 저작권은 해당 권리자에게 있으며, 이 앱은 본문 파일을 배포하지 않습니다. 각자 정당하게 가진 파일을 사용하세요.</p>
     </div>
   </section>
   <article id="chapter"></article>
@@ -146,13 +149,11 @@
     <div><div class="lab">🖨️ 출력 / PDF</div><div class="hint">책별 여백성경으로 조판해 인쇄하거나 PDF로 저장합니다</div></div>
     <button class="chipbtn" id="btn-print">열기</button>
   </div>
-  <div class="row">
-    <div><div class="lab">내 새번역 TXT 불러오기</div><div class="hint">가진 TXT를 이 기기에만 저장해 씁니다(서버 전송 없음)</div></div>
-    <button class="chipbtn" id="btn-import">파일 선택</button>
-  </div>
-  <div class="row" id="row-reset" style="display:none">
-    <div><div class="lab">내장 본문으로 되돌리기</div><div class="hint" id="customName">불러온 본문 사용 중</div></div>
-    <button class="chipbtn" id="btn-reset">되돌리기</button>
+  <div class="trsec" id="trSection">
+    <div class="lab">📚 번역본 <span class="trnow" id="trNow">내 본문</span></div>
+    <div class="hint">불러온 번역본을 이 기기에 저장해 두고 오가며 읽습니다 · 서버로 보내지 않습니다</div>
+    <div class="trlist" id="trList"></div>
+    <button class="chipbtn addtr" id="btn-add-tr" type="button">+ 다른 번역본 TXT 추가</button>
   </div>
   <div class="row" id="row-install">
     <div><div class="lab">📲 앱 설치</div><div class="hint" id="installHint">오프라인에서도 성경을 열 수 있습니다</div></div>
@@ -160,7 +161,7 @@
   </div>
   <div class="row">
     <div class="lab">정보</div>
-    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.7.0</div>
+    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.8.0</div>
   </div>
   <input type="file" id="file-input" accept=".txt,text/plain" hidden>
 </section>
@@ -173,6 +174,30 @@
   <ol class="inst-steps" id="installSteps"></ol>
   <p class="inst-note" id="installNote"></p>
   <button class="inst-close" id="btn-install-close" type="button">닫기</button>
+</section>
+
+<!-- 번역본 빠른 전환 -->
+<section class="sheet" id="sheet-version">
+  <div class="grab"></div>
+  <h2>번역본 <span class="sub">Translation</span></h2>
+  <p class="tr-lead">지금 읽던 책·장 그대로 번역본만 바뀝니다.</p>
+  <div class="trlist quick" id="trQuick"></div>
+  <button class="chipbtn addtr" id="btn-tr-manage" type="button">⚙︎ 번역본 관리 · TXT 추가</button>
+</section>
+
+<!-- 번역본 이름 -->
+<section class="sheet" id="sheet-trname">
+  <div class="grab"></div>
+  <h2><span id="trNameTitle">번역본 추가</span> <span class="sub">TXT</span></h2>
+  <p class="tr-info" id="trInfo"></p>
+  <label class="tr-field">
+    <span>번역본 이름</span>
+    <input type="text" id="trName" maxlength="30" autocomplete="off" spellcheck="false">
+  </label>
+  <div class="tr-actions">
+    <button class="chipbtn" id="trNameCancel" type="button">취소</button>
+    <button class="chipbtn primary" id="trNameOk" type="button">추가하기</button>
+  </div>
 </section>
 
 <!-- 색상 범례 -->

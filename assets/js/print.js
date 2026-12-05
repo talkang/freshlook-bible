@@ -146,7 +146,8 @@
     const secs = (chObj.b || []).filter((b) => b.k === 'h' && b.l !== 2).length;
     return '<div class="fl-chaphead">' +
       '<h1>' + cn + '</h1>' +
-      '<div class="meta">표준새번역' + (secs ? ' · 소제목 ' + secs + '개' : '') + '</div>' +
+      '<div class="meta">' + esc((st.host && st.host.index && st.host.index.translation) || '표준새번역') +
+        (secs ? ' · 소제목 ' + secs + '개' : '') + '</div>' +
       '</div>';
   }
 

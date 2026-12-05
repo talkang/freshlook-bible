@@ -113,7 +113,8 @@
         }
         continue;
       }
-      if (ch === "'") {
+      // 영어 본문의 소유격·축약형(brother's, don't)은 인용부호로 보지 않습니다
+      if (ch === "'" && !(/[A-Za-z]/.test(text[i - 1] || '') && /[A-Za-z]/.test(text[i + 1] || ''))) {
         if (st.sq) {
           flush();
           runs.push({ type: '/', lvl: st.dq ? 2 : 1 });
