@@ -633,8 +633,16 @@
      · 내장 새번역(BUILTIN)은 data/ 에서 읽고,
      · 불러온 번역본은 IndexedDB 에 책별로 나누어 저장합니다.
      · 번역본을 바꾸면 읽던 책·장 자리를 그대로 두고 본문만 갈아끼웁니다. */
+  /* 파일 이름에 들어 있는 번역본 이름을 먼저 알아봅니다 (긴 이름부터) */
+  const KNOWN_TR = ['표준새번역', '새번역', '개역개정', '개역한글', '개역한글판', '쉬운성경', '우리말성경',
+    '현대인의성경', '현대어성경', '공동번역', '메시지', 'NASB', 'ESV', 'NIV', 'KJV', 'NKJV', 'NLT', 'CSB', 'AMP'];
   function suggestName(fname) {
-    let s = String(fname || '').replace(/\.[a-z0-9]{1,5}$/i, '');
+    const raw = String(fname || '');
+    for (const k of KNOWN_TR) {
+      const re = /[a-z]/i.test(k) ? new RegExp(k, 'i') : null;
+      if (re ? re.test(raw) : raw.includes(k)) return k;
+    }
+    let s = raw.replace(/\.[a-z0-9]{1,5}$/i, '');
     s = s.replace(/[-_ ]?[0-9a-f]{8,}$/i, '');      // 내려받은 파일에 붙는 해시
     s = s.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
     return s || '내 성경';
