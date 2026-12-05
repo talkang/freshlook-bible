@@ -556,6 +556,151 @@
     toastTimer = setTimeout(() => t.classList.remove('on'), 2600);
   }
 
+  /* ---------------- 앱 설치 ----------------
+     설정 메뉴 아래 '앱 설치' 행은 항상 보입니다.
+       · beforeinstallprompt 가 준비돼 있으면(안드로이드·PC 크롬/엣지) 바로 네이티브 설치 창을 띄웁니다.
+       · 프롬프트가 없거나 사파리처럼 지원하지 않는 환경이면 기기별 설치 순서를 시트로 안내합니다.
+       · 이미 앱(standalone)으로 열려 있으면 '설치됨'으로 표시합니다. */
+  function isStandalone() {
+    try {
+      if (window.navigator.standalone === true) return true;      // iOS 홈 화면 앱
+      const q = (m) => window.matchMedia && window.matchMedia('(display-mode: ' + m + ')').matches;
+      if (q('standalone') || q('fullscreen') || q('minimal-ui') || q('window-controls-overlay')) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  function installHint() {
+    const ua = navigator.userAgent || '';
+    const touchMac = /Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1;
+    const iOS = /iPad|iPhone|iPod/.test(ua) || touchMac;
+    const android = /Android/.test(ua);
+    const samsung = /SamsungBrowser/.test(ua);
+    const firefox = /Firefox\//.test(ua) || /FxiOS\//.test(ua);
+
+    if (location.protocol === 'file:') {
+      return {
+        sub: 'PC 파일',
+        lead: '지금은 PC용 HTML 파일로 열려 있어 설치가 필요하지 않습니다. 이 파일을 원하는 폴더에 두고 더블클릭하면 언제든 바로 열립니다.',
+        steps: [
+          '이 HTML 파일을 바탕화면이나 원하는 폴더로 옮깁니다.',
+          '파일을 더블클릭하면 브라우저에서 앱처럼 바로 열립니다.'
+        ],
+        note: '휴대폰에서 앱처럼 쓰려면 https://talkang.github.io/freshlook-bible/ 를 열어 홈 화면에 추가하세요.'
+      };
+    }
+    if (iOS) {
+      return {
+        sub: 'iPhone · iPad',
+        lead: '사파리에서 홈 화면에 추가하면 앱처럼 열 수 있습니다.',
+        steps: [
+          '화면 아래(또는 위)의 공유 버튼(□에 ↑)을 누릅니다.',
+          "목록을 내려 '홈 화면에 추가'를 고릅니다.",
+          "오른쪽 위 '추가'를 누릅니다."
+        ],
+        note: '크롬 등 다른 앱에서 열었다면 사파리로 열어야 홈 화면에 추가할 수 있습니다.'
+      };
+    }
+    if (samsung) {
+      return {
+        sub: '삼성 인터넷',
+        lead: '삼성 인터넷 메뉴에서 홈 화면에 추가하면 앱처럼 열 수 있습니다.',
+        steps: [
+          '오른쪽 아래 ≡ 메뉴를 누릅니다.',
+          "'홈 화면에 추가'를 고릅니다.",
+          "'추가'를 누릅니다."
+        ],
+        note: '메뉴에 항목이 없으면 페이지를 새로 고친 뒤 다시 해 보세요.'
+      };
+    }
+    if (android) {
+      return {
+        sub: 'Android',
+        lead: '크롬 메뉴에서 홈 화면에 추가하면 앱처럼 열 수 있습니다.',
+        steps: [
+          '오른쪽 위 메뉴 버튼(점 세 개)을 누릅니다.',
+          "'앱 설치' 또는 '홈 화면에 추가'를 고릅니다.",
+          "'설치'를 누르면 홈 화면에 레마 바이블 아이콘이 생깁니다."
+        ],
+        note: '메뉴에 항목이 없으면 페이지를 아래로 당겨 새로 고친 뒤 다시 해 보세요.'
+      };
+    }
+    if (firefox) {
+      return {
+        sub: 'Firefox',
+        lead: '이 브라우저는 앱 설치를 지원하지 않습니다. 크롬이나 엣지에서 열면 앱처럼 설치할 수 있습니다.',
+        steps: [
+          '크롬이나 엣지에서 https://talkang.github.io/freshlook-bible/ 를 엽니다.',
+          '주소창 오른쪽의 설치 아이콘 또는 메뉴(점 세 개) → 앱 설치를 누릅니다.'
+        ],
+        note: '파이어폭스에서도 그대로 읽을 수는 있습니다.'
+      };
+    }
+    return {
+      sub: 'PC 브라우저',
+      lead: '크롬·엣지에서 주소창의 설치 아이콘으로 앱처럼 설치할 수 있습니다.',
+      steps: [
+        '주소창 오른쪽의 설치 아이콘(모니터에 ↓)을 누릅니다. 아이콘이 없으면 오른쪽 위 메뉴(점 세 개)를 엽니다.',
+        "'레마 바이블 설치'를 고릅니다.",
+        "'설치'를 누르면 별도 창으로 열립니다."
+      ],
+      note: '설치 아이콘이 보이지 않으면 이 주소를 크롬이나 엣지에서 열어 보세요.'
+    };
+  }
+
+  function refreshInstallUI() {
+    const row = $('#row-install');
+    if (!row) return;
+    row.style.display = 'flex';                 // 브라우저가 프롬프트를 주지 않아도 항상 보입니다
+    const installed = isStandalone();
+    const btn = $('#btn-install');
+    if (btn) {
+      btn.textContent = installed ? '설치됨' : '설치';
+      btn.setAttribute('aria-disabled', installed ? 'true' : 'false');
+    }
+    const hint = $('#installHint');
+    if (hint) hint.textContent = installed
+      ? '이미 앱으로 설치되어 실행 중입니다'
+      : '오프라인에서도 성경을 열 수 있습니다';
+    row.classList.toggle('installed', installed);
+  }
+
+  function openInstallGuide() {
+    const h = installHint();
+    const sub = $('#installSub');
+    if (sub) sub.textContent = h.sub;
+    const lead = $('#installLead');
+    if (lead) lead.textContent = h.lead;
+    const steps = $('#installSteps');
+    if (steps) steps.innerHTML = h.steps.map(s => '<li>' + esc(s) + '</li>').join('');
+    const note = $('#installNote');
+    if (note) {
+      note.textContent = h.note || '';
+      note.style.display = h.note ? '' : 'none';
+    }
+    openSheet('sheet-install');
+  }
+
+  async function doInstall() {
+    if (isStandalone()) { toast('이미 앱으로 설치되어 실행 중입니다'); return; }
+    if (S.installEvent) {
+      try {
+        S.installEvent.prompt();
+        const choice = await S.installEvent.userChoice;
+        S.installEvent = null;
+        toast(choice && choice.outcome === 'accepted'
+          ? '앱을 설치하는 중입니다'
+          : '설치를 취소했습니다 · 설정에서 다시 설치할 수 있습니다');
+      } catch (e) {
+        S.installEvent = null;
+        openInstallGuide();
+      }
+      refreshInstallUI();
+      return;
+    }
+    openInstallGuide();
+  }
+
   function tickProgress() {
     const h = document.documentElement.scrollHeight - window.innerHeight;
     const p = h > 0 ? Math.min(1, window.scrollY / h) : 0;
@@ -743,19 +888,10 @@
       if (e.key === 'Escape') closeSheets();
     });
 
-    // 설치 안내
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      S.installEvent = e;
-      $('#row-install').style.display = 'flex';
-    });
-    $('#btn-install').onclick = async () => {
-      if (!S.installEvent) return;
-      S.installEvent.prompt();
-      await S.installEvent.userChoice;
-      S.installEvent = null;
-      $('#row-install').style.display = 'none';
-    };
+    // 앱 설치 (설정 메뉴 아래 행 — 항상 보임)
+    refreshInstallUI();
+    if ($('#btn-install')) $('#btn-install').onclick = doInstall;
+    if ($('#btn-install-close')) $('#btn-install-close').onclick = closeSheets;
 
     // 서비스 워커
     if ('serviceWorker' in navigator) {
@@ -764,7 +900,23 @@
     tickProgress();
   }
 
-  window.FLApp = { go, S, openSheet, closeSheets, toast, applyTheme, readTheme, openXref };
+  /* beforeinstallprompt 는 페이지가 뜬 직후 한 번만 옵니다.
+     init(DOMContentLoaded) 안에서 걸면 놓칠 수 있어 스크립트가 읽히는 즉시 걸어 둡니다. */
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    S.installEvent = e;
+    refreshInstallUI();
+  });
+  window.addEventListener('appinstalled', () => {
+    S.installEvent = null;
+    refreshInstallUI();
+    toast('레마 바이블을 설치했습니다');
+  });
+
+  window.FLApp = {
+    go, S, openSheet, closeSheets, toast, applyTheme, readTheme, openXref,
+    install: { isStandalone, hint: installHint, refresh: refreshInstallUI, run: doInstall, guide: openInstallGuide }
+  };
 
   document.addEventListener('DOMContentLoaded', init);
 })();

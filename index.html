@@ -148,15 +148,25 @@
     <div><div class="lab">내장 본문으로 되돌리기</div><div class="hint" id="customName">불러온 본문 사용 중</div></div>
     <button class="chipbtn" id="btn-reset">되돌리기</button>
   </div>
-  <div class="row" id="row-install" style="display:none">
-    <div><div class="lab">홈 화면에 추가</div><div class="hint">오프라인에서도 성경을 열 수 있습니다</div></div>
-    <button class="chipbtn" id="btn-install">설치</button>
+  <div class="row" id="row-install">
+    <div><div class="lab">📲 앱 설치</div><div class="hint" id="installHint">오프라인에서도 성경을 열 수 있습니다</div></div>
+    <button class="chipbtn" id="btn-install" type="button">설치</button>
   </div>
   <div class="row">
     <div class="lab">정보</div>
-    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.6.2</div>
+    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.6.3</div>
   </div>
   <input type="file" id="file-input" accept=".txt,text/plain" hidden>
+</section>
+
+<!-- 앱 설치 안내 -->
+<section class="sheet" id="sheet-install">
+  <div class="grab"></div>
+  <h2>📲 앱 설치 <span class="sub" id="installSub">홈 화면에 추가</span></h2>
+  <p class="inst-lead" id="installLead"></p>
+  <ol class="inst-steps" id="installSteps"></ol>
+  <p class="inst-note" id="installNote"></p>
+  <button class="inst-close" id="btn-install-close" type="button">닫기</button>
 </section>
 
 <!-- 색상 범례 -->

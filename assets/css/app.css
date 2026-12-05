@@ -825,3 +825,30 @@ body.no-text .bar .title{display:none}
 @media print{
   #welcome{display:none !important}
 }
+
+/* =========================================================
+   앱 설치 안내 (설정 메뉴 아래 '앱 설치' 행 + 안내 시트)
+   ========================================================= */
+.row.installed .lab{color:var(--ink-faint)}
+.row.installed #btn-install{opacity:.62}
+.inst-lead{
+  font-family:var(--fam);font-size:14px;line-height:1.9;color:var(--ink-2);
+  margin:0 0 14px;
+}
+.inst-steps{
+  margin:0 0 16px;padding-left:22px;
+  font-family:var(--fam);font-size:14px;line-height:1.9;color:var(--ink-2);
+}
+.inst-steps li{margin:0 0 9px;padding-left:2px}
+.inst-steps li::marker{color:var(--accent);font-family:var(--ui);font-size:12px}
+.inst-note{
+  font-size:11px;line-height:1.75;color:var(--ink-faint);
+  margin:0 0 18px;padding:11px 13px;border-radius:9px;
+  background:var(--field);border:1px solid var(--border-soft);
+}
+.inst-close{
+  width:100%;height:42px;border-radius:10px;
+  background:var(--field);border:1px solid var(--border);
+  color:var(--ink-2);font-size:13px;letter-spacing:.04em;
+}
+.inst-close:active{background:var(--press-2)}
