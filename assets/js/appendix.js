@@ -880,6 +880,16 @@
       });
     });
   }
+  function hyKeys(store) {
+    return hyDB().then(function (db) {
+      return new Promise(function (res) {
+        var tx = db.transaction(store, 'readonly');
+        var rq = tx.objectStore(store).getAllKeys();
+        rq.onsuccess = function () { res(rq.result || []); };
+        rq.onerror = function () { res([]); };
+      });
+    });
+  }
   function hyPutMany(store, pairs) {
     return hyDB().then(function (db) {
       return new Promise(function (res, rej) {
@@ -1212,15 +1222,22 @@
       body.innerHTML = '<div class="apx-empty">목록을 불러오는 중…</div>';
       hyAll(ST_HY).then(function (rows) {
         rows.sort(function (a, b) { return a.num - b.num; });
-        HY.list = rows;
-        hymnList(body, HY.info || info);
+        if (rows.length) { HY.list = rows; hymnList(body, HY.info || info); return; }
+        /* 가사 없이 악보만 불러온 경우 — 악보 번호로 목록을 만듭니다 */
+        return hyKeys(ST_HS).then(function (keys) {
+          HY.list = (keys || []).map(function (k) { return +k; })
+            .filter(function (n) { return n > 0; })
+            .sort(function (a, b) { return a - b; })
+            .map(function (n) { return { num: n, title: '', lyrics: '' }; });
+          hymnList(body, HY.info || info);
+        });
       });
       return;
     }
     var total = HY.list.length || 645;
     var html = '<div class="apx-lead">' + esc(total) + '장 · ' +
-      (info && info.scores ? '악보 있음' : '악보 없음') + ' · ' +
-      (info && info.lyrics ? '가사 있음' : '가사 없음') +
+      (info && info.lyrics ? '가사 있음' : '가사 없음') + ' · ' +
+      (info && info.scores ? '악보 있음' : '악보 없음') +
       '. 곡을 열면 위에서 <b>가사</b>와 <b>악보</b>를 바꿔 볼 수 있습니다.</div>';
     html += '<div class="hy-search"><input id="hyQ" type="search" placeholder="번호·제목·가사로 찾기  예: 305, 은혜, 나 같은 죄인" autocomplete="off">' +
       '<button class="apx-btn primary" id="hyGo" type="button">열기</button></div>';
@@ -1342,7 +1359,7 @@
         '<button data-mode="score" type="button"' + (hasSc ? '' : ' disabled') + '>악보</button></div>' +
         '<div class="hy-tools" id="hyTools"></div></div>';
       html += '<div class="hy-head"><div class="hy-no">' + num + '장</div>' +
-        '<h3 class="hy-title">' + esc((h && h.title) || '') + '</h3></div>';
+        '<h3 class="hy-title">' + esc((h && h.title) || ('찬송가 ' + num + '장')) + '</h3></div>';
       html += '<div class="hy-pane" id="hyPane"></div>';
       html += '<div class="hy-nav">' +
         '<button class="apx-btn" id="hyPrev" type="button"' + (num <= 1 ? ' disabled' : '') + '>‹ 이전 장</button>' +
