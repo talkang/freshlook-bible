@@ -1301,11 +1301,37 @@
     if ($('#btn-install')) $('#btn-install').onclick = doInstall;
     if ($('#btn-install-close')) $('#btn-install-close').onclick = closeSheets;
 
+    // 최신 버전으로 새로고침 (설정 시트) — 이전 캐시에 갇혔을 때 한 번에 벗어납니다
+    if ($('#btn-refresh')) $('#btn-refresh').onclick = hardRefresh;
+
     // 서비스 워커
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }
     tickProgress();
+  }
+
+  /* 이전 캐시에 갇혔을 때: 캐시를 지우고 서비스 워커 업데이트를 확인한 뒤 새로 엽니다.
+     인터넷이 없으면 지우지 않고 안내만 합니다(오프라인 상태에서 캐시를 날리면 앱이 안 열립니다). */
+  async function hardRefresh() {
+    const btn = $('#btn-refresh');
+    if (!navigator.onLine) {
+      toast('인터넷에 연결된 뒤 다시 눌러 주세요');
+      return;
+    }
+    if (btn) { btn.disabled = true; btn.textContent = '받는 중…'; }
+    toast('최신 버전을 받는 중…');
+    try {
+      if (window.caches) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg && reg.update) { try { await reg.update(); } catch (e) {} }
+      }
+    } catch (e) {}
+    setTimeout(() => location.reload(), 300);
   }
 
   /* beforeinstallprompt 는 페이지가 뜬 직후 한 번만 옵니다.

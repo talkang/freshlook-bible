@@ -818,6 +818,12 @@
      · 팩 구성: hymns.json + hymns/1.jpg ~ hymns/645.jpg (ZIP_STORED 권장)
      ========================================================= */
   var LS_HY = 'fl.hymn.v1';
+  /* 화면에 보이는 판 번호 — index.html 의 <meta name="app-version"> 을 읽고, 없으면 아래 값 */
+  var HY_APP_VER = (function () {
+    var m = document.querySelector('meta[name="app-version"]');
+    var v = m && m.getAttribute('content');
+    return v ? String(v).replace(/^v/i, '') : '1.9.6';
+  })();
   var HY_DB = 'fl-bible', HY_VER = 3;
   var ST_HY = 'hymns', ST_HS = 'hymn_scores', ST_HM = 'hymn_meta';
   var HY = { info: null, list: null, loading: false, url: null };
@@ -1056,12 +1062,26 @@
     inp.value = '';
     /* 안드로이드 파일 선택기(DocumentProvider·Samsung My Files 등)는 accept에 MIME 형식
        ('.zip,application/zip')이 들어 있으면 다운로드 폴더의 .zip 파일을 회색으로 만들거나
-       아예 숨깁니다. 팩은 확장자로 거르지 않고 모든 파일을 보여 준 뒤 코드에서 ZIP인지 확인합니다. */
+       아예 숨깁니다. 팩은 확장자로 거르지 않고 모든 파일을 보여 준 뒤 코드에서 ZIP인지 확인합니다.
+       풀린 파일 여러 개·폴더째 고르기도 같은 이유로 accept 를 걸지 않습니다. */
+    var multi = (kind === 'files' || kind === 'dir');
+    inp.multiple = multi;
+    if (kind === 'dir') {
+      /* 폴더 통째 고르기 — 안드로이드·PC 크롬과 엣지가 받습니다 */
+      inp.setAttribute('webkitdirectory', '');
+      inp.setAttribute('directory', '');
+    } else {
+      inp.removeAttribute('webkitdirectory');
+      inp.removeAttribute('directory');
+    }
     if (kind === 'txt') inp.setAttribute('accept', '.txt,text/plain');
     else inp.removeAttribute('accept');
     inp.onchange = function () {
-      var f = inp.files && inp.files[0];
-      if (f) hyLoad(f, kind);
+      var list = [];
+      if (inp.files) for (var i = 0; i < inp.files.length; i++) list.push(inp.files[i]);
+      if (!list.length) return;
+      if (multi) hyLoadFiles(list);
+      else hyLoad(list[0], kind);
     };
     inp.click();
   }
@@ -1088,6 +1108,143 @@
       if (/quota|QuotaExceeded/i.test(msg)) msg = '저장 공간이 부족합니다. 다른 파일을 정리한 뒤 다시 시도해 주세요';
       hyErr(msg);
     });
+  }
+
+  /* ---- 풀린 파일 여러 개 / 폴더째 불러오기 ----
+     압축을 이미 푼 폴더에서 hymns.json 과 1.jpg~645.jpg 를 '전체 선택'해 올리면
+     ZIP 팩과 똑같이 가사·악보를 저장합니다. 가사만·악보만 골라도 되고,
+     이미 들어 있는 쪽은 그대로 두고 고른 것만 덧씌웁니다(hyLoadZip·hyLoadTxt 와 같은 병합). */
+  function hyLoadFiles(files) {
+    if (HY.loading) return;
+    var list = Array.prototype.slice.call(files || []);
+    if (!list.length) return;
+
+    var jsonF = null, txtF = [], imgs = [], zips = [];
+    list.forEach(function (f) {
+      var name = String(f.name || '');
+      if (/\.(zip|rhema)$/i.test(name)) { zips.push(f); return; }
+      if (/\.json$/i.test(name)) {
+        if (!jsonF && /^hymns?\.json$/i.test(name)) jsonF = f;
+        return;
+      }
+      if (/\.txt$/i.test(name)) { txtF.push(f); return; }
+      var m = /^(\d{1,3})\.(jpe?g|png|webp)$/i.exec(name);
+      if (m) {
+        var n = +m[1];
+        if (n >= 1 && n <= 700) imgs.push({ f: f, num: n, type: m[2].toLowerCase() });
+      }
+    });
+
+    if (!jsonF && !txtF.length && !imgs.length) {
+      if (zips.length) { hyLoad(zips[0], 'zip'); return; }
+      hyErr('고른 파일에서 hymns.json 이나 1.jpg 같은 악보를 찾지 못했습니다. 압축을 푼 폴더에서 hymns.json 과 악보 그림들을 함께 골라 주세요');
+      return;
+    }
+
+    HY.loading = true;
+    hyProgressShow(true);
+    hyProgress(0, 1, '고른 파일 ' + list.length + '개 확인 중…');
+
+    var job = Promise.resolve(null);
+    if (jsonF) {
+      job = hyFileBuf(jsonF).then(function (buf) {
+        var arr = hyNormJson(hyDecode(buf));
+        hyProgress(0, arr.length, '가사 저장 중…');
+        return hyStoreHymns(arr, function (d, t) { hyProgress(d, t); });
+      });
+    } else if (txtF.length) {
+      job = hyReadTexts(txtF).then(function (arr) {
+        hyProgress(0, arr.length, '가사 저장 중…');
+        return hyStoreHymns(arr, function (d, t) { hyProgress(d, t); });
+      });
+    }
+
+    job.then(function () {
+      if (!imgs.length) return null;
+      imgs.sort(function (a, b) { return a.num - b.num; });
+      hyProgress(0, imgs.length, '악보 저장 중…');
+      return hyStoreFileScores(imgs);
+    }).then(function () {
+      return hyRefreshMeta({ packName: '풀린 파일 ' + list.length + '개' });
+    }).then(function () {
+      HY.loading = false;
+      hyProgressShow(false);
+      HY.list = null;
+      var n = HY.info || {};
+      toast('새찬송가를 불러왔습니다' + (n.lyrics ? ' · 가사 ' + n.lyrics + '장' : '') + (n.scores ? ' · 악보 ' + n.scores + '장' : ''));
+      var b = $('#apxBody');
+      if (b) hymnHome(b);
+      updPanelSub();
+    }).catch(function (err) {
+      HY.loading = false;
+      try { console.error('[hymn] multi load failed', err && (err.stack || err.message) || err); } catch (e) {}
+      var msg = (err && err.message) ? err.message : '불러오지 못했습니다';
+      if (/quota|QuotaExceeded/i.test(msg)) msg = '저장 공간이 부족합니다. 다른 파일을 정리한 뒤 다시 시도해 주세요';
+      hyErr(msg);
+    });
+  }
+
+  function hyFileBuf(f) {
+    if (f.arrayBuffer) return f.arrayBuffer();
+    return new Promise(function (res, rej) {
+      var r = new FileReader();
+      r.onload = function () { res(r.result); };
+      r.onerror = function () { rej(r.error || new Error('파일을 읽지 못했습니다')); };
+      r.readAsArrayBuffer(f);
+    });
+  }
+  function hyNormJson(txt) {
+    var arr;
+    try { arr = JSON.parse(String(txt).replace(/^\uFEFF/, '')); } catch (e) { throw new Error('hymns.json 형식을 읽지 못했습니다'); }
+    if (!Array.isArray(arr)) throw new Error('hymns.json 형식이 올바르지 않습니다');
+    var norm = [];
+    arr.forEach(function (h) {
+      var num = +(h.num || h.n || h.no);
+      if (!num || num < 1 || num > 700) return;
+      norm.push({ num: num, title: String(h.title || h.t || '').trim(), lyrics: String(h.lyrics || h.l || '').replace(/\r\n?/g, '\n').trim() });
+    });
+    norm.sort(function (a, b) { return a.num - b.num; });
+    if (!norm.length) throw new Error('가사가 비어 있습니다');
+    return norm;
+  }
+  function hyReadTexts(files) {
+    var byNum = {}, order = [];
+    function step(i) {
+      if (i >= files.length) {
+        order.sort(function (a, b) { return a - b; });
+        return Promise.resolve(order.map(function (n) { return byNum[n]; }));
+      }
+      return hyFileBuf(files[i]).then(function (buf) {
+        hyParseTxt(hyDecode(buf)).forEach(function (h) {
+          if (!byNum[h.num]) order.push(h.num);
+          byNum[h.num] = h;
+        });
+        hyProgress(i + 1, files.length, '가사 ' + (i + 1) + ' / ' + files.length + ' 읽는 중…');
+        return step(i + 1);
+      });
+    }
+    return step(0).then(function (arr) {
+      if (!arr.length) throw new Error('가사 파일에서 장 번호를 찾지 못했습니다');
+      return arr;
+    });
+  }
+  function hyStoreFileScores(imgs) {
+    var i = 0, done = 0;
+    function step() {
+      if (i >= imgs.length) return Promise.resolve();
+      var chunk = imgs.slice(i, i + 10);
+      i += chunk.length;
+      var pairs = chunk.map(function (it) {
+        var type = it.type === 'png' ? 'image/png' : (it.type === 'webp' ? 'image/webp' : 'image/jpeg');
+        return [it.num, new Blob([it.f], { type: type })];
+      });
+      return hyPutMany(ST_HS, pairs).then(function () {
+        done += chunk.length;
+        hyProgress(done, imgs.length, '악보 ' + done + ' / ' + imgs.length + ' 저장 중…');
+        return step();
+      });
+    }
+    return step();
   }
 
   function hyStoreHymns(arr, onStep) {
@@ -1155,19 +1312,9 @@
       var lyricsJob = Promise.resolve(null);
       if (json) {
         lyricsJob = zipRead(buf, json).then(function (u8) {
-          var arr;
-          try { arr = JSON.parse(new TextDecoder('utf-8').decode(u8)); } catch (e) { throw new Error('hymns.json 형식을 읽지 못했습니다'); }
-          if (!Array.isArray(arr)) throw new Error('hymns.json 형식이 올바르지 않습니다');
-          var norm = [];
-          arr.forEach(function (h) {
-            var num = +(h.num || h.n || h.no);
-            if (!num || num < 1 || num > 700) return;
-            norm.push({ num: num, title: String(h.title || h.t || '').trim(), lyrics: String(h.lyrics || h.l || '').replace(/\r\n?/g, '\n').trim() });
-          });
-          norm.sort(function (a, b) { return a.num - b.num; });
-          if (!norm.length) throw new Error('가사가 비어 있습니다');
-          hyProgress(0, norm.length, '가사 저장 중…');
-          return hyStoreHymns(norm, function (d, t) { hyProgress(d, t); });
+          var arr = hyNormJson(hyDecode(u8));
+          hyProgress(0, arr.length, '가사 저장 중…');
+          return hyStoreHymns(arr, function (d, t) { hyProgress(d, t); });
         });
       }
       return lyricsJob.then(function () {
@@ -1214,13 +1361,19 @@
     var html = '<div class="apx-lead">성경 본문과 마찬가지로 찬송가 파일은 이 기기의 브라우저 저장소에만 저장되고 외부로 전송되지 않습니다.</div>' +
       '<div class="hy-intro"><div class="ico">🎵</div><div class="tt">새찬송가 645장</div>' +
       '<div class="dd">가사와 악보를 한 번에 불러오면 장 번호·제목·가사로 찾아, 곡마다 <b>가사</b>와 <b>악보</b>를 바꿔 가며 볼 수 있습니다.</div></div>' +
-      '<button class="hy-load" id="hyLoadZip" type="button">📦 새찬송가 팩(.zip) 불러오기</button>' +
+      '<button class="hy-load" id="hyLoadFiles" type="button">📂 풀린 파일 여러 개 불러오기</button>' +
+      '<p class="hy-hint">압축이 이미 풀려 있다면 그 폴더에서 <b>전체 선택</b>한 뒤 이 버튼을 누르세요 — <b>hymns.json</b> 과 <b>1.jpg~645.jpg</b></p>' +
       '<div class="hy-prog" id="hyProg" hidden><div class="bar"><i id="hyBar"></i></div><div class="t" id="hyProgT">0 / 645 불러오는 중…</div></div>' +
-      '<div class="hy-alt"><button class="apx-btn" id="hyLoadTxt" type="button">📄 가사 TXT만</button>' +
+      '<button class="hy-load ghost" id="hyLoadZip" type="button">📦 팩 파일(.zip / .rhema) 불러오기</button>' +
+      '<div class="hy-alt"><button class="apx-btn" id="hyLoadDir" type="button">📁 폴더째 불러오기</button>' +
+      '<button class="apx-btn" id="hyLoadTxt" type="button">📄 가사 TXT만</button>' +
       '<button class="apx-btn" id="hyLoadZip2" type="button">🖼 악보 ZIP만</button></div>' +
-      '<p class="apx-note">팩 파일 <b>레마-바이블-새찬송가팩.zip</b>(약 98MB)을 고르면 645장 가사와 악보가 한 번에 들어옵니다. 한 번 불러오면 인터넷 없이 열립니다.' +
-      (info && info.error ? '<br>이 브라우저에서는 저장소를 쓸 수 없어 불러오기가 되지 않을 수 있습니다.' : '') + '</p>';
+      '<p class="apx-note">압축을 못 풀었다면 팩 파일 <b>레마-바이블-새찬송가팩.zip</b>(약 98MB) 하나로도 645장 가사와 악보가 한 번에 들어옵니다. 한 번 불러오면 인터넷 없이 열립니다.' +
+      (info && info.error ? '<br>이 브라우저에서는 저장소를 쓸 수 없어 불러오기가 되지 않을 수 있습니다.' : '') + '</p>' +
+      '<p class="hy-ver">레마 바이블 <b>v' + HY_APP_VER + '</b> · 풀린 파일 여러 개 불러오기 지원</p>';
     body.innerHTML = html;
+    $('#hyLoadFiles', body).onclick = function () { hyPick('files'); };
+    $('#hyLoadDir', body).onclick = function () { hyPick('dir'); };
     $('#hyLoadZip', body).onclick = function () { hyPick('zip'); };
     $('#hyLoadZip2', body).onclick = function () { hyPick('zip'); };
     $('#hyLoadTxt', body).onclick = function () { hyPick('txt'); };
@@ -1251,7 +1404,7 @@
       '. 곡을 열면 위에서 <b>가사</b>와 <b>악보</b>를 바꿔 볼 수 있습니다.</div>';
     html += '<div class="hy-search"><input id="hyQ" type="search" placeholder="번호·제목·가사로 찾기  예: 305, 은혜, 나 같은 죄인" autocomplete="off">' +
       '<button class="apx-btn primary" id="hyGo" type="button">열기</button></div>';
-    html += '<div class="hy-tools"><button class="apx-btn" id="hyReload" type="button">📦 팩 다시 불러오기</button>' +
+    html += '<div class="hy-tools"><button class="apx-btn" id="hyReload" type="button">📥 다른 파일로 불러오기</button>' +
       '<button class="apx-btn" id="hyReset" type="button">초기화</button></div>';
     html += '<div class="hy-list" id="hyListBody"></div>';
     html += '<div class="hy-prog" id="hyProg" hidden><div class="bar"><i id="hyBar"></i></div><div class="t" id="hyProgT"></div></div>';
@@ -1318,13 +1471,19 @@
 
   function hyChooseScreen(body) {
     var info = HY.info || {};
-    var html = '<div class="apx-lead">지금 이 기기에 저장된 것 — ' + esc(hySubText(info)) + '<br>새 팩을 고르면 같은 장은 새 내용으로 바뀝니다.</div>' +
-      '<button class="hy-load" id="hyPickZip" type="button">📦 새찬송가 팩(.zip) 불러오기</button>' +
+    var html = '<div class="apx-lead">지금 이 기기에 저장된 것 — ' + esc(hySubText(info)) + '<br>같은 장은 새 내용으로 바뀌고, 고르지 않은 쪽(가사/악보)은 그대로 남습니다.</div>' +
+      '<button class="hy-load" id="hyPickFiles" type="button">📂 풀린 파일 여러 개 불러오기</button>' +
+      '<p class="hy-hint">압축을 푼 폴더에서 <b>전체 선택</b>해 올리면 가사와 악보가 함께 들어옵니다</p>' +
       '<div class="hy-prog" id="hyProg" hidden><div class="bar"><i id="hyBar"></i></div><div class="t" id="hyProgT"></div></div>' +
-      '<div class="hy-alt"><button class="apx-btn" id="hyPickTxt" type="button">📄 가사 TXT만</button>' +
+      '<button class="hy-load ghost" id="hyPickZip" type="button">📦 팩 파일(.zip / .rhema) 불러오기</button>' +
+      '<div class="hy-alt"><button class="apx-btn" id="hyPickDir" type="button">📁 폴더째 불러오기</button>' +
+      '<button class="apx-btn" id="hyPickTxt" type="button">📄 가사 TXT만</button>' +
       '<button class="apx-btn" id="hyPickZip2" type="button">🖼 악보 ZIP만</button>' +
-      '<button class="apx-btn" id="hyBackList" type="button">‹ 목록으로</button></div>';
+      '<button class="apx-btn" id="hyBackList" type="button">‹ 목록으로</button></div>' +
+      '<p class="hy-ver">레마 바이블 <b>v' + HY_APP_VER + '</b></p>';
     body.innerHTML = html;
+    $('#hyPickFiles', body).onclick = function () { hyPick('files'); };
+    $('#hyPickDir', body).onclick = function () { hyPick('dir'); };
     $('#hyPickZip', body).onclick = function () { hyPick('zip'); };
     $('#hyPickZip2', body).onclick = function () { hyPick('zip'); };
     $('#hyPickTxt', body).onclick = function () { hyPick('txt'); };
