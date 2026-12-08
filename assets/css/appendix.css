@@ -132,7 +132,7 @@
 .rd-item .tt{font-family:var(--fam);font-size:13.5px;color:var(--ink-2);line-height:1.5;flex:1}
 .rd-item .rf{font-family:var(--ui);font-size:10px;color:var(--ink-faint);flex:0 0 auto}
 
-.rd-view{font-family:var(--fam);font-size:var(--rd-fs,17px);line-height:1.95;color:var(--ink)}
+.rd-view{font-family:var(--fam);font-size:var(--rd-fs,17px);line-height:1.95;color:var(--ink);font-synthesis:weight} /* 굵은 자리가 없어도 브라우저가 굵게 그리도록 */
 .rd-meta{font-family:var(--ui);font-size:11px;color:var(--ink-faint);letter-spacing:.04em;margin:0 0 14px}
 .rd-meta .rf{color:var(--accent-dim)}
 .rd-line{margin:0 0 .55em;word-break:keep-all}
@@ -141,13 +141,13 @@
   color:var(--ink-faint);margin-bottom:2px;
 }
 .rd-line.cong{padding-left:1.1em}
-.rd-line.cong .tx{font-weight:600;color:var(--text-strong)}
+.rd-line.cong .tx{font-weight:700;color:var(--text-strong)}
 .rd-line.leader .tx{color:var(--ink-2)}
 .rd-line.all{
   margin:1em 0 .6em;padding:12px 14px;border-radius:12px;
   background:var(--accent-bg);border:1px solid var(--accent-line);
 }
-.rd-line.all .tx{font-weight:600;color:var(--tx-mark-ink)}
+.rd-line.all .tx{font-weight:700;color:var(--tx-mark-ink)}
 .rd-line.all .rl{color:var(--accent)}
 .rd-nav{display:flex;gap:8px;margin:18px 0 6px}
 .rd-nav .apx-btn{flex:1;text-align:center}
