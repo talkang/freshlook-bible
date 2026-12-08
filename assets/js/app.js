@@ -470,7 +470,7 @@
     const t = $('#torahPanel');
     if (t) { t.style.display = 'none'; t.innerHTML = ''; }
     const sub = $('#menuSub');
-    if (sub) sub.textContent = '기도 · 예배문 · 교독문';
+    if (sub) sub.textContent = '기도 · 예배문 · 교독문 · 찬송가';
     panel.style.display = 'block';
     if (window.FLAppendix) window.FLAppendix.mount(panel);
   }
