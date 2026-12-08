@@ -294,8 +294,56 @@
   }
 
   function openPrayer() {
-    push({ title: '대표기도 길잡이', sub: 'PRAYER GUIDE', render: prayerHome });
+    push({
+      title: '대표기도 길잡이', sub: 'PRAYER GUIDE',
+      acts: '<button class="apx-ibtn" id="prVault" type="button">보관함</button>',
+      render: prayerHome
+    });
+    var b = $('#prVault');
+    if (b) b.onclick = openVault;
   }
+
+  /* ---- 기기 보관함 (모범별로 저장된 기도) ---- */
+  function openVault() {
+    push({
+      title: '보관함', sub: 'SAVED ON THIS DEVICE',
+      render: function (body) {
+        var st = pState();
+        var rows = DATA.prayer.models.filter(function (m) {
+          var d = st.drafts[m.id];
+          return d && (pFilled(m, d).length || (d.full || '').trim());
+        });
+        if (!rows.length) {
+          body.innerHTML = '<div class="apx-lead">아직 저장된 기도가 없습니다. 기도 모범을 골라 쓰면 이 기기에 저절로 저장됩니다.</div>';
+          return;
+        }
+        body.innerHTML = '<div class="apx-lead">이 기기에만 저장된 기도입니다. 누르면 이어서 씁니다.</div>' +
+          rows.map(function (m) {
+            var d = st.drafts[m.id];
+            var n = pFilled(m, d).length;
+            var info = (d.mode === 'full' ? '한 번에 쓰기' : n + ' / ' + m.sections.length + '단계') +
+              (d.date ? ' · ' + d.date : '') + ' · ' + pChars(m, d).toLocaleString() + '자';
+            return '<div class="pr-model" style="cursor:default">' +
+              '<span class="bd"><button type="button" data-open="' + esc(m.id) + '" style="text-align:left;background:none;border:0;padding:0;width:100%">' +
+              '<span class="t" style="display:block;font-family:var(--fam);font-size:14px;color:var(--text-strong)">' + esc(m.name) + '</span>' +
+              '<span class="d" style="display:block;font-family:var(--ui);font-size:10.5px;color:var(--ink-faint);margin-top:4px">' + esc(info) + '</span></button></span>' +
+              '<button type="button" class="apx-btn" data-del="' + esc(m.id) + '" style="flex:0 0 auto">지우기</button></div>';
+          }).join('');
+        $$('[data-open]', body).forEach(function (b) {
+          b.onclick = function () { openModel(b.dataset.open); };
+        });
+        $$('[data-del]', body).forEach(function (b) {
+          b.onclick = function () {
+            var st2 = pState();
+            delete st2.drafts[b.dataset.del];
+            pSave(st2); toast('지웠습니다');
+            openVaultReplace();
+          };
+        });
+      }
+    });
+  }
+  function openVaultReplace() { S.stack.pop(); openVault(); }
 
   function prayerHome(body) {
     var P = DATA.prayer;
@@ -340,7 +388,7 @@
         var draftNote = '';
         if (d) {
           var n = pFilled(m, d).length;
-          if (n) draftNote = '<div class="draft">작성 중 · ' + n + '/' + m.sections.length + '단계</div>';
+          if (n) draftNote = '<div class="draft">작성 중 · ' + n + ' / ' + m.sections.length + '단계</div>';
           else if ((d.full || '').trim()) draftNote = '<div class="draft">작성 중 · 한 번에 쓰기</div>';
         }
         out += '<button class="pr-model" data-model="' + esc(m.id) + '" type="button">' +
