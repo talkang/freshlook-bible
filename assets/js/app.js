@@ -54,15 +54,17 @@
     try { localStorage.setItem(LS_SET, JSON.stringify(S.opts)); } catch (e) {}
   }
   function loadSettings() {
+    let saved = null;
     try {
       const raw = localStorage.getItem(LS_SET);
-      if (raw) Object.assign(S.opts, JSON.parse(raw));
+      if (raw) saved = JSON.parse(raw);
+      if (saved) Object.assign(S.opts, saved);
     } catch (e) {}
     // 옛 '글꼴: 명조/고딕' 설정을 새 '한글 글꼴'로 옮깁니다 (고딕을 골랐던 분만 고딕 유지)
-    if (S.opts.fam !== undefined) {
-      if (!S.opts.font) S.opts.font = S.opts.fam === 'sans' ? 'sans' : 'mixed';
-      delete S.opts.fam;
+    if (saved && saved.font === undefined && saved.fam !== undefined) {
+      S.opts.font = saved.fam === 'sans' ? 'sans' : 'mixed';
     }
+    delete S.opts.fam;
   }
   function savePos() {
     try {

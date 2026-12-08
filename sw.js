@@ -10,6 +10,17 @@ const DATA = VERSION + '-data';
 /* 웹글꼴(Noto Serif KR · Pretendard)은 판이 바뀐다고 다시 받지 않도록 별도 이름으로 둡니다 */
 const FONT_CACHE = 'fl-fonts-v1';
 const FONT_HOSTS = /(^|\.)(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net)$/;
+/* 웹글꼴 CSS 는 설치 때 한 번 받아 둡니다 — 첫 방문 뒤 오프라인에서도 같은 글꼴로 열리도록 */
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300..800&display=swap';
+async function warmFonts() {
+  try {
+    const cache = await caches.open(FONT_CACHE);
+    if (await cache.match(FONT_CSS)) return;
+    const res = await fetch(new Request(FONT_CSS, { cache: 'reload', mode: 'cors' }));
+    if (res && (res.ok || res.type === 'opaque')) await cache.put(FONT_CSS, res.clone());
+  } catch (e) {}
+}
+
 
 const SHELL_FILES = [
   './',
@@ -48,6 +59,7 @@ self.addEventListener('install', (event) => {
       try { await cache.add(new Request(scopeURL(f), { cache: 'reload' })); } catch (e) {}
     }));
     // 서버에 내장 본문(data/)이 함께 배포된 경우에만 본문을 미리 받아 둡니다.
+    await warmFonts().catch(() => {});
     await precacheBooks().catch(() => {});
     self.skipWaiting();
   })());
@@ -71,6 +83,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(keys.filter(k => !k.startsWith(VERSION) && !k.startsWith('fl-fonts')).map(k => caches.delete(k)));
+    warmFonts().catch(() => {});
     await self.clients.claim();
   })());
 });
