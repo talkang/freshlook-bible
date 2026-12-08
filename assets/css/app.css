@@ -336,6 +336,7 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
   transition:color .15s, border-color .15s, background .15s;
 }
 .chipbtn:active{background:var(--press-2)}
+#btn-refresh{flex:0 0 auto;white-space:nowrap}
 .chipbtn[data-mode="all"]{color:var(--accent);border-color:var(--accent-line)}
 
 /* 테마 전환 버튼 */
