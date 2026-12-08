@@ -1145,15 +1145,19 @@
     hyProgressShow(true);
     hyProgress(0, 1, '고른 파일 ' + list.length + '개 확인 중…');
 
-    var job = Promise.resolve(null);
+    var job = Promise.resolve(null), did = { lyrics: 0, scores: 0 };
     if (jsonF) {
       job = hyFileBuf(jsonF).then(function (buf) {
         var arr = hyNormJson(hyDecode(buf));
+        did.lyrics = arr.length;
         hyProgress(0, arr.length, '가사 저장 중…');
         return hyStoreHymns(arr, function (d, t) { hyProgress(d, t); });
       });
     } else if (txtF.length) {
       job = hyReadTexts(txtF).then(function (arr) {
+        /* 폴더에 딸려 온 다른 TXT 처럼 가사가 아닌 파일은 조용히 건너뜁니다 */
+        if (!arr.length) return null;
+        did.lyrics = arr.length;
         hyProgress(0, arr.length, '가사 저장 중…');
         return hyStoreHymns(arr, function (d, t) { hyProgress(d, t); });
       });
@@ -1162,9 +1166,13 @@
     job.then(function () {
       if (!imgs.length) return null;
       imgs.sort(function (a, b) { return a.num - b.num; });
+      did.scores = imgs.length;
       hyProgress(0, imgs.length, '악보 저장 중…');
       return hyStoreFileScores(imgs);
     }).then(function () {
+      if (!did.lyrics && !did.scores) {
+        throw new Error('고른 파일에서 가사도 악보도 찾지 못했습니다. hymns.json 이나 «1. 제목» 형식의 가사 TXT, 1.jpg 같은 악보 그림을 함께 골라 주세요');
+      }
       return hyRefreshMeta({ packName: '풀린 파일 ' + list.length + '개' });
     }).then(function () {
       HY.loading = false;
@@ -1223,10 +1231,7 @@
         return step(i + 1);
       });
     }
-    return step(0).then(function (arr) {
-      if (!arr.length) throw new Error('가사 파일에서 장 번호를 찾지 못했습니다');
-      return arr;
-    });
+    return step(0);
   }
   function hyStoreFileScores(imgs) {
     var i = 0, done = 0;
