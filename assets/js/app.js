@@ -10,7 +10,7 @@
   const LS_CUSTOM = 'fl.custom.v1';        // 옛 단일 본문 기록 (번역본으로 옮겨 옵니다)
   const LS_TR = 'fl.tr.v1';                // { active: 번역본 id }
   const DB_NAME = 'fl-bible';
-  const DB_VER = 2;
+  const DB_VER = 3;   // v3: 새찬송가 저장소(hymns·hymn_scores·hymn_meta) 추가
   const ST_DOCS = 'docs';                  // 옛 저장소 (마이그레이션용으로만 읽습니다)
   const ST_TR = 'translations';            // 번역본 목록 (id → {id,name,index,…})
   const ST_TRB = 'transbooks';             // 번역본별 책 ("id:책번호" → book)
@@ -119,6 +119,9 @@
         if (!db.objectStoreNames.contains(ST_DOCS)) db.createObjectStore(ST_DOCS);
         if (!db.objectStoreNames.contains(ST_TR)) db.createObjectStore(ST_TR);
         if (!db.objectStoreNames.contains(ST_TRB)) db.createObjectStore(ST_TRB);
+        if (!db.objectStoreNames.contains('hymns')) db.createObjectStore('hymns');
+        if (!db.objectStoreNames.contains('hymn_scores')) db.createObjectStore('hymn_scores');
+        if (!db.objectStoreNames.contains('hymn_meta')) db.createObjectStore('hymn_meta');
       };
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);

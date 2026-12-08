@@ -232,6 +232,10 @@
       '<button class="apx-entry" data-apx="reading" type="button">' +
         '<span class="ico">📖</span><span class="tx"><span class="t">교독문</span>' +
         '<span class="d">21세기 찬송가 교독문 1~137편 · 검색 · 인도자/회중 구분</span></span>' +
+        '<span class="go">›</span></button>' +
+      '<button class="apx-entry" data-apx="hymn" type="button">' +
+        '<span class="ico">🎵</span><span class="tx"><span class="t">새찬송가</span>' +
+        '<span class="d" id="apxHySub">가사·악보 파일 불러오기</span></span>' +
         '<span class="go">›</span></button>';
   }
   function mount(el) {
@@ -241,6 +245,7 @@
     $$('[data-apx]', el).forEach(function (b) {
       b.onclick = function () { open(b.dataset.apx); };
     });
+    updPanelSub();
   }
 
   function open(kind) {
@@ -248,6 +253,7 @@
     show();
     S.stack = [];
     $('#apxBody').innerHTML = '<div class="apx-empty">불러오는 중…</div>';
+    if (kind === 'hymn') { openHymn(); return; }
     load().then(function () {
       if (kind === 'prayer') openPrayer();
       else if (kind === 'creed') openCreed();
@@ -802,11 +808,648 @@
     }).join('\n');
   }
 
+  /* =========================================================
+     5) 🎵 새찬송가 (가사 · 악보 전환)
+     · 가사·악보는 저작권 자료라 앱에 넣지 않습니다. 사용자가 고른 팩(.zip)을
+       브라우저에서 직접 풀어 이 기기의 IndexedDB 에만 저장합니다.
+     · 저장 위치: fl-bible DB 의 hymns / hymn_scores / hymn_meta 저장소
+     · 팩 구성: hymns.json + hymns/1.jpg ~ hymns/645.jpg (ZIP_STORED 권장)
+     ========================================================= */
+  var LS_HY = 'fl.hymn.v1';
+  var HY_DB = 'fl-bible', HY_VER = 3;
+  var ST_HY = 'hymns', ST_HS = 'hymn_scores', ST_HM = 'hymn_meta';
+  var HY = { info: null, list: null, loading: false, url: null };
+
+  function hyState() {
+    var st = lsGet(LS_HY) || {};
+    if (!st.per || typeof st.per !== 'object') st.per = {};
+    if (!st.mode) st.mode = 'lyrics';
+    if (!st.fs) st.fs = 18;
+    if (!st.zoom) st.zoom = 1;
+    return st;
+  }
+  function hySave(st) { lsSet(LS_HY, st); }
+  function hyPad(n) { return String(n).padStart(3, '0'); }
+
+  /* ---- IndexedDB (앱의 성경 저장소와 같은 DB, 버전만 올려 저장소를 더합니다) ---- */
+  function hyDB() {
+    return new Promise(function (res, rej) {
+      var r;
+      try {
+        if (!window.indexedDB) { rej(new Error('이 브라우저에서는 저장소를 쓸 수 없습니다')); return; }
+        r = indexedDB.open(HY_DB, HY_VER);
+      } catch (e) { rej(e); return; }
+      r.onupgradeneeded = function () {
+        var db = r.result;
+        ['docs', 'translations', 'transbooks', ST_HY, ST_HS, ST_HM].forEach(function (n) {
+          if (!db.objectStoreNames.contains(n)) db.createObjectStore(n);
+        });
+      };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error || new Error('저장소를 열지 못했습니다')); };
+      r.onblocked = function () { rej(new Error('다른 탭에서 저장소를 쓰고 있습니다. 이 탭만 남기고 다시 시도해 주세요')); };
+    });
+  }
+  function hyGet(store, key) {
+    return hyDB().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction(store, 'readonly');
+        var rq = tx.objectStore(store).get(key);
+        rq.onsuccess = function () { res(rq.result); };
+        rq.onerror = function () { rej(rq.error); };
+      });
+    });
+  }
+  function hyAll(store) {
+    return hyDB().then(function (db) {
+      return new Promise(function (res) {
+        var tx = db.transaction(store, 'readonly');
+        var rq = tx.objectStore(store).getAll();
+        rq.onsuccess = function () { res(rq.result || []); };
+        rq.onerror = function () { res([]); };
+      });
+    });
+  }
+  function hyCount(store) {
+    return hyDB().then(function (db) {
+      return new Promise(function (res) {
+        var tx = db.transaction(store, 'readonly');
+        var rq = tx.objectStore(store).count();
+        rq.onsuccess = function () { res(rq.result || 0); };
+        rq.onerror = function () { res(0); };
+      });
+    });
+  }
+  function hyPutMany(store, pairs) {
+    return hyDB().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction(store, 'readwrite');
+        var os = tx.objectStore(store);
+        pairs.forEach(function (p) { os.put(p[1], p[0]); });
+        tx.oncomplete = function () { res(); };
+        tx.onerror = function () { rej(tx.error || new Error('저장하지 못했습니다')); };
+        tx.onabort = function () { rej(tx.error || new Error('저장이 취소되었습니다 (저장 공간 부족일 수 있습니다)')); };
+      });
+    });
+  }
+  function hyClear() {
+    return hyDB().then(function (db) {
+      return new Promise(function (res) {
+        var tx = db.transaction([ST_HY, ST_HS, ST_HM], 'readwrite');
+        [ST_HY, ST_HS, ST_HM].forEach(function (n) { tx.objectStore(n).clear(); });
+        tx.oncomplete = function () { res(); };
+        tx.onerror = function () { res(); };
+      });
+    });
+  }
+
+  function hyStatus() {
+    return hyGet(ST_HM, 'info').then(function (m) {
+      HY.info = m || { count: 0, lyrics: 0, scores: 0 };
+      return HY.info;
+    }).catch(function () {
+      HY.info = { count: 0, lyrics: 0, scores: 0, error: 1 };
+      return HY.info;
+    });
+  }
+  function hySubText(info) {
+    info = info || HY.info || {};
+    if (info.lyrics && info.scores) return (info.lyrics || 645) + '장 · 가사 · 악보';
+    if (info.scores) return info.scores + '장 · 악보';
+    if (info.lyrics) return info.lyrics + '장 · 가사';
+    return '가사·악보 파일 불러오기';
+  }
+
+  /* ---- 경량 ZIP 리더 (외부 라이브러리 없음) ---- */
+  function zipEntries(buf) {
+    var u8 = new Uint8Array(buf);
+    var dv = new DataView(buf);
+    function u16(p) { return dv.getUint16(p, true); }
+    function u32(p) { return dv.getUint32(p, true); }
+    var eocd = -1, stop = Math.max(0, u8.length - 22 - 65535);
+    for (var i = u8.length - 22; i >= stop; i--) {
+      if (u8[i] === 0x50 && u8[i + 1] === 0x4b && u8[i + 2] === 0x05 && u8[i + 3] === 0x06) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('ZIP 파일이 아니거나 손상되었습니다');
+    var total = u16(eocd + 10), cdOff = u32(eocd + 16);
+    if (cdOff === 0xffffffff) throw new Error('이 ZIP은 4GB를 넘어 이 앱에서 읽을 수 없습니다');
+    var out = [], p = cdOff, dec = new TextDecoder('utf-8');
+    for (var k = 0; k < total; k++) {
+      if (u32(p) !== 0x02014b50) break;
+      var method = u16(p + 10);
+      var csize = u32(p + 20), usize = u32(p + 24);
+      var nlen = u16(p + 28), elen = u16(p + 30), clen = u16(p + 32);
+      var lho = u32(p + 42);
+      var name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
+      var lnlen = u16(lho + 26), lelen = u16(lho + 28);
+      out.push({ name: name, method: method, csize: csize, usize: usize, start: lho + 30 + lnlen + lelen });
+      p += 46 + nlen + elen + clen;
+    }
+    return out;
+  }
+  function zipRead(buf, e) {
+    var u8 = new Uint8Array(buf);
+    var raw = u8.subarray(e.start, e.start + e.csize);
+    if (e.method === 0) return Promise.resolve(raw);
+    if (e.method === 8) {
+      if (typeof DecompressionStream === 'undefined') {
+        return Promise.reject(new Error('이 브라우저는 압축된 ZIP을 풀지 못합니다. 팩을 그대로 써 주세요'));
+      }
+      try {
+        var stream = new Response(raw).body.pipeThrough(new DecompressionStream('deflate-raw'));
+        return new Response(stream).arrayBuffer().then(function (ab) { return new Uint8Array(ab); });
+      } catch (err) { return Promise.reject(err); }
+    }
+    return Promise.reject(new Error('지원하지 않는 압축 방식입니다'));
+  }
+
+  /* ---- 텍스트 파일(가사) 알아보기 ---- */
+  function hyDecode(buf) {
+    var txt = '';
+    try { txt = new TextDecoder('utf-8').decode(buf); } catch (e) { txt = ''; }
+    var bad = (txt.match(/\uFFFD/g) || []).length;
+    if (!txt || bad > 3) {
+      try { txt = new TextDecoder('euc-kr').decode(buf); } catch (e2) {}
+    }
+    return txt.replace(/^\uFEFF/, '');
+  }
+  function hyParseTxt(txt) {
+    var lines = String(txt).replace(/\r\n?/g, '\n').split('\n');
+    var marks = [], m;
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i];
+      if ((m = /^\s*(\d{1,3})\.\s*(.*)$/.exec(l))) {
+        marks.push({ i: i, num: +m[1], title: m[2].trim(), skip: 0 });
+      } else if ((m = /^\s*(\d{1,3})\s*장\s*$/.exec(l))) {
+        var nt = (lines[i + 1] || '').trim();
+        var isTitle = nt && !/^\d+\s*장$/.test(nt) && nt.length <= 40;
+        marks.push({ i: i, num: +m[1], title: isTitle ? nt : '', skip: isTitle ? 1 : 0 });
+      }
+    }
+    /* 점이 빠진 제목 줄(`643 아멘`)은 아직 번호가 없는 것만 받습니다 */
+    var have = {};
+    marks.forEach(function (mk) { have[mk.num] = 1; });
+    for (var j = 0; j < lines.length; j++) {
+      var mm = /^\s*(\d{1,3})\s+(\S.{0,38})$/.exec(lines[j]);
+      if (!mm) continue;
+      var no = +mm[1];
+      if (have[no]) continue;
+      have[no] = 1;
+      marks.push({ i: j, num: no, title: mm[2].trim(), skip: 0 });
+    }
+    marks.sort(function (a, b) { return a.i - b.i; });
+
+    var byNum = {}, order = [];
+    marks.forEach(function (mk, k) {
+      if (mk.num < 1 || mk.num > 700) return;
+      var end = marks[k + 1] ? marks[k + 1].i : lines.length;
+      var body = lines.slice(mk.i + 1 + mk.skip, end).map(function (x) {
+        return x.replace(/[ \t]+/g, ' ').trim();
+      });
+      while (body.length && !body[0]) body.shift();
+      while (body.length && !body[body.length - 1]) body.pop();
+      var out = [];
+      body.forEach(function (x) { if (!x && out.length && !out[out.length - 1]) return; out.push(x); });
+      if (!mk.title) mk.title = (out[0] || '').trim();
+      if (!byNum[mk.num]) order.push(mk.num);
+      byNum[mk.num] = { num: mk.num, title: mk.title, lyrics: out.join('\n') };
+    });
+    order.sort(function (a, b) { return a - b; });
+    return order.map(function (n) { return byNum[n]; });
+  }
+
+  /* ---- 불러오기 ---- */
+  function hyProgress(done, total, label) {
+    var bar = $('#hyBar'), t = $('#hyProgT');
+    if (bar) bar.style.width = (total ? Math.min(100, Math.round(done / total * 100)) : 0) + '%';
+    if (t) t.textContent = label || (done + ' / ' + total + ' 불러오는 중…');
+  }
+  function hyProgressShow(on) {
+    var p = $('#hyProg');
+    if (p) p.hidden = !on;
+  }
+  function hyErr(msg) {
+    var t = $('#hyProgT');
+    if (t) { t.textContent = '⚠ ' + msg; t.classList.add('err'); }
+    toast(msg);
+  }
+
+  function hyPick(kind) {
+    var inp = document.getElementById('hyFile');
+    if (!inp) {
+      inp = document.createElement('input');
+      inp.type = 'file'; inp.id = 'hyFile'; inp.style.display = 'none';
+      document.body.appendChild(inp);
+    }
+    inp.value = '';
+    inp.accept = kind === 'txt' ? '.txt,text/plain' : '.zip,application/zip';
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0];
+      if (f) hyLoad(f, kind);
+    };
+    inp.click();
+  }
+
+  function hyLoad(file, kind) {
+    if (HY.loading) return;
+    HY.loading = true;
+    hyProgressShow(true);
+    hyProgress(0, 645, '여는 중…');
+    var isTxt = kind === 'txt' || /\.txt$/i.test(file.name || '');
+    var job = isTxt ? hyLoadTxt(file) : hyLoadZip(file);
+    job.then(function () {
+      HY.loading = false;
+      hyProgressShow(false);
+      HY.list = null;
+      toast('새찬송가를 불러왔습니다');
+      var b = $('#apxBody');
+      if (b) hymnHome(b);
+      updPanelSub();
+    }).catch(function (err) {
+      HY.loading = false;
+      try { console.error('[hymn] load failed', err && (err.stack || err.message) || err); } catch (e) {}
+      var msg = (err && err.message) ? err.message : '불러오지 못했습니다';
+      if (/quota|QuotaExceeded/i.test(msg)) msg = '저장 공간이 부족합니다. 다른 파일을 정리한 뒤 다시 시도해 주세요';
+      hyErr(msg);
+    });
+  }
+
+  function hyStoreHymns(arr, onStep) {
+    var i = 0;
+    function step() {
+      if (i >= arr.length) return Promise.resolve();
+      var chunk = arr.slice(i, i + 50).map(function (h) { return [h.num, h]; });
+      i += chunk.length;
+      return hyPutMany(ST_HY, chunk).then(function () {
+        if (onStep) onStep(i, arr.length);
+        return step();
+      });
+    }
+    return step();
+  }
+  function hyStoreScores(imgs, buf) {
+    var i = 0, done = 0;
+    function step() {
+      if (i >= imgs.length) return Promise.resolve();
+      var chunk = imgs.slice(i, i + 12);
+      i += chunk.length;
+      return Promise.all(chunk.map(function (it) {
+        return zipRead(buf, it.e).then(function (u8) {
+          var type = it.type === 'png' ? 'image/png' : (it.type === 'webp' ? 'image/webp' : 'image/jpeg');
+          return [it.num, new Blob([u8], { type: type })];
+        });
+      })).then(function (pairs) {
+        return hyPutMany(ST_HS, pairs);
+      }).then(function () {
+        done += chunk.length;
+        hyProgress(done, imgs.length);
+        return step();
+      });
+    }
+    return step();
+  }
+  function hyRefreshMeta(extra) {
+    return Promise.all([hyCount(ST_HY), hyCount(ST_HS)]).then(function (c) {
+      var m = {
+        count: 645, lyrics: c[0], scores: c[1],
+        packName: (extra && extra.packName) || '', loadedAt: Date.now()
+      };
+      return hyPutMany(ST_HM, [['info', m]]).then(function () { HY.info = m; return m; });
+    });
+  }
+
+  function hyLoadZip(file) {
+    return file.arrayBuffer().then(function (buf) {
+      var entries = zipEntries(buf);
+      var json = null, imgs = [];
+      entries.forEach(function (e) {
+        if (/\.json$/i.test(e.name)) {
+          if (/(^|\/)hymns?\.json$/i.test(e.name) && !json) json = e;
+          return;
+        }
+        var m = /(?:^|\/)(?:hymns\/)?(\d{1,3})\.(jpe?g|png|webp)$/i.exec(e.name);
+        if (m) imgs.push({ e: e, num: +m[1], type: m[2].toLowerCase() });
+      });
+      if (!json && !imgs.length) throw new Error('팩 안에 hymns.json 이나 hymns/1.jpg 같은 악보가 없습니다');
+
+      var lyricsJob = Promise.resolve(null);
+      if (json) {
+        lyricsJob = zipRead(buf, json).then(function (u8) {
+          var arr;
+          try { arr = JSON.parse(new TextDecoder('utf-8').decode(u8)); } catch (e) { throw new Error('hymns.json 형식을 읽지 못했습니다'); }
+          if (!Array.isArray(arr)) throw new Error('hymns.json 형식이 올바르지 않습니다');
+          var norm = [];
+          arr.forEach(function (h) {
+            var num = +(h.num || h.n || h.no);
+            if (!num || num < 1 || num > 700) return;
+            norm.push({ num: num, title: String(h.title || h.t || '').trim(), lyrics: String(h.lyrics || h.l || '').replace(/\r\n?/g, '\n').trim() });
+          });
+          norm.sort(function (a, b) { return a.num - b.num; });
+          if (!norm.length) throw new Error('가사가 비어 있습니다');
+          hyProgress(0, norm.length, '가사 저장 중…');
+          return hyStoreHymns(norm, function (d, t) { hyProgress(d, t); });
+        });
+      }
+      return lyricsJob.then(function () {
+        if (!imgs.length) return null;
+        imgs.sort(function (a, b) { return a.num - b.num; });
+        hyProgress(0, imgs.length, '악보 저장 중…');
+        return hyStoreScores(imgs, buf);
+      }).then(function () {
+        return hyRefreshMeta({ packName: file.name });
+      });
+    });
+  }
+
+  function hyLoadTxt(file) {
+    return file.arrayBuffer().then(function (buf) {
+      var arr = hyParseTxt(hyDecode(buf));
+      if (!arr.length) throw new Error('가사 파일에서 장 번호를 찾지 못했습니다');
+      hyProgress(0, arr.length, '가사 저장 중…');
+      return hyStoreHymns(arr, function (d, t) { hyProgress(d, t); })
+        .then(function () { return hyRefreshMeta({ packName: file.name }); });
+    });
+  }
+
+  /* ---- 목차 시트의 부록 탭에서 부른 진입 ---- */
+  function openHymn() {
+    push({ title: '새찬송가', sub: 'HYMNAL · 645', render: hymnHome });
+  }
+  function updPanelSub() {
+    var el = $('#apxHySub');
+    if (!el) return;
+    hyStatus().then(function (i) { el.textContent = hySubText(i); }).catch(function () {});
+  }
+
+  function hymnHome(body) {
+    body.innerHTML = '<div class="apx-empty">불러오는 중…</div>';
+    hyStatus().then(function (info) {
+      if (info.lyrics || info.scores) hymnList(body, info);
+      else hymnIntro(body, info);
+    }).catch(function () { hymnIntro(body, {}); });
+  }
+
+  /* ---- 아직 불러오지 않았을 때 ---- */
+  function hymnIntro(body, info) {
+    var html = '<div class="apx-lead">성경 본문과 마찬가지로 찬송가 파일은 이 기기의 브라우저 저장소에만 저장되고 외부로 전송되지 않습니다.</div>' +
+      '<div class="hy-intro"><div class="ico">🎵</div><div class="tt">새찬송가 645장</div>' +
+      '<div class="dd">가사와 악보를 한 번에 불러오면 장 번호·제목·가사로 찾아, 곡마다 <b>가사</b>와 <b>악보</b>를 바꿔 가며 볼 수 있습니다.</div></div>' +
+      '<button class="hy-load" id="hyLoadZip" type="button">📦 새찬송가 팩(.zip) 불러오기</button>' +
+      '<div class="hy-prog" id="hyProg" hidden><div class="bar"><i id="hyBar"></i></div><div class="t" id="hyProgT">0 / 645 불러오는 중…</div></div>' +
+      '<div class="hy-alt"><button class="apx-btn" id="hyLoadTxt" type="button">📄 가사 TXT만</button>' +
+      '<button class="apx-btn" id="hyLoadZip2" type="button">🖼 악보 ZIP만</button></div>' +
+      '<p class="apx-note">팩 파일 <b>레마-바이블-새찬송가팩.zip</b>(약 98MB)을 고르면 645장 가사와 악보가 한 번에 들어옵니다. 한 번 불러오면 인터넷 없이 열립니다.' +
+      (info && info.error ? '<br>이 브라우저에서는 저장소를 쓸 수 없어 불러오기가 되지 않을 수 있습니다.' : '') + '</p>';
+    body.innerHTML = html;
+    $('#hyLoadZip', body).onclick = function () { hyPick('zip'); };
+    $('#hyLoadZip2', body).onclick = function () { hyPick('zip'); };
+    $('#hyLoadTxt', body).onclick = function () { hyPick('txt'); };
+  }
+
+  /* ---- 목록 & 검색 ---- */
+  function hymnList(body, info) {
+    if (!HY.list) {
+      body.innerHTML = '<div class="apx-empty">목록을 불러오는 중…</div>';
+      hyAll(ST_HY).then(function (rows) {
+        rows.sort(function (a, b) { return a.num - b.num; });
+        HY.list = rows;
+        hymnList(body, HY.info || info);
+      });
+      return;
+    }
+    var total = HY.list.length || 645;
+    var html = '<div class="apx-lead">' + esc(total) + '장 · ' +
+      (info && info.scores ? '악보 있음' : '악보 없음') + ' · ' +
+      (info && info.lyrics ? '가사 있음' : '가사 없음') +
+      '. 곡을 열면 위에서 <b>가사</b>와 <b>악보</b>를 바꿔 볼 수 있습니다.</div>';
+    html += '<div class="hy-search"><input id="hyQ" type="search" placeholder="번호·제목·가사로 찾기  예: 305, 은혜, 나 같은 죄인" autocomplete="off">' +
+      '<button class="apx-btn primary" id="hyGo" type="button">열기</button></div>';
+    html += '<div class="hy-tools"><button class="apx-btn" id="hyReload" type="button">📦 팩 다시 불러오기</button>' +
+      '<button class="apx-btn" id="hyReset" type="button">초기화</button></div>';
+    html += '<div class="hy-list" id="hyListBody"></div>';
+    html += '<div class="hy-prog" id="hyProg" hidden><div class="bar"><i id="hyBar"></i></div><div class="t" id="hyProgT"></div></div>';
+    body.innerHTML = html;
+
+    function listHtml(q) {
+      q = (q || '').trim();
+      var list = HY.list;
+      if (q) {
+        if (/^\d+$/.test(q)) {
+          list = list.filter(function (h) { return String(h.num).indexOf(q) === 0; });
+        } else {
+          list = list.filter(function (h) {
+            return h.title.indexOf(q) >= 0 || (h.lyrics || '').indexOf(q) >= 0;
+          });
+        }
+      }
+      if (!list.length) return '<div class="apx-empty">찾는 찬송가가 없습니다</div>';
+      return list.map(rowHtml).join('');
+    }
+    function rowHtml(h) {
+      return '<button class="hy-row" data-num="' + h.num + '" type="button">' +
+        '<span class="no">' + h.num + '</span>' +
+        '<span class="tt">' + esc(h.title || (h.num + '장')) + '</span>' +
+        '<span class="go">›</span></button>';
+    }
+    function paintList() {
+      var host = $('#hyListBody', body);
+      if (!host) return;
+      host.innerHTML = listHtml(S.q);
+      $$('.hy-row', host).forEach(function (b) {
+        b.onclick = function () { openHymn1(+b.dataset.num); };
+      });
+    }
+    S.q = '';
+    paintList();
+
+    var qi = $('#hyQ', body);
+    qi.oninput = function () { S.q = this.value; paintList(); };
+    qi.onkeydown = function (ev) {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        if (/^\s*\d+\s*$/.test(this.value)) openHymn1(+this.value.trim());
+        else paintList();
+      }
+    };
+    $('#hyGo', body).onclick = function () {
+      var v = (qi.value || '').trim();
+      if (/^\d+$/.test(v)) { openHymn1(+v); return; }
+      if (!v) return toast('번호를 입력하거나 검색어를 적어 주세요');
+      paintList();
+    };
+    $('#hyReload', body).onclick = function () { hyChooseScreen(body); };
+    $('#hyReset', body).onclick = function () {
+      if (!window.confirm('이 기기에 저장된 새찬송가 가사·악보를 모두 지울까요? (성경 본문은 그대로입니다)')) return;
+      hyClear().then(function () {
+        HY.list = null; HY.info = { count: 0, lyrics: 0, scores: 0 };
+        toast('지웠습니다');
+        updPanelSub();
+        hymnHome(body);
+      });
+    };
+  }
+
+  function hyChooseScreen(body) {
+    var info = HY.info || {};
+    var html = '<div class="apx-lead">지금 이 기기에 저장된 것 — ' + esc(hySubText(info)) + '<br>새 팩을 고르면 같은 장은 새 내용으로 바뀝니다.</div>' +
+      '<button class="hy-load" id="hyPickZip" type="button">📦 새찬송가 팩(.zip) 불러오기</button>' +
+      '<div class="hy-prog" id="hyProg" hidden><div class="bar"><i id="hyBar"></i></div><div class="t" id="hyProgT"></div></div>' +
+      '<div class="hy-alt"><button class="apx-btn" id="hyPickTxt" type="button">📄 가사 TXT만</button>' +
+      '<button class="apx-btn" id="hyPickZip2" type="button">🖼 악보 ZIP만</button>' +
+      '<button class="apx-btn" id="hyBackList" type="button">‹ 목록으로</button></div>';
+    body.innerHTML = html;
+    $('#hyPickZip', body).onclick = function () { hyPick('zip'); };
+    $('#hyPickZip2', body).onclick = function () { hyPick('zip'); };
+    $('#hyPickTxt', body).onclick = function () { hyPick('txt'); };
+    $('#hyBackList', body).onclick = function () { hymnHome(body); };
+  }
+
+  /* ---- 찬송가 한 장 (가사 / 악보 전환) ---- */
+  function hyTitle(num) {
+    var h = HY.list && HY.list.filter(function (x) { return x.num === num; })[0];
+    return h ? (h.title || (num + '장')) : (num + '장');
+  }
+  function hyRevoke() {
+    if (HY.url) { try { URL.revokeObjectURL(HY.url); } catch (e) {} HY.url = null; }
+  }
+  function openHymn1(num, replaceTop) {
+    if (!(num >= 1)) return;
+    var max = (HY.list && HY.list.length) ? HY.list[HY.list.length - 1].num : 645;
+    if (num > max) return;
+    var view = {
+      title: hyTitle(num), sub: 'HYMNAL · ' + num + '장',
+      render: function (body) { hyView(body, num); }
+    };
+    if (replaceTop) replace(view); else push(view);
+  }
+
+  function hyView(body, num) {
+    hyRevoke();
+    var st = hyState();
+    Promise.all([hyGet(ST_HY, num), hyGet(ST_HS, num), hyMetaCached()]).then(function (a) {
+      var h = a[0] || null, blob = a[1] || null, info = a[2] || {};
+      if (!h && !blob) {
+        body.innerHTML = '<div class="apx-empty">이 장의 가사와 악보가 없습니다.</div>';
+        return;
+      }
+      var mode = st.per[num] || st.mode;
+      if (mode === 'score' && !blob) mode = 'lyrics';
+      if (mode === 'lyrics' && !(h && h.lyrics)) mode = 'score';
+      var hasLy = !!(h && h.lyrics), hasSc = !!blob;
+      var html = '<div class="hy-top">' +
+        '<div class="hy-seg" id="hySeg">' +
+        '<button data-mode="lyrics" type="button"' + (hasLy ? '' : ' disabled') + '>가사</button>' +
+        '<button data-mode="score" type="button"' + (hasSc ? '' : ' disabled') + '>악보</button></div>' +
+        '<div class="hy-tools" id="hyTools"></div></div>';
+      html += '<div class="hy-head"><div class="hy-no">' + num + '장</div>' +
+        '<h3 class="hy-title">' + esc((h && h.title) || '') + '</h3></div>';
+      html += '<div class="hy-pane" id="hyPane"></div>';
+      html += '<div class="hy-nav">' +
+        '<button class="apx-btn" id="hyPrev" type="button"' + (num <= 1 ? ' disabled' : '') + '>‹ 이전 장</button>' +
+        '<span class="pos">' + num + ' / ' + ((HY.list && HY.list.length) ? HY.list[HY.list.length - 1].num : 645) + '</span>' +
+        '<button class="apx-btn" id="hyNext" type="button"' + (num >= ((HY.list && HY.list.length) ? HY.list[HY.list.length - 1].num : 645) ? ' disabled' : '') + '>다음 장 ›</button>' +
+        '</div>';
+      body.innerHTML = html;
+
+      $$('#hySeg button', body).forEach(function (b) {
+        b.classList.toggle('on', b.dataset.mode === mode);
+        b.onclick = function () { if (!b.disabled) draw(b.dataset.mode); };
+      });
+
+      function draw(m) {
+        var st2 = hyState();
+        st2.mode = m;
+        st2.per[num] = m;
+        hySave(st2);
+        $$('#hySeg button', body).forEach(function (x) { x.classList.toggle('on', x.dataset.mode === m); });
+        var pane = $('#hyPane', body);
+        var tools = $('#hyTools', body);
+        if (m === 'lyrics') {
+          tools.innerHTML = '<button class="apx-ibtn" id="hyFsDown" type="button" aria-label="글자 작게">가−</button>' +
+            '<button class="apx-ibtn" id="hyFsUp" type="button" aria-label="글자 크게">가+</button>' +
+            '<button class="apx-ibtn" id="hyCopy" type="button">복사</button>';
+          pane.innerHTML = hyLyricsHtml(h, st2);
+          $('#hyFsDown', body).onclick = function () { st2.fs = Math.max(14, (st2.fs || 18) - 1); hySave(st2); pane.innerHTML = hyLyricsHtml(h, st2); };
+          $('#hyFsUp', body).onclick = function () { st2.fs = Math.min(30, (st2.fs || 18) + 1); hySave(st2); pane.innerHTML = hyLyricsHtml(h, st2); };
+          $('#hyCopy', body).onclick = function () { copyText(hyPlainText(h)); };
+        } else {
+          tools.innerHTML = '<span class="hy-zoom" id="hyZoom">' +
+            [1, 1.5, 2].map(function (z) {
+              return '<button class="apx-ibtn' + ((st2.zoom || 1) === z ? ' on' : '') + '" data-z="' + z + '" type="button">' + Math.round(z * 100) + '%</button>';
+            }).join('') + '</span>';
+          pane.innerHTML = '<div class="hy-paper"><div class="hy-score" id="hyScore"><div class="apx-empty">악보를 여는 중…</div></div></div>';
+          hyRevoke();
+          HY.url = URL.createObjectURL(blob);
+          var sc = $('#hyScore', body);
+          sc.innerHTML = '<img id="hyImg" alt="' + esc(num + '장 악보') + '" src="' + HY.url + '">';
+          applyZoom(st2.zoom || 1);
+          $$('#hyZoom button', body).forEach(function (b) {
+            b.onclick = function () {
+              var z = +b.dataset.z;
+              st2.zoom = z; hySave(st2);
+              $$('#hyZoom button', body).forEach(function (x) { x.classList.toggle('on', +x.dataset.z === z); });
+              applyZoom(z);
+            };
+          });
+          $('#hyImg', body).onclick = function () {
+            var z = (hyState().zoom || 1) >= 2 ? 1 : ((hyState().zoom || 1) === 1 ? 1.5 : 2);
+            st2.zoom = z; hySave(st2);
+            $$('#hyZoom button', body).forEach(function (x) { x.classList.toggle('on', +x.dataset.z === z); });
+            applyZoom(z);
+          };
+        }
+      }
+      function applyZoom(z) {
+        var sc = $('#hyScore', body);
+        if (sc) sc.style.width = (z * 100) + '%';
+      }
+      draw(mode);
+
+      $('#hyPrev', body).onclick = function () { if (num > 1) openHymn1(num - 1, true); };
+      $('#hyNext', body).onclick = function () { openHymn1(num + 1, true); };
+    }).catch(function (e) {
+      body.innerHTML = '<div class="apx-empty">찬송가를 열지 못했습니다.<br>' + esc((e && e.message) || '') + '</div>';
+    });
+  }
+
+  function hyMetaCached() {
+    if (HY.info) return Promise.resolve(HY.info);
+    return hyStatus();
+  }
+  function hyVerses(lyrics) {
+    var parts = String(lyrics || '').split(/\n\s*\n/);
+    return parts.map(function (p) {
+      var lines = p.split('\n');
+      var label = '';
+      var m = /^\((\d{1,2})\)\s*/.exec(lines[0] || '');
+      if (m) { label = m[1] + '절'; lines[0] = lines[0].replace(/^\(\d{1,2}\)\s*/, ''); }
+      else if (/^후렴\s*[:：]?/.test(lines[0] || '')) { label = '후렴'; }
+      return { label: label, lines: lines.filter(function (x) { return x.trim() !== ''; }) };
+    }).filter(function (v) { return v.lines.length; });
+  }
+  function hyLyricsHtml(h, st) {
+    if (!h || !h.lyrics) return '<div class="apx-empty">이 장의 가사가 없습니다.</div>';
+    var vs = hyVerses(h.lyrics);
+    return '<div class="hy-lyr" style="--hy-fs:' + (st.fs || 18) + 'px">' +
+      vs.map(function (v) {
+        return '<div class="hy-verse">' + (v.label ? '<span class="lb">' + esc(v.label) + '</span>' : '') +
+          v.lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div>';
+      }).join('') + '</div>';
+  }
+  function hyPlainText(h) {
+    if (!h) return '';
+    return h.num + '장. ' + (h.title || '') + '\n\n' + (h.lyrics || '');
+  }
+
   /* ---------------- 내보내기 ---------------- */
   window.FLAppendix = {
     mount: mount,
     open: open,
     close: close,
+    hymnLabel: function () {
+      return hyStatus().then(function (i) { return hySubText(i); })
+        .catch(function () { return '가사·악보 파일 불러오기'; });
+    },
     isOpen: function () { var el = $('#apx'); return !!(el && el.classList.contains('on')); }
   };
 })();
