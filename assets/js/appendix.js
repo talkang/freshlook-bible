@@ -129,6 +129,7 @@
   function close(fromPop) {
     var el = $('#apx');
     if (!el) return;
+    hyRevoke();
     el.classList.remove('on');
     setTimeout(function () { if (!el.classList.contains('on')) el.hidden = true; }, 220);
     var had = S.stack.length;
@@ -138,6 +139,7 @@
   }
 
   function paint() {
+    hyRevoke();                       /* 곡을 옮기거나 화면을 닫을 때 이전 악보 Blob URL 을 놓아 줍니다 */
     var v = S.stack[S.stack.length - 1];
     if (!v) return;
     $('#apxEyebrow').textContent = v.sub || 'APPENDIX';
