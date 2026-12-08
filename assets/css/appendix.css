@@ -528,6 +528,13 @@
 .hy-cols.searching{grid-template-columns:1fr}
 .hy-cols.searching .hy-col[data-c="1"],
 .hy-cols.searching .hy-col[data-c="2"]{display:none}
+/* '전체'나 소분류가 없는 대분류 — 가운데 열을 접고 2단으로 넓게 */
+.hy-cols.two:not(.searching){grid-template-columns:26fr 74fr}
+.hy-cols.two .hy-col[data-c="2"]{display:none}
+.hy-cols.two .hy-nums .hy-row .tt{
+  white-space:normal;overflow:hidden;-webkit-line-clamp:2;
+  display:-webkit-box;-webkit-box-orient:vertical;line-height:1.35;
+}
 .hy-col{
   position:relative;min-width:0;
   overflow-y:auto;overflow-x:hidden;
@@ -557,6 +564,9 @@
 .hy-sec:hover,.hy-sub:hover{background:var(--field)}
 .hy-sec.on,.hy-sub.on{background:var(--field-on-2);border-left-color:var(--accent);color:var(--accent)}
 .hy-sec.on .c,.hy-sub.on .c{color:var(--accent-dim)}
+/* 맨 위 '전체' — 아래 대분류와 살짝 갈라 은은하게 */
+.hy-sec-all{border-bottom-color:var(--line)}
+.hy-ch .hy-range{float:right;letter-spacing:0;color:var(--accent-dim);text-transform:none}
 
 .hy-nums{padding:0 3px 6px}
 .hy-nums .hy-ch{margin:0 -3px}
@@ -599,6 +609,7 @@
   .rd-cols{grid-template-columns:38fr 62fr;height:min(56dvh,470px)}
   .rd-cat{font-size:12.5px;padding:11px 6px 11px 5px}
   .hy-cols{grid-template-columns:25fr 28fr 47fr;height:min(56dvh,470px)}
+  .hy-cols.two:not(.searching){grid-template-columns:28fr 72fr}
   .hy-sec{font-size:12px;padding:10px 5px 10px 4px}
   .hy-sub{font-size:11.5px}
   .hy-sec .c,.hy-sub .c{display:none}

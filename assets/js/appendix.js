@@ -850,7 +850,7 @@
   var HY_APP_VER = (function () {
     var m = document.querySelector('meta[name="app-version"]');
     var v = m && m.getAttribute('content');
-    return v ? String(v).replace(/^v/i, '') : '1.9.8';
+    return v ? String(v).replace(/^v/i, '') : '1.9.9';
   })();
   var HY_DB = 'fl-bible', HY_VER = 3;
   var ST_HY = 'hymns', ST_HS = 'hymn_scores', ST_HM = 'hymn_meta';
@@ -1487,7 +1487,7 @@
 
     var total = HY.list.length || 645;
     var st = hyState();
-    if (!st.sel || typeof st.sel !== 'object') st.sel = { s: 0, b: 0 };
+    if (!st.sel || typeof st.sel !== 'object') st.sel = { s: 0, b: 0, all: true };
     var T = HY_TOC;
     var loaded = !!(info && (info.lyrics || info.scores));
 
@@ -1552,25 +1552,39 @@
         return;
       }
       st.sel.s = Math.max(0, Math.min(st.sel.s || 0, secs.length - 1));
+      if (typeof st.sel.all !== 'boolean') st.sel.all = true;    /* 처음 열면 '전체' */
       var sec = secs[st.sel.s];
-      c1.innerHTML = '<div class="hy-ch">대분류</div>' + secs.map(function (x, k) {
-        return '<button class="hy-sec' + (k === st.sel.s ? ' on' : '') + '" data-s="' + k + '" type="button">' +
-          '<span class="nm">' + esc(x.name) + '</span><span class="c">' + x.from + '-' + x.to + '</span></button>';
-      }).join('');
+      var grid = $('#hyCols', body);
+      var last = secs[secs.length - 1] || sec;
+      var top = (T && T.titles && T.titles.length) || last.to || 645;
+      c1.innerHTML = '<div class="hy-ch">대분류</div>' +
+        '<button class="hy-sec hy-sec-all' + (st.sel.all ? ' on' : '') + '" data-s="all" type="button">' +
+          '<span class="nm">전체</span><span class="c">1-' + top + '</span></button>' +
+        secs.map(function (x, k) {
+          return '<button class="hy-sec' + (!st.sel.all && k === st.sel.s ? ' on' : '') + '" data-s="' + k + '" type="button">' +
+            '<span class="nm">' + esc(x.name) + '</span><span class="c">' + x.from + '-' + x.to + '</span></button>';
+        }).join('');
       var subs = sec.subs || [{ name: sec.name, from: sec.from, to: sec.to }];
       st.sel.b = Math.max(0, Math.min(st.sel.b || 0, subs.length - 1));
       var sub = subs[st.sel.b];
-      c2.innerHTML = '<div class="hy-ch">소분류</div>' + subs.map(function (x, k) {
+      /* 전체(1~645장), 또는 소분류가 없는 대분류는 가운데 열을 접고 2단으로 넓게 */
+      var plain = !st.sel.all && subs.length === 1 && subs[0].from === sec.from && subs[0].to === sec.to;
+      var two = st.sel.all || plain;
+      if (grid) grid.classList.toggle('two', two);
+      c2.innerHTML = two ? '' : '<div class="hy-ch">소분류</div>' + subs.map(function (x, k) {
         return '<button class="hy-sub' + (k === st.sel.b ? ' on' : '') + '" data-b="' + k + '" type="button">' +
           '<span class="nm">' + esc(x.name) + '</span><span class="c">' + x.from + '-' + x.to + '</span></button>';
       }).join('');
+      var from = st.sel.all ? 1 : sub.from;
+      var to = st.sel.all ? top : sub.to;
       var out = '';
-      for (var n = sub.from; n <= sub.to; n++) out += rowHtml({ num: n, title: titleOf(n) });
-      c3.innerHTML = '<div class="hy-ch">장 · 제목</div>' + out;
+      for (var n = from; n <= to; n++) out += rowHtml({ num: n, title: titleOf(n) });
+      c3.innerHTML = '<div class="hy-ch">장 · 제목<span class="hy-range">' + from + '-' + to + '</span></div>' + out;
       bindRows(c3);
       /* 고른 분류·소분류가 열 밖에 있으면 그 줄이 보이게 (열 때·분류를 바꿀 때) */
       requestAnimationFrame(function () {
-        scrollTo(c1, c1.querySelector('.hy-sec.on'));
+        if (!st.sel.all && st.sel.s === 0) c1.scrollTop = 0;   /* 맨 위 '전체'가 가려지지 않게 */
+        else scrollTo(c1, c1.querySelector('.hy-sec.on'));
         scrollTo(c2, c2.querySelector('.hy-sub.on'));
       });
     }
@@ -1616,11 +1630,20 @@
       wrap.addEventListener('click', function (e) {
         var sbtn = e.target.closest ? e.target.closest('.hy-sec') : null;
         if (sbtn) {
-          st.sel.s = +sbtn.dataset.s;
-          st.sel.b = 0;
+          if (sbtn.dataset.s === 'all') {
+            st.sel.all = true;                      /* 전체 1~645장 — 2단으로 */
+          } else {
+            st.sel.all = false;
+            st.sel.s = +sbtn.dataset.s;
+            st.sel.b = 0;
+          }
           hySave(st);
           renderCols();
-          scrollTo($('.hy-col[data-c="1"]', body), $('.hy-col[data-c="1"] .hy-sec.on', body));
+          var c1 = $('.hy-col[data-c="1"]', body);
+          if (c1) {
+            if (!st.sel.all && st.sel.s > 0) scrollTo(c1, c1.querySelector('.hy-sec.on'));
+            else c1.scrollTop = 0;               /* 맨 위 '전체'와 첫 대분류가 함께 보이게 */
+          }
           var c2 = $('.hy-col[data-c="2"]', body);
           if (c2) c2.scrollTop = 0;
           var c3 = $('.hy-col[data-c="3"]', body);
@@ -1629,6 +1652,7 @@
         }
         var bbtn = e.target.closest ? e.target.closest('.hy-sub') : null;
         if (bbtn) {
+          st.sel.all = false;
           st.sel.b = +bbtn.dataset.b;
           hySave(st);
           renderCols();
