@@ -21,7 +21,8 @@
     books: {},          // "번역본id:책번호" → book (지금 불러온 책 캐시)
     bookId: '01',
     chap: 1,
-    opts: { mode: 'all', fs: 17, fam: 'serif', lh: 1.95, fn: 1, xref: 1, tp: 1 },
+    opts: { mode: 'all', fs: 17, font: 'mixed', nameemph: 1, headfont: 1, fw: 'normal',
+            lh: 1.95, fn: 1, xref: 1, tp: 1 },
     trId: BUILTIN,      // 지금 읽는 번역본
     trList: [],         // [{id,name,books,verses,builtin}]
     builtinIndex: null, // 내장 index.json
@@ -57,6 +58,11 @@
       const raw = localStorage.getItem(LS_SET);
       if (raw) Object.assign(S.opts, JSON.parse(raw));
     } catch (e) {}
+    // 옛 '글꼴: 명조/고딕' 설정을 새 '한글 글꼴'로 옮깁니다 (고딕을 골랐던 분만 고딕 유지)
+    if (S.opts.fam !== undefined) {
+      if (!S.opts.font) S.opts.font = S.opts.fam === 'sans' ? 'sans' : 'mixed';
+      delete S.opts.fam;
+    }
   }
   function savePos() {
     try {
@@ -253,15 +259,41 @@
     return (S.xref.chapters && S.xref.chapters[String(chap)]) || null;
   }
 
+  /* ---------------- 글꼴 · 글자 굵기 (v1.10.0) ---------------- */
+  const FONTS = {
+    mixed: { label: '표준(혼합)', desc: '명조 본문 + 고딕 이름' },
+    serif: { label: 'NotoSerif', desc: '전체 명조' },
+    sans: { label: 'NotoSans', desc: '전체 고딕' },
+    default: { label: '기본 글꼴', desc: '시스템 기본' },
+    pretendard: { label: '프리텐다드', desc: 'Pretendard' }
+  };
+  const FWS = { thin: '얇게', normal: '보통', bold: '굵게' };
+  function fontKind() { return FONTS[S.opts.font] ? S.opts.font : 'mixed'; }
+  function fwKind() { return FWS[S.opts.fw] ? S.opts.fw : 'normal'; }
+
+  /* 프리텐다드는 고를 때만 내려받습니다 (처음부터 모두 받지 않도록) */
+  function ensurePretendard() {
+    if (document.getElementById('fl-pretendard')) return;
+    const l = document.createElement('link');
+    l.id = 'fl-pretendard';
+    l.rel = 'stylesheet';
+    l.href = 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css';
+    document.head.appendChild(l);
+  }
+
   /* ---------------- 화면 ---------------- */
   function applyOptions() {
     const o = S.opts;
-    const root = document.documentElement.style;
-    root.setProperty('--fs', o.fs + 'px');
-    root.setProperty('--lh', String(o.lh));
-    root.setProperty('--fam', o.fam === 'sans'
-      ? '"Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif'
-      : '"Noto Serif KR","Nanum Myeongjo","Noto Serif CJK KR","Apple SD Gothic Neo",serif');
+    const root = document.documentElement;
+    root.style.setProperty('--fs', o.fs + 'px');
+    root.style.setProperty('--lh', String(o.lh));
+    // 글꼴·굵기는 CSS 변수 대신 html 속성으로 넘깁니다 (app.css 의 data-* 규칙)
+    const kind = fontKind();
+    root.setAttribute('data-font', kind);
+    root.setAttribute('data-fw', fwKind());
+    root.setAttribute('data-nameemph', o.nameemph === 0 ? '0' : '1');
+    root.setAttribute('data-headfont', o.headfont === 0 ? '0' : '1');
+    if (kind === 'pretendard') ensurePretendard();
     document.body.classList.toggle('hide-fn', !o.fn);
     document.body.classList.toggle('hide-xr', !o.xref);
     document.body.classList.toggle('hide-tp', !o.tp);
@@ -269,12 +301,19 @@
     $('#btn-mode').textContent = modeName;
     $('#btn-mode').dataset.mode = o.mode;
     $$('#seg-mode button').forEach(b => b.classList.toggle('on', b.dataset.v === o.mode));
-    $$('#seg-fam button').forEach(b => b.classList.toggle('on', b.dataset.v === o.fam));
     $$('#seg-lh button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.lh)));
     $$('#seg-fn button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.fn)));
     $$('#seg-xref button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.xref)));
     $$('#seg-tp button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.tp)));
+    $$('#fontcards .fcard').forEach(b => b.classList.toggle('on', b.dataset.v === kind));
+    $$('#seg-fw button').forEach(b => b.classList.toggle('on', b.dataset.v === fwKind()));
+    const swName = $('#sw-nameemph');
+    if (swName) swName.setAttribute('aria-checked', o.nameemph === 0 ? 'false' : 'true');
+    const swHead = $('#sw-headfont');
+    if (swHead) swHead.setAttribute('aria-checked', o.headfont === 0 ? 'false' : 'true');
     $('#fs-val').textContent = o.fs;
+    const sum = $('#fontSummary');
+    if (sum) sum.textContent = FONTS[kind].label + ' · ' + FONTS[kind].desc + ' · 굵기 ' + FWS[fwKind()];
   }
 
   async function go(bookId, chap, opts) {
@@ -1257,7 +1296,6 @@
       S.opts.mode = b.dataset.v; saveSettings(); applyOptions();
       go(S.bookId, S.chap, { keepScroll: true });
     });
-    $$('#seg-fam button').forEach(b => b.onclick = () => { S.opts.fam = b.dataset.v; saveSettings(); applyOptions(); });
     $$('#seg-lh button').forEach(b => b.onclick = () => { S.opts.lh = parseFloat(b.dataset.v); saveSettings(); applyOptions(); });
     $$('#seg-fn button').forEach(b => b.onclick = () => { S.opts.fn = +b.dataset.v; saveSettings(); applyOptions(); });
     $$('#seg-xref button').forEach(b => b.onclick = () => {
@@ -1270,6 +1308,24 @@
     });
     $('#fs-up').onclick = () => { S.opts.fs = Math.min(26, S.opts.fs + 1); saveSettings(); applyOptions(); };
     $('#fs-down').onclick = () => { S.opts.fs = Math.max(13, S.opts.fs - 1); saveSettings(); applyOptions(); };
+
+    // 한글 글꼴 · 인명·지명 강조 · 소제목 고딕 · 글자 굵기
+    $$('#fontcards .fcard').forEach(b => b.onclick = () => {
+      S.opts.font = b.dataset.v;
+      saveSettings(); applyOptions();
+      toast(FONTS[fontKind()].label + ' 글꼴');
+    });
+    if ($('#sw-nameemph')) $('#sw-nameemph').onclick = () => {
+      S.opts.nameemph = S.opts.nameemph === 0 ? 1 : 0;
+      saveSettings(); applyOptions();
+    };
+    if ($('#sw-headfont')) $('#sw-headfont').onclick = () => {
+      S.opts.headfont = S.opts.headfont === 0 ? 1 : 0;
+      saveSettings(); applyOptions();
+    };
+    $$('#seg-fw button').forEach(b => b.onclick = () => {
+      S.opts.fw = b.dataset.v; saveSettings(); applyOptions();
+    });
 
     // 각주 클릭
     $('#chapter').addEventListener('click', (e) => {
@@ -1350,7 +1406,7 @@
       closeSheets();
       if (!window.FLPrint) { toast('출력 기능을 불러오지 못했습니다'); return; }
       window.FLPrint.open({
-        index: S.index, getBook: getBook, bookId: S.bookId, chap: S.chap, fam: S.opts.fam
+        index: S.index, getBook: getBook, bookId: S.bookId, chap: S.chap, font: fontKind()
       });
     };
 

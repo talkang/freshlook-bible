@@ -14,12 +14,25 @@
 <meta property="og:description" content="레마 바이블 — 내 성경 TXT로 읽는 대화·시·편지 조판과 8색 코드, 다크·화이트, 책별 여백성경 PDF.">
 <meta property="og:url" content="https://talkang.github.io/freshlook-bible/">
 <meta property="og:image" content="https://talkang.github.io/freshlook-bible/assets/icons/icon-512.png">
-<meta name="app-version" content="1.9.9">
+<meta name="app-version" content="1.10.0">
 <meta name="description" content="가지고 있는 성경 TXT를 불러와 대화·시·편지 조판과 8색 코드, 다크/화이트로 읽는 한국어 성경 앱(PWA). 앱에는 본문이 들어 있지 않으며 불러온 본문은 기기에만 저장됩니다.">
 <script>
-/* 저장된 테마를 첫 화면 전에 적용합니다 (저장소가 막히면 무시하고 다크) */
-(function(){try{if(localStorage.getItem('fl.theme.v1')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}})();
+/* 저장된 테마·글꼴을 첫 화면 전에 적용합니다 (저장소가 막히면 무시하고 기본값) */
+(function(){try{
+  if(localStorage.getItem('fl.theme.v1')==='light')document.documentElement.setAttribute('data-theme','light');
+  var o=JSON.parse(localStorage.getItem('fl.settings.v1')||'{}')||{};
+  var f=o.font||(o.fam==='sans'?'sans':'mixed');
+  if(['mixed','serif','sans','default','pretendard'].indexOf(f)<0)f='mixed';
+  var r=document.documentElement;
+  r.setAttribute('data-font',f);
+  r.setAttribute('data-fw',['thin','normal','bold'].indexOf(o.fw)>=0?o.fw:'normal');
+  r.setAttribute('data-nameemph',o.nameemph===0?'0':'1');
+  r.setAttribute('data-headfont',o.headfont===0?'0':'1');
+}catch(e){}})();
 </script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300..800&display=swap">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
@@ -120,11 +133,33 @@
     <div class="lab">글자 크기</div>
     <div class="stepper"><button id="fs-down">−</button><span id="fs-val">17</span><button id="fs-up">+</button></div>
   </div>
+  <div class="fsec">
+    <div class="lab">한글 글꼴</div>
+    <div class="hint">본문·통독에 쓰는 글꼴입니다 — 명조는 책 느낌, 고딕은 화면 느낌입니다</div>
+    <div class="fontcards" id="fontcards">
+      <button type="button" class="fcard" data-v="mixed"><span class="fs"><span style="font-family:var(--fam-serif)">글</span><span style="font-family:var(--fam-gothic)">꼴</span></span><span class="fl">표준(혼합)</span></button>
+      <button type="button" class="fcard" data-v="serif"><span class="fs" style="font-family:var(--fam-serif)">글꼴</span><span class="fl">NotoSerif</span></button>
+      <button type="button" class="fcard" data-v="sans"><span class="fs" style="font-family:var(--fam-gothic)">글꼴</span><span class="fl">NotoSans</span></button>
+      <button type="button" class="fcard" data-v="default"><span class="fs" style="font-family:var(--fam-system)">글꼴</span><span class="fl">기본 글꼴</span></button>
+      <button type="button" class="fcard" data-v="pretendard"><span class="fs" style="font-family:var(--fam-pretendard)">글꼴</span><span class="fl">프리텐다드</span></button>
+    </div>
+    <p class="fprev" id="fontPreview"><span class="nm">여호와</span>는 나의 목자시니 내게 부족함이 없으리로다</p>
+    <p class="fsum" id="fontSummary">표준(혼합) · 명조 본문 + 고딕 이름 · 굵기 보통</p>
+  </div>
   <div class="row">
-    <div class="lab">글꼴</div>
-    <div class="seg" id="seg-fam">
-      <button data-v="serif" class="on">명조</button>
-      <button data-v="sans">고딕</button>
+    <div><div class="lab">인명·지명 강조</div><div class="hint">사람·땅 이름을 조금 더 진하게 보여 줍니다(표준(혼합)은 고딕으로 도드라집니다)</div></div>
+    <button type="button" class="switch" id="sw-nameemph" role="switch" aria-checked="true" aria-label="인명·지명 강조"></button>
+  </div>
+  <div class="row">
+    <div><div class="lab">소제목은 고딕으로</div><div class="hint">끄면 소제목도 본문 글꼴을 따릅니다</div></div>
+    <button type="button" class="switch" id="sw-headfont" role="switch" aria-checked="true" aria-label="소제목은 고딕으로"></button>
+  </div>
+  <div class="row">
+    <div class="lab">글자 굵기</div>
+    <div class="seg" id="seg-fw">
+      <button data-v="thin">얇게</button>
+      <button data-v="normal" class="on">보통</button>
+      <button data-v="bold">굵게</button>
     </div>
   </div>
   <div class="row">
@@ -167,7 +202,7 @@
   </div>
   <div class="row">
     <div class="lab">정보</div>
-    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.9.9</div>
+    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.10.0</div>
   </div>
   <input type="file" id="file-input" accept=".txt,text/plain" hidden>
 </section>

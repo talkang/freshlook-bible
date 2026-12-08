@@ -46,7 +46,7 @@
 
   const st = {
     cfg: Object.assign({}, CFG0),
-    host: null,          // { index, getBook, bookId, chap, fam }
+    host: null,          // { index, getBook, bookId, chap, font }
     book: null, bookId: '',
     flow: null,          // { key, items }
     pages: [], els: {}, spread: 0,
@@ -98,10 +98,29 @@
     return { p, m, contentW, noteW, textW, fs, headH };
   }
 
+  /* 본문 글꼴 — 읽기 설정의 '한글 글꼴'을 인쇄 조판에도 그대로 씁니다 */
+  const F_SERIF = '"Noto Serif KR","Nanum Myeongjo","Noto Serif CJK KR","Source Han Serif KR",Batang,serif';
+  const F_GOTHIC = '"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif';
+  const F_SYSTEM = 'system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif';
+  const F_PRETENDARD = '"Pretendard Variable",Pretendard,"Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif';
+  function fontKey() {
+    const h = st.host || {};
+    return h.font || (h.fam === 'sans' ? 'sans' : 'mixed');
+  }
   function famCss() {
-    return (st.host && st.host.fam === 'sans')
-      ? '"Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif'
-      : '"Noto Serif KR","Nanum Myeongjo","Noto Serif CJK KR","Apple SD Gothic Neo",serif';
+    const k = fontKey();
+    if (k === 'sans') return F_GOTHIC;
+    if (k === 'default') return F_SYSTEM;
+    if (k === 'pretendard') return F_PRETENDARD;
+    return F_SERIF;                       // 표준(혼합) · NotoSerif 은 본문이 명조
+  }
+  /* 인명·지명 글꼴 — 표준(혼합)에서만 고딕 */
+  function nameCss() {
+    return fontKey() === 'mixed' ? F_GOTHIC : famCss();
+  }
+  function applyPrintFont(el) {
+    el.style.setProperty('--fam', famCss());
+    el.style.setProperty('--fam-name', nameCss());
   }
 
   function metaOf(id) {
@@ -243,7 +262,7 @@
     doc.style.width = fx(g.textW) + 'mm';
     doc.style.setProperty('--fs', g.fs + 'pt');
     doc.style.setProperty('--lh', '1.78');
-    doc.style.setProperty('--fam', famCss());
+    applyPrintFont(doc);
     return doc;
   }
 
@@ -440,7 +459,7 @@
     el.style.height = fx(P.h) + 'mm';
     el.style.setProperty('--fs', g.fs + 'pt');
     el.style.setProperty('--lh', '1.78');
-    el.style.setProperty('--fam', famCss());
+    applyPrintFont(el);
 
     const L = pg.noteRight ? g.m.inner : g.m.outer;
     const R = pg.noteRight ? g.m.outer : g.m.inner;

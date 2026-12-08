@@ -4,9 +4,12 @@
    · 모든 경로는 상대 경로(./)라 https://<user>.github.io/<repo>/ 같은 하위 경로에서도 동작합니다.
    · 셸 파일을 바꾸면 아래 VERSION 을 올리세요. 그러지 않으면 캐시 우선 정책 때문에
      방문자에게 이전 화면이 계속 보입니다. */
-const VERSION = 'fl-v1.9.9';
+const VERSION = 'fl-v1.10.0';
 const SHELL = VERSION + '-shell';
 const DATA = VERSION + '-data';
+/* 웹글꼴(Noto Serif KR · Pretendard)은 판이 바뀐다고 다시 받지 않도록 별도 이름으로 둡니다 */
+const FONT_CACHE = 'fl-fonts-v1';
+const FONT_HOSTS = /(^|\.)(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net)$/;
 
 const SHELL_FILES = [
   './',
@@ -67,7 +70,7 @@ async function precacheBooks() {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => !k.startsWith(VERSION)).map(k => caches.delete(k)));
+    await Promise.all(keys.filter(k => !k.startsWith(VERSION) && !k.startsWith('fl-fonts')).map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -76,6 +79,21 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+
+  // 웹글꼴 — 한 번 받아 두면 인터넷 없이도 같은 글꼴로 읽습니다
+  if (FONT_HOSTS.test(url.hostname)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(FONT_CACHE);
+      const hit = await cache.match(req);
+      const net = fetch(req).then((res) => {
+        if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
+        return res;
+      }).catch(() => null);
+      return hit || (await net) || new Response('', { status: 504 });
+    })());
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
 
   // 본문 JSON(내장 본문이 배포된 경우): 캐시 우선
