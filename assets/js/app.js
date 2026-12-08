@@ -346,11 +346,13 @@
     prefetchNeighbors();
   }
 
-  /* 절 번호에 id — 검색·구약 구절 링크에서 그 절로 바로 갑니다 */
+  /* 절 번호에 id — 검색·목차·구약 구절 링크에서 그 절로 바로 갑니다.
+     시·노래는 절 번호가 여백(gutter)에 있어 그것도 함께 붙입니다. */
   function stampIds() {
-    $$('#chapter sup.vn').forEach(el => {
-      const n = (el.textContent || '').trim();
-      if (n && !el.id) el.id = 'v' + n;
+    $$('#chapter sup.vn, #chapter .po .gutter').forEach(el => {
+      if (el.id) return;
+      const m = (el.textContent || '').match(/^\s*(\d+)/);
+      if (m) el.id = 'v' + m[1];
     });
   }
 

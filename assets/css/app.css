@@ -413,8 +413,8 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
   padding-right:.18em;
   user-select:none;
 }
-/* 목차에서 절을 눌러 찾아왔을 때 잠깐 비추는 표시 */
-.vn.hit{
+/* 목차에서 절을 눌러 찾아왔을 때 잠깐 비추는 표시 (본문 절 번호 · 시의 여백 번호) */
+.vn.hit, .po .gutter.hit{
   color:var(--accent);
   background:var(--accent-bg);
   border-radius:4px;
