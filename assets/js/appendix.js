@@ -101,13 +101,19 @@
     });
   }
 
+  /* 브라우저 뒤로가기와 엮는 것은 http(s)에서만.
+     PC 단일 HTML(file://)에서는 기록을 건드리지 않습니다 — 닫을 때 화면이 튀지 않게. */
+  var APX_HIST = (typeof location !== 'undefined' && /^https?:$/.test(location.protocol));
+
   function show() {
     build();
     var el = $('#apx');
     el.hidden = false;
     requestAnimationFrame(function () { el.classList.add('on'); });
-    try { history.pushState({ apx: 1 }, ''); } catch (e) {}
-    window.addEventListener('popstate', onPop);
+    if (APX_HIST) {
+      try { history.pushState({ apx: 1 }, ''); } catch (e) {}
+      window.addEventListener('popstate', onPop);
+    }
   }
 
   /* 기기 뒤로가기: 한 단계씩 물러나고, 첫 화면에서는 닫습니다 */
@@ -136,7 +142,7 @@
     var had = S.stack.length;
     S.stack = [];
     window.removeEventListener('popstate', onPop);
-    if (!fromPop && had) { try { history.back(); } catch (e) {} }
+    if (APX_HIST && !fromPop && had) { try { history.back(); } catch (e) {} }
   }
 
   function paint() {
@@ -699,39 +705,33 @@
   function readingList(body) {
     var R = DATA.readings;
     var cats = ['all', '시편', '성경', '예식', '주일·기념일', '절기'];
+    var counts = { all: R.readings.length };
+    cats.forEach(function (c) { if (c !== 'all') counts[c] = 0; });
+    R.readings.forEach(function (r) { if (counts[r.cat] != null) counts[r.cat]++; });
+    if (counts[S.rd.cat] == null) S.rd.cat = 'all';
+
     var html = '<div class="apx-lead">' + esc(R.source || '') + ' 전체 ' + R.readings.length + '편입니다.</div>';
-    html += '<div class="rd-search"><input id="rdQ" type="search" placeholder="번호·제목·본문으로 찾기  예: 23, 시편 23, 목자" autocomplete="off"></div>';
+    html += '<div class="rd-search"><input id="rdQ" type="search" value="' + esc(S.rd.q || '') +
+      '" placeholder="번호·제목·본문으로 찾기  예: 23, 시편 23, 목자" autocomplete="off"></div>';
     html += '<div class="rd-jump"><select id="rdJump" aria-label="교독문 번호로 바로 가기">' +
       '<option value="">번호로 바로 가기…</option>' +
       R.readings.map(function (r) { return '<option value="' + r.no + '">' + r.no + '. ' + esc(r.title) + '</option>'; }).join('') +
       '</select></div>';
-    html += '<div class="apx-chips" id="rdCats">' + cats.map(function (c) {
-      return '<button class="apx-chip' + (c === 'all' ? ' on' : '') + '" data-cat="' + esc(c) + '">' + (c === 'all' ? '전체' : esc(c)) + '</button>';
-    }).join('') + '</div>';
-    html += '<div class="rd-list" id="rdList"></div>';
+    html += '<div class="rd-cols" id="rdCols">' +
+      '<div class="rd-col rd-cats" id="rdCats">' + cats.map(function (c) {
+        return '<button class="rd-cat' + (c === S.rd.cat ? ' on' : '') + '" data-cat="' + esc(c) + '" type="button">' +
+          '<span class="nm">' + (c === 'all' ? '전체' : esc(c)) + '</span>' +
+          '<span class="c">' + (counts[c] || 0) + '</span></button>';
+      }).join('') + '</div>' +
+      '<div class="rd-col rd-main"><div class="rd-rhead" id="rdHead" hidden></div>' +
+        '<div class="rd-list" id="rdList"></div></div>' +
+      '</div>';
     body.innerHTML = html;
 
-    function render() {
-      var q = S.rd.q.trim();
-      var list = R.readings.filter(function (r) {
-        if (S.rd.cat !== 'all' && r.cat !== S.rd.cat) return false;
-        if (!q) return true;
-        if (/^\d+$/.test(q)) return String(r.no).indexOf(q) === 0 || String(r.no) === q;
-        if (r.title.indexOf(q) >= 0) return true;
-        return r.lines.some(function (l) { return l.t.indexOf(q) >= 0; });
-      });
-      var host = $('#rdList', body);
-      if (!list.length) { host.innerHTML = '<div class="apx-empty">찾는 교독문이 없습니다</div>'; return; }
-      host.innerHTML = list.map(function (r) {
-        var body_t = q && !/^\d+$/.test(q) && r.title.indexOf(q) < 0 ? snippet(r, q) : '';
-        return '<button class="rd-item" data-no="' + r.no + '" type="button">' +
-          '<span class="no">' + r.no + '</span>' +
-          '<span class="tt">' + esc(r.title) + (body_t ? '<span style="display:block;color:var(--ink-faint);font-size:11px">' + body_t + '</span>' : '') + '</span>' +
-          '<span class="rf">' + esc((r.refs || []).join(', ')) + '</span></button>';
-      }).join('');
-      $$('.rd-item', host).forEach(function (b) {
-        b.onclick = function () { openReading1(+b.dataset.no); };
-      });
+    function match(r, q) {
+      if (/^\d+$/.test(q)) return String(r.no).indexOf(q) === 0;
+      if (r.title.indexOf(q) >= 0) return true;
+      return r.lines.some(function (l) { return l.t.indexOf(q) >= 0; });
     }
     function snippet(r, q) {
       for (var i = 0; i < r.lines.length; i++) {
@@ -742,6 +742,33 @@
         }
       }
       return '';
+    }
+    function render() {
+      var q = (S.rd.q || '').trim();
+      var cols = $('#rdCols', body);
+      if (cols) cols.classList.toggle('searching', !!q);       /* 검색 중에는 1단을 접고 결과만 폭을 넓힙니다 */
+      var list = q
+        ? R.readings.filter(function (r) { return match(r, q); })
+        : R.readings.filter(function (r) { return S.rd.cat === 'all' || r.cat === S.rd.cat; });
+      var head = $('#rdHead', body);
+      if (head) {
+        head.hidden = !q;
+        if (q) head.innerHTML = '‘<b>' + esc(q) + '</b>’ 검색 결과 <b>' + list.length + '</b>편';
+      }
+      var host = $('#rdList', body);
+      if (!host) return;
+      if (!list.length) { host.innerHTML = '<div class="apx-empty">찾는 교독문이 없습니다</div>'; return; }
+      host.innerHTML = list.map(function (r) {
+        var body_t = q && !/^\d+$/.test(q) && r.title.indexOf(q) < 0 ? snippet(r, q) : '';
+        return '<button class="rd-item" data-no="' + r.no + '" type="button">' +
+          '<span class="no">' + r.no + '</span>' +
+          '<span class="tt">' + esc(r.title) + (body_t ? '<span class="snip">' + body_t + '</span>' : '') + '</span>' +
+          '<span class="rf">' + esc((r.refs || []).join(', ')) + '</span></button>';
+      }).join('');
+      $$('.rd-item', host).forEach(function (b) {
+        b.onclick = function () { openReading1(+b.dataset.no); };
+      });
+      host.scrollTop = 0;
     }
 
     $('#rdQ', body).oninput = function () { S.rd.q = this.value; render(); };
@@ -823,11 +850,47 @@
   var HY_APP_VER = (function () {
     var m = document.querySelector('meta[name="app-version"]');
     var v = m && m.getAttribute('content');
-    return v ? String(v).replace(/^v/i, '') : '1.9.7';
+    return v ? String(v).replace(/^v/i, '') : '1.9.8';
   })();
   var HY_DB = 'fl-bible', HY_VER = 3;
   var ST_HY = 'hymns', ST_HS = 'hymn_scores', ST_HM = 'hymn_meta';
   var HY = { info: null, list: null, loading: false, url: null };
+  var HY_TOC = null, HY_TOCP = null;   /* 21세기 찬송가 제목 분류 (data/appendix/hymn-toc.json) */
+  /* PC 단일 HTML(file://)은 브라우저가 IndexedDB 를 막아 가사·악보를 저장할 수 없습니다 → 목차만 */
+  var HY_FILE = (typeof location !== 'undefined' && location.protocol === 'file:');
+
+  /* 목차 메타(대분류·소분류·장 범위와 645장 제목)를 읽습니다.
+     · PC 단일 HTML: window.__APPENDIX_DATA__.hymnToc
+     · PWA·라이브: data/appendix/hymn-toc.json (한 번 읽으면 기억) */
+  function loadHymnToc() {
+    if (HY_TOC) return Promise.resolve(HY_TOC);
+    if (HY_TOCP) return HY_TOCP;
+    if (window.__APPENDIX_DATA__ && window.__APPENDIX_DATA__.hymnToc) {
+      HY_TOC = window.__APPENDIX_DATA__.hymnToc;
+      return Promise.resolve(HY_TOC);
+    }
+    HY_TOCP = fetch('data/appendix/hymn-toc.json').then(function (r) {
+      if (!r.ok) throw new Error('hymn-toc ' + r.status);
+      return r.json();
+    }).then(function (j) {
+      if (!j || !j.sections || !j.sections.length) throw new Error('hymn-toc 비어 있음');
+      HY_TOC = j; return j;
+    }).catch(function () { HY_TOCP = null; HY_TOC = null; return null; });
+    return HY_TOCP;
+  }
+
+  /* 저장소(IndexedDB)가 응답하지 않는 환경(예: file:// 로 연 PC 판)에서 화면이 멈추지 않도록 */
+  function hyDeadline(p, ms, fallback) {
+    return new Promise(function (res) {
+      var done = false;
+      var t = setTimeout(function () { if (!done) { done = true; res(fallback); } }, ms || 2500);
+      p.then(function (v) {
+        if (done) return; done = true; clearTimeout(t); res(v);
+      }, function () {
+        if (done) return; done = true; clearTimeout(t); res(fallback);
+      });
+    });
+  }
 
   function hyState() {
     var st = lsGet(LS_HY) || {};
@@ -1356,9 +1419,14 @@
 
   function hymnHome(body) {
     body.innerHTML = '<div class="apx-empty">불러오는 중…</div>';
-    hyStatus().then(function (info) {
-      if (info.lyrics || info.scores) hymnList(body, info);
-      else hymnIntro(body, info);
+    var stP = HY_FILE ? Promise.resolve({ count: 0, lyrics: 0, scores: 0 })
+                      : hyDeadline(hyStatus(), 2500, { count: 0, lyrics: 0, scores: 0, error: 1 });
+    stP.then(function (info) {
+      loadHymnToc().then(function (T) {
+        /* 목차(제목)만 있어도 3단으로 찾아볼 수 있습니다. 목차마저 없을 때만 안내 화면. */
+        if (!T && !(info.lyrics || info.scores)) hymnIntro(body, info);
+        else hymnList(body, info);
+      });
     }).catch(function () { hymnIntro(body, {}); });
   }
 
@@ -1385,68 +1453,191 @@
     $('#hyLoadTxt', body).onclick = function () { hyPick('txt'); };
   }
 
-  /* ---- 목록 & 검색 ---- */
+  /* ---- 목록 & 검색 (분류 | 소분류 | 장·제목 3단) ---- */
+  function hyTocList() {
+    var T = HY_TOC;
+    if (!T || !T.titles) return [];
+    return T.titles.map(function (t, i) { return { num: i + 1, title: t, lyrics: '' }; });
+  }
+
   function hymnList(body, info) {
     if (!HY.list) {
       body.innerHTML = '<div class="apx-empty">목록을 불러오는 중…</div>';
-      hyAll(ST_HY).then(function (rows) {
-        rows.sort(function (a, b) { return a.num - b.num; });
-        if (rows.length) { HY.list = rows; hymnList(body, HY.info || info); return; }
-        /* 가사 없이 악보만 불러온 경우 — 악보 번호로 목록을 만듭니다 */
-        return hyKeys(ST_HS).then(function (keys) {
-          HY.list = (keys || []).map(function (k) { return +k; })
-            .filter(function (n) { return n > 0; })
-            .sort(function (a, b) { return a - b; })
-            .map(function (n) { return { num: n, title: '', lyrics: '' }; });
-          hymnList(body, HY.info || info);
-        });
+      Promise.all([HY_FILE ? Promise.resolve([]) : hyDeadline(hyAll(ST_HY), 2500, []),
+                   HY_FILE ? Promise.resolve([]) : hyDeadline(hyKeys(ST_HS), 2500, []),
+                   loadHymnToc()])
+        .then(function (a) {
+        var rows = (a[0] || []).slice().sort(function (x, y) { return x.num - y.num; });
+        if (!rows.length) {
+          /* 가사 없이 악보만 불러온 경우 — 악보 번호로 목록을 만듭니다 */
+          var keys = (a[1] || []).map(Number).filter(function (n) { return n > 0; })
+            .sort(function (x, y) { return x - y; });
+          rows = keys.length
+            ? keys.map(function (n) { return { num: n, title: '', lyrics: '' }; })
+            : hyTocList();                       /* 아직 아무것도 안 불러왔으면 목차의 645장 제목으로 */
+        }
+        HY.list = rows;
+        hymnList(body, HY.info || info);
+      }).catch(function () {
+        HY.list = hyTocList();
+        hymnList(body, HY.info || info);
       });
       return;
     }
+
     var total = HY.list.length || 645;
+    var st = hyState();
+    if (!st.sel || typeof st.sel !== 'object') st.sel = { s: 0, b: 0 };
+    var T = HY_TOC;
+    var loaded = !!(info && (info.lyrics || info.scores));
+
     var html = '<div class="apx-lead">' + esc(total) + '장 · ' +
       (info && info.lyrics ? '가사 있음' : '가사 없음') + ' · ' +
-      (info && info.scores ? '악보 있음' : '악보 없음') +
-      '. 곡을 열면 위에서 <b>가사</b>와 <b>악보</b>를 바꿔 볼 수 있습니다.</div>';
+      (info && info.scores ? '악보 있음' : '악보 없음') + '. 곡을 열면 위에서 <b>가사</b>와 <b>악보</b>를 바꿔 볼 수 있습니다.</div>';
+    if (!loaded) {
+      html += HY_FILE
+        ? '<div class="hy-needbar"><span>PC 단일 HTML 판은 브라우저 저장소를 쓸 수 없어 목차만 보여 줍니다. 가사·악보는 휴대폰 앱이나 웹앱에서 불러와 보세요.</span></div>'
+        : '<div class="hy-needbar"><span>가사·악보를 아직 불러오지 않았습니다. 목차는 이대로 찾아볼 수 있습니다.</span>' +
+          '<button id="hyNeed" type="button">📥 불러오기</button></div>';
+    }
     html += '<div class="hy-search"><input id="hyQ" type="search" placeholder="번호·제목·가사로 찾기  예: 305, 은혜, 나 같은 죄인" autocomplete="off">' +
       '<button class="apx-btn primary" id="hyGo" type="button">열기</button></div>';
     html += '<div class="hy-tools"><button class="apx-btn" id="hyReload" type="button">📥 다른 파일로 불러오기</button>' +
-      '<button class="apx-btn" id="hyReset" type="button">초기화</button></div>';
-    html += '<div class="hy-list" id="hyListBody"></div>';
+      (loaded || (info && info.count) ? '<button class="apx-btn" id="hyReset" type="button">초기화</button>' : '') + '</div>';
+    html += '<div class="hy-rhead" id="hyHead" hidden></div>';
+    html += '<div class="hy-cols" id="hyCols">' +
+      '<div class="hy-col hy-cats" data-c="1"><div class="hy-ch">대분류</div></div>' +
+      '<div class="hy-col hy-subs" data-c="2"><div class="hy-ch">소분류</div></div>' +
+      '<div class="hy-col hy-nums" data-c="3"><div class="hy-ch">장 · 제목</div></div>' +
+      '</div>';
     html += '<div class="hy-prog" id="hyProg" hidden><div class="bar"><i id="hyBar"></i></div><div class="t" id="hyProgT"></div></div>';
     body.innerHTML = html;
 
-    function listHtml(q) {
-      q = (q || '').trim();
-      var list = HY.list;
-      if (q) {
-        if (/^\d+$/.test(q)) {
-          list = list.filter(function (h) { return String(h.num).indexOf(q) === 0; });
-        } else {
-          list = list.filter(function (h) {
-            return h.title.indexOf(q) >= 0 || (h.lyrics || '').indexOf(q) >= 0;
-          });
-        }
-      }
-      if (!list.length) return '<div class="apx-empty">찾는 찬송가가 없습니다</div>';
-      return list.map(rowHtml).join('');
+    /* 장 번호 → 제목 (불러온 가사 제목이 먼저, 없으면 목차 제목) */
+    var tmap = {};
+    HY.list.forEach(function (h) { if (h && h.title) tmap[h.num] = h.title; });
+    function titleOf(n) {
+      return tmap[n] || (T && T.titles && T.titles[n - 1]) || (n + '장');
     }
     function rowHtml(h) {
       return '<button class="hy-row" data-num="' + h.num + '" type="button">' +
         '<span class="no">' + h.num + '</span>' +
-        '<span class="tt">' + esc(h.title || (h.num + '장')) + '</span>' +
-        '<span class="go">›</span></button>';
+        '<span class="tt">' + esc(h.title || titleOf(h.num)) + '</span></button>';
     }
-    function paintList() {
-      var host = $('#hyListBody', body);
-      if (!host) return;
-      host.innerHTML = listHtml(S.q);
+    function bindRows(host) {
       $$('.hy-row', host).forEach(function (b) {
         b.onclick = function () { openHymn1(+b.dataset.num); };
       });
     }
+    function scrollTo(col, el) {
+      if (!col || !el) return;
+      var cr = col.getBoundingClientRect(), er = el.getBoundingClientRect();
+      var head = col.querySelector('.hy-ch');
+      var pad = head ? head.offsetHeight : 0;
+      var delta = (er.top - cr.top) - pad - 4;
+      if (Math.abs(delta) > 3) col.scrollTop = Math.max(0, col.scrollTop + delta);
+    }
+
+    function renderCols() {
+      var c1 = $('.hy-col[data-c="1"]', body);
+      var c2 = $('.hy-col[data-c="2"]', body);
+      var c3 = $('.hy-col[data-c="3"]', body);
+      if (!c1 || !c2 || !c3) return;
+      var secs = (T && T.sections) ? T.sections : [];
+      if (!secs.length) {                     /* 목차를 못 읽으면 645장을 그대로 */
+        c1.innerHTML = '<div class="hy-ch">대분류</div><div class="apx-empty">목차 없음</div>';
+        c2.innerHTML = '<div class="hy-ch">소분류</div>';
+        c3.innerHTML = '<div class="hy-ch">장 · 제목</div>' + HY.list.map(rowHtml).join('');
+        bindRows(c3);
+        return;
+      }
+      st.sel.s = Math.max(0, Math.min(st.sel.s || 0, secs.length - 1));
+      var sec = secs[st.sel.s];
+      c1.innerHTML = '<div class="hy-ch">대분류</div>' + secs.map(function (x, k) {
+        return '<button class="hy-sec' + (k === st.sel.s ? ' on' : '') + '" data-s="' + k + '" type="button">' +
+          '<span class="nm">' + esc(x.name) + '</span><span class="c">' + x.from + '-' + x.to + '</span></button>';
+      }).join('');
+      var subs = sec.subs || [{ name: sec.name, from: sec.from, to: sec.to }];
+      st.sel.b = Math.max(0, Math.min(st.sel.b || 0, subs.length - 1));
+      var sub = subs[st.sel.b];
+      c2.innerHTML = '<div class="hy-ch">소분류</div>' + subs.map(function (x, k) {
+        return '<button class="hy-sub' + (k === st.sel.b ? ' on' : '') + '" data-b="' + k + '" type="button">' +
+          '<span class="nm">' + esc(x.name) + '</span><span class="c">' + x.from + '-' + x.to + '</span></button>';
+      }).join('');
+      var out = '';
+      for (var n = sub.from; n <= sub.to; n++) out += rowHtml({ num: n, title: titleOf(n) });
+      c3.innerHTML = '<div class="hy-ch">장 · 제목</div>' + out;
+      bindRows(c3);
+      /* 고른 분류·소분류가 열 밖에 있으면 그 줄이 보이게 (열 때·분류를 바꿀 때) */
+      requestAnimationFrame(function () {
+        scrollTo(c1, c1.querySelector('.hy-sec.on'));
+        scrollTo(c2, c2.querySelector('.hy-sub.on'));
+      });
+    }
+
+    function listHtml(q) {
+      var list = HY.list;
+      if (/^\d+$/.test(q)) {
+        list = list.filter(function (h) { return String(h.num).indexOf(q) === 0; });
+      } else {
+        list = list.filter(function (h) {
+          return titleOf(h.num).indexOf(q) >= 0 || (h.lyrics || '').indexOf(q) >= 0;
+        });
+      }
+      if (!list.length) return '<div class="apx-empty">찾는 찬송가가 없습니다</div>';
+      return list.map(rowHtml).join('');
+    }
+
+    function paintList() {
+      var q = (S.q || '').trim();
+      var wrap = $('#hyCols', body);
+      if (!wrap) return;
+      wrap.classList.toggle('searching', !!q);
+      var head = $('#hyHead', body);
+      if (q) {
+        var c3 = $('.hy-col[data-c="3"]', body);
+        c3.innerHTML = listHtml(q);
+        bindRows(c3);
+        var n = c3.querySelectorAll('.hy-row').length;
+        head.hidden = false;
+        head.innerHTML = '‘<b>' + esc(q) + '</b>’ 검색 결과 <b>' + n + '</b>장';
+        c3.scrollTop = 0;
+      } else {
+        head.hidden = true;
+        renderCols();
+      }
+    }
+
     S.q = '';
-    paintList();
+    renderCols();
+
+    var wrap = $('#hyCols', body);
+    if (wrap) {
+      wrap.addEventListener('click', function (e) {
+        var sbtn = e.target.closest ? e.target.closest('.hy-sec') : null;
+        if (sbtn) {
+          st.sel.s = +sbtn.dataset.s;
+          st.sel.b = 0;
+          hySave(st);
+          renderCols();
+          scrollTo($('.hy-col[data-c="1"]', body), $('.hy-col[data-c="1"] .hy-sec.on', body));
+          var c2 = $('.hy-col[data-c="2"]', body);
+          if (c2) c2.scrollTop = 0;
+          var c3 = $('.hy-col[data-c="3"]', body);
+          if (c3) c3.scrollTop = 0;
+          return;
+        }
+        var bbtn = e.target.closest ? e.target.closest('.hy-sub') : null;
+        if (bbtn) {
+          st.sel.b = +bbtn.dataset.b;
+          hySave(st);
+          renderCols();
+          scrollTo($('.hy-col[data-c="2"]', body), $('.hy-col[data-c="2"] .hy-sub.on', body));
+          var c3b = $('.hy-col[data-c="3"]', body);
+          if (c3b) c3b.scrollTop = 0;
+        }
+      });
+    }
 
     var qi = $('#hyQ', body);
     qi.oninput = function () { S.q = this.value; paintList(); };
@@ -1463,8 +1654,9 @@
       if (!v) return toast('번호를 입력하거나 검색어를 적어 주세요');
       paintList();
     };
+    if ($('#hyNeed', body)) $('#hyNeed', body).onclick = function () { hyChooseScreen(body); };
     $('#hyReload', body).onclick = function () { hyChooseScreen(body); };
-    $('#hyReset', body).onclick = function () {
+    if ($('#hyReset', body)) $('#hyReset', body).onclick = function () {
       if (!window.confirm('이 기기에 저장된 새찬송가 가사·악보를 모두 지울까요? (성경 본문은 그대로입니다)')) return;
       hyClear().then(function () {
         HY.list = null; HY.info = { count: 0, lyrics: 0, scores: 0 };
@@ -1499,7 +1691,9 @@
   /* ---- 찬송가 한 장 (가사 / 악보 전환) ---- */
   function hyTitle(num) {
     var h = HY.list && HY.list.filter(function (x) { return x.num === num; })[0];
-    return h ? (h.title || (num + '장')) : (num + '장');
+    if (h && h.title) return h.title;
+    if (HY_TOC && HY_TOC.titles && HY_TOC.titles[num - 1]) return HY_TOC.titles[num - 1];
+    return num + '장';
   }
   function hyRevoke() {
     if (HY.url) { try { URL.revokeObjectURL(HY.url); } catch (e) {} HY.url = null; }
@@ -1518,10 +1712,17 @@
   function hyView(body, num) {
     hyRevoke();
     var st = hyState();
-    Promise.all([hyGet(ST_HY, num), hyGet(ST_HS, num), hyMetaCached()]).then(function (a) {
+    hyDeadline(Promise.all([hyGet(ST_HY, num), hyGet(ST_HS, num), hyMetaCached()]), 3000, null).then(function (a) {
+      if (!a) { a = [null, null, {}]; }
       var h = a[0] || null, blob = a[1] || null, info = a[2] || {};
       if (!h && !blob) {
-        body.innerHTML = '<div class="apx-empty">이 장의 가사와 악보가 없습니다.</div>';
+        body.innerHTML = '<div class="hy-head"><div class="hy-no">' + num + '장</div>' +
+          '<h3 class="hy-title">' + esc(hyTitle(num)) + '</h3></div>' +
+          (HY_FILE
+            ? '<div class="apx-empty">PC 단일 HTML 판은 이 장의 가사·악보를 담을 저장소가 없습니다.<br>휴대폰 앱이나 웹앱에서 팩을 불러오면 여기에서 가사와 악보를 볼 수 있습니다.</div>'
+            : '<div class="apx-empty">이 장의 가사와 악보가 아직 없습니다.<br>가사·악보를 불러오면 여기에서 바로 볼 수 있습니다.</div>' +
+              '<button class="hy-load" id="hyNeedLoad" type="button">📥 가사·악보 불러오기</button>');
+        if ($('#hyNeedLoad', body)) $('#hyNeedLoad', body).onclick = function () { hyChooseScreen(body); };
         return;
       }
       var mode = st.per[num] || st.mode;
