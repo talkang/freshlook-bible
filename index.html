@@ -14,7 +14,7 @@
 <meta property="og:description" content="레마 바이블 — 내 성경 TXT로 읽는 대화·시·편지 조판과 8색 코드, 다크·화이트, 책별 여백성경 PDF.">
 <meta property="og:url" content="https://talkang.github.io/freshlook-bible/">
 <meta property="og:image" content="https://talkang.github.io/freshlook-bible/assets/icons/icon-512.png">
-<meta name="app-version" content="1.9.6">
+<meta name="app-version" content="1.9.7">
 <meta name="description" content="가지고 있는 성경 TXT를 불러와 대화·시·편지 조판과 8색 코드, 다크/화이트로 읽는 한국어 성경 앱(PWA). 앱에는 본문이 들어 있지 않으며 불러온 본문은 기기에만 저장됩니다.">
 <script>
 /* 저장된 테마를 첫 화면 전에 적용합니다 (저장소가 막히면 무시하고 다크) */
@@ -34,6 +34,7 @@
   <div class="titlewrap">
     <button class="title" id="btn-overview" aria-label="책 개요">
       <span class="bname" id="topBook">창세기</span>
+      <span class="ben" id="topBookEn" hidden>Genesis</span>
       <span class="chnum" id="topChap">1</span>
     </button>
     <button class="trtag" id="btn-tr" type="button" hidden><span id="btn-tr-tx">내 본문</span><i aria-hidden="true">▾</i></button>
@@ -91,12 +92,9 @@
     <button data-testament="ap">부록</button>
   </div>
   <div class="bookgrid" id="bookgrid"></div>
+  <div class="toc3" id="toc3" style="display:none"></div>
   <div id="torahPanel" style="display:none"></div>
   <div id="appendixPanel" style="display:none"></div>
-  <div id="chapterpick" style="display:none">
-    <h2 style="margin-top:18px"><span id="pickTitle">창세기</span><button class="chipbtn" id="pickBack">‹ 책 목록</button></h2>
-    <div class="chgrid" id="chgrid"></div>
-  </div>
 </section>
 
 <!-- 설정 -->
@@ -169,7 +167,7 @@
   </div>
   <div class="row">
     <div class="lab">정보</div>
-    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.9.6</div>
+    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.9.7</div>
   </div>
   <input type="file" id="file-input" accept=".txt,text/plain" hidden>
 </section>
@@ -271,6 +269,8 @@
 </div>
 
 <script src="assets/js/colorize.js"></script>
+<script src="assets/js/tocmeta.js"></script>
+<script src="assets/js/toc3.js"></script>
 <script src="assets/js/torah.js"></script>
 <script src="assets/js/render.js"></script>
 <script src="assets/js/parser.js"></script>

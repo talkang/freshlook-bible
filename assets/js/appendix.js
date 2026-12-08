@@ -1,8 +1,9 @@
 /* =========================================================
-   appendix.js — 레마 바이블 부록
-     · 🙏 대표기도 길잡이 (14개 모범 · 단계별/한 번에 쓰기 · 완성본 · 강단 모드 · 기기 보관함)
-     · 📜 주기도문 · 사도신경 · 십계명 (신판/옛판)
+   appendix.js — 레마 바이블 부록 (탭에 보이는 차례)
+     · 🎵 새찬송가 (가사 · 악보 · 팩 불러오기)
      · 📖 교독문 1~137편 (검색 · 번호 점프 · 인도자/회중 구분)
+     · 📜 주기도문 · 사도신경 · 십계명 (신판/옛판)
+     · 🙏 대표기도 길잡이 (14개 모범 · 단계별/한 번에 쓰기 · 완성본 · 강단 모드 · 기기 보관함)
    · 데이터: data/appendix/*.json  (PC 단일 HTML 에서는 window.__APPENDIX_DATA__ 로 들어옵니다)
    · 화면은 앱 위에 덮는 전체 화면(.apx)으로 열리고, 색은 앱의 테마 토큰을 그대로 씁니다.
    ========================================================= */
@@ -223,21 +224,21 @@
   function panelHtml() {
     return '' +
       '<div class="apx-lead">예배와 기도에 쓰는 자료를 모았습니다. 인터넷 없이도 열리고, 기도 보관함은 이 기기에만 저장됩니다.</div>' +
-      '<button class="apx-entry" data-apx="prayer" type="button">' +
-        '<span class="ico">🙏</span><span class="tx"><span class="t">대표기도 길잡이</span>' +
-        '<span class="d">14개 모범 · 단계별로 쓰기 · 완성본 · 예상 낭독 시간 · 강단 모드</span></span>' +
-        '<span class="go">›</span></button>' +
-      '<button class="apx-entry" data-apx="creed" type="button">' +
-        '<span class="ico">📜</span><span class="tx"><span class="t">주기도문 · 사도신경 · 십계명</span>' +
-        '<span class="d">신판(개정 예배문)과 옛판(전통)을 눌러 바꿔 봅니다</span></span>' +
+      '<button class="apx-entry" data-apx="hymn" type="button">' +
+        '<span class="ico">🎵</span><span class="tx"><span class="t">새찬송가</span>' +
+        '<span class="d" id="apxHySub">가사·악보 파일 불러오기</span></span>' +
         '<span class="go">›</span></button>' +
       '<button class="apx-entry" data-apx="reading" type="button">' +
         '<span class="ico">📖</span><span class="tx"><span class="t">교독문</span>' +
         '<span class="d">21세기 찬송가 교독문 1~137편 · 검색 · 인도자/회중 구분</span></span>' +
         '<span class="go">›</span></button>' +
-      '<button class="apx-entry" data-apx="hymn" type="button">' +
-        '<span class="ico">🎵</span><span class="tx"><span class="t">새찬송가</span>' +
-        '<span class="d" id="apxHySub">가사·악보 파일 불러오기</span></span>' +
+      '<button class="apx-entry" data-apx="creed" type="button">' +
+        '<span class="ico">📜</span><span class="tx"><span class="t">주기도문 · 사도신경 · 십계명</span>' +
+        '<span class="d">신판(개정 예배문)과 옛판(전통)을 눌러 바꿔 봅니다</span></span>' +
+        '<span class="go">›</span></button>' +
+      '<button class="apx-entry" data-apx="prayer" type="button">' +
+        '<span class="ico">🙏</span><span class="tx"><span class="t">대표기도 길잡이</span>' +
+        '<span class="d">14개 모범 · 단계별로 쓰기 · 완성본 · 예상 낭독 시간 · 강단 모드</span></span>' +
         '<span class="go">›</span></button>';
   }
   function mount(el) {
@@ -822,7 +823,7 @@
   var HY_APP_VER = (function () {
     var m = document.querySelector('meta[name="app-version"]');
     var v = m && m.getAttribute('content');
-    return v ? String(v).replace(/^v/i, '') : '1.9.6';
+    return v ? String(v).replace(/^v/i, '') : '1.9.7';
   })();
   var HY_DB = 'fl-bible', HY_VER = 3;
   var ST_HY = 'hymns', ST_HS = 'hymn_scores', ST_HM = 'hymn_meta';

@@ -255,14 +255,22 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 }
 .bar .icon:active{background:var(--press-2)}
 .bar .title{
-  flex:1;display:flex;align-items:baseline;gap:8px;justify-content:center;
+  flex:1;display:flex;align-items:baseline;gap:7px;justify-content:center;
   overflow:hidden;
 }
 .bar .bname{
   font-family:var(--fam);
-  font-size:15px;letter-spacing:.14em;color:var(--ink);
+  font-size:15px;letter-spacing:.12em;color:var(--ink);
   white-space:nowrap;
 }
+.bar .ben{
+  flex:0 1 auto;min-width:0;max-width:96px;
+  font-family:var(--ui);font-size:9px;letter-spacing:.06em;
+  color:var(--ink-faint);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;
+}
+.bar .ben[hidden]{display:none}
+@media (max-width:360px){.bar .ben{display:none}}
 .bar .chnum{
   font-family:var(--fam);font-size:13px;color:var(--accent);
   letter-spacing:.04em;
@@ -370,6 +378,10 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
   font-family:var(--ui);font-size:10.5px;letter-spacing:.34em;
   color:var(--accent-dim);text-transform:uppercase;
 }
+.chap-head .eyebrow .en{
+  margin-left:8px;letter-spacing:.12em;color:var(--ink-faint);
+  font-size:9.5px;
+}
 .chap-head h1{
   margin:6px 0 0;font-family:var(--fam);font-weight:400;
   font-size:62px;line-height:1;letter-spacing:.02em;color:var(--text-strong);
@@ -400,6 +412,15 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
   letter-spacing:0;
   padding-right:.18em;
   user-select:none;
+}
+/* 목차에서 절을 눌러 찾아왔을 때 잠깐 비추는 표시 */
+.vn.hit{
+  color:var(--accent);
+  background:var(--accent-bg);
+  border-radius:4px;
+  padding:0 .22em;
+  margin-right:.1em;
+  box-shadow:inset 0 0 0 1px var(--accent-line);
 }
 
 /* 문단 */
@@ -596,6 +617,84 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
   font-family:var(--fam);font-size:14px;color:var(--ink-2);
 }
 .chgrid button.on{background:var(--field-on-2);border-color:var(--accent-line);color:var(--accent)}
+
+/* ---------- 성경 목차 3단 (책 | 장 | 절) ---------- */
+.toc3{
+  display:grid;grid-template-columns:58fr 21fr 21fr;
+  height:min(60dvh,520px);
+  border:1px solid var(--line);border-radius:12px;
+  background:var(--field-deep);
+  overflow:hidden;
+}
+.toc3[hidden]{display:none}
+.toc3 .t3col{
+  position:relative;overflow-y:auto;overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  scrollbar-width:thin;
+}
+.toc3 .t3col + .t3col{border-left:1px solid var(--line)}
+.toc3 .t3col::-webkit-scrollbar{width:5px}
+.toc3 .t3col::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:3px}
+.toc3 .t3h{
+  position:sticky;top:0;z-index:2;
+  padding:9px 10px 6px;
+  background:var(--field-deep);
+  border-bottom:1px solid var(--line-soft);
+  font-family:var(--ui);font-size:9.5px;letter-spacing:.18em;color:var(--ink-faint);
+}
+.toc3 button.t3b{
+  display:flex;align-items:center;gap:8px;width:100%;
+  padding:8px 10px 8px 8px;text-align:left;
+  background:transparent;color:var(--ink-2);
+  border:0;border-left:3px solid transparent;border-bottom:1px solid var(--line-soft);
+  transition:background .12s,color .12s;
+}
+.toc3 .t3b .ab{
+  flex:0 0 15px;width:15px;text-align:center;
+  font-family:var(--ui);font-size:10px;color:var(--accent-dim);letter-spacing:0;
+}
+.toc3 .t3b .nm{
+  flex:1 1 auto;min-width:0;
+  display:flex;flex-direction:column;gap:1px;
+  font-family:var(--fam);font-size:13.5px;line-height:1.3;letter-spacing:.02em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.toc3 .t3b .nm em{
+  font-style:normal;font-family:var(--ui);font-size:9.5px;letter-spacing:.05em;
+  color:var(--ink-faint);
+}
+.toc3 .t3b .dot{
+  flex:0 0 4px;width:4px;height:4px;border-radius:50%;
+  background:var(--accent);opacity:0;
+}
+.toc3 .t3b:hover{background:var(--field)}
+.toc3 .t3b.cur .dot{opacity:.85}
+.toc3 .t3b.on{
+  background:var(--field-on-2);border-left-color:var(--accent);color:var(--accent);
+}
+.toc3 .t3b.on .ab{color:var(--accent)}
+.toc3 .t3b.on .nm em{color:var(--accent-dim)}
+
+.toc3 button.t3n{
+  display:flex;align-items:baseline;justify-content:center;gap:3px;
+  width:100%;height:44px;
+  background:transparent;border:0;border-bottom:1px solid var(--line-soft);
+  color:var(--ink-dim);
+  transition:background .12s,color .12s;
+}
+.toc3 .t3n b{font-family:var(--fam);font-size:14px;font-weight:400;letter-spacing:.02em}
+.toc3 .t3n .u{font-family:var(--ui);font-size:9.5px;color:var(--ink-faint);letter-spacing:.04em}
+.toc3 .t3n:hover{background:var(--field);color:var(--ink)}
+.toc3 .t3n.on{background:var(--field-on-2);color:var(--accent)}
+.toc3 .t3n.on .u{color:var(--accent-dim)}
+.toc3 .t3empty{
+  padding:22px 10px;text-align:center;
+  font-family:var(--ui);font-size:11px;line-height:1.8;color:var(--ink-faint);
+}
+@media (max-width:400px){
+  .toc3{grid-template-columns:54fr 23fr 23fr;height:min(56dvh,460px)}
+  .toc3 .t3b .nm{font-size:12.5px}
+}
 
 /* 설정 */
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--line-soft)}
