@@ -141,13 +141,18 @@
   color:var(--ink-faint);margin-bottom:2px;
 }
 .rd-line.cong{padding-left:1.1em}
-.rd-line.cong .tx{font-weight:700;color:var(--text-strong)}
+/* 회중 줄은 위 '인도자 · 회중 · 다같이' 안내의 <b>회중</b>과 같은 고딕 굵은체로.
+   명조(--fam)는 폰에 따라 굵기 차이가 거의 안 보여서, 글꼴 자체를 바꿉니다. */
+.rd-line.cong .tx{
+  font-family:var(--ui);font-weight:700;font-synthesis:weight;
+  font-size:.97em;color:var(--text-strong);
+}
 .rd-line.leader .tx{color:var(--ink-2)}
 .rd-line.all{
   margin:1em 0 .6em;padding:12px 14px;border-radius:12px;
   background:var(--accent-bg);border:1px solid var(--accent-line);
 }
-.rd-line.all .tx{font-weight:700;color:var(--tx-mark-ink)}
+.rd-line.all .tx{font-family:var(--ui);font-weight:700;font-size:.97em;color:var(--tx-mark-ink)}
 .rd-line.all .rl{color:var(--accent)}
 .rd-nav{display:flex;gap:8px;margin:18px 0 6px}
 .rd-nav .apx-btn{flex:1;text-align:center}
