@@ -24,6 +24,7 @@
 <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
 <link rel="stylesheet" href="assets/css/app.css">
 <link rel="stylesheet" href="assets/css/print.css">
+<link rel="stylesheet" href="assets/css/appendix.css">
 </head>
 <body>
 
@@ -86,9 +87,11 @@
     <button class="on" data-testament="ot">구약</button>
     <button data-testament="nt">신약</button>
     <button data-testament="tp">토라포션</button>
+    <button data-testament="ap">부록</button>
   </div>
   <div class="bookgrid" id="bookgrid"></div>
   <div id="torahPanel" style="display:none"></div>
+  <div id="appendixPanel" style="display:none"></div>
   <div id="chapterpick" style="display:none">
     <h2 style="margin-top:18px"><span id="pickTitle">창세기</span><button class="chipbtn" id="pickBack">‹ 책 목록</button></h2>
     <div class="chgrid" id="chgrid"></div>
@@ -161,7 +164,7 @@
   </div>
   <div class="row">
     <div class="lab">정보</div>
-    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.8.4</div>
+    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.9.0</div>
   </div>
   <input type="file" id="file-input" accept=".txt,text/plain" hidden>
 </section>
@@ -267,6 +270,7 @@
 <script src="assets/js/render.js"></script>
 <script src="assets/js/parser.js"></script>
 <script src="assets/js/print.js"></script>
+<script src="assets/js/appendix.js"></script>
 <script src="assets/js/app.js"></script>
 </body>
 </html>

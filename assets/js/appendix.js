@@ -1,0 +1,764 @@
+/* =========================================================
+   appendix.js — 레마 바이블 부록
+     · 🙏 대표기도 길잡이 (14개 모범 · 단계별/한 번에 쓰기 · 완성본 · 강단 모드 · 기기 보관함)
+     · 📜 주기도문 · 사도신경 · 십계명 (신판/옛판)
+     · 📖 교독문 1~137편 (검색 · 번호 점프 · 인도자/회중 구분)
+   · 데이터: data/appendix/*.json  (PC 단일 HTML 에서는 window.__APPENDIX_DATA__ 로 들어옵니다)
+   · 화면은 앱 위에 덮는 전체 화면(.apx)으로 열리고, 색은 앱의 테마 토큰을 그대로 씁니다.
+   ========================================================= */
+(function () {
+  'use strict';
+
+  var LS_P = 'fl.prayer.v1';     // 대표기도 보관함 (기기)
+  var LS_RD = 'fl.rd.v1';        // 교독문 글자 크기 등
+  var LS_CR = 'fl.creed.v1';     // 주기도문·사도신경 마지막 선택
+  var CHARS_PER_MIN = 300;       // 대표기도 낭독 속도(공백 포함) 대략값
+
+  var DATA = null;               // {prayer, creeds, readings}
+  var loadPromise = null;
+
+  var S = {
+    kind: '',                    // 'prayer' | 'creed' | 'reading'
+    stack: [],                   // [{render, title, sub, acts}]
+    prayer: { model: 'sunday' },
+    rd: { q: '', cat: 'all', fs: 17 },
+    cr: { item: 'lord', ver: {} }
+  };
+
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+  /* ---------------- 데이터 ---------------- */
+  function load() {
+    if (DATA) return Promise.resolve(DATA);
+    if (loadPromise) return loadPromise;
+    if (window.__APPENDIX_DATA__) { DATA = window.__APPENDIX_DATA__; return Promise.resolve(DATA); }
+    var base = 'data/appendix/';
+    loadPromise = Promise.all([
+      fetch(base + 'prayer-guide.json').then(function (r) { return r.json(); }),
+      fetch(base + 'creeds.json').then(function (r) { return r.json(); }),
+      fetch(base + 'responsive-readings.json').then(function (r) { return r.json(); })
+    ]).then(function (a) {
+      DATA = { prayer: a[0], creeds: a[1], readings: a[2] };
+      return DATA;
+    });
+    return loadPromise;
+  }
+
+  /* ---------------- 덮는 화면 ---------------- */
+  function build() {
+    if ($('#apx')) return;
+    var wrap = document.createElement('div');
+    wrap.className = 'apx';
+    wrap.id = 'apx';
+    wrap.hidden = true;
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.innerHTML =
+      '<header class="apx-head">' +
+        '<button class="apx-back" id="apxBack" type="button" aria-label="뒤로">‹</button>' +
+        '<div class="apx-titles"><div class="apx-eyebrow" id="apxEyebrow">APPENDIX</div>' +
+        '<div class="apx-title" id="apxTitle">부록</div></div>' +
+        '<div class="apx-acts" id="apxActs"></div>' +
+      '</header>' +
+      '<div class="apx-body" id="apxBody"></div>';
+    document.body.appendChild(wrap);
+
+    var pod = document.createElement('div');
+    pod.className = 'apx-podium';
+    pod.id = 'apxPodium';
+    pod.innerHTML =
+      '<header class="apx-head">' +
+        '<button class="apx-back" id="pdBack" type="button" aria-label="닫기">✕</button>' +
+        '<div class="apx-titles"><div class="apx-eyebrow">PODIUM</div>' +
+        '<div class="apx-title" id="pdTitle">강단 모드</div></div>' +
+        '<div class="apx-acts">' +
+          '<button class="apx-ibtn" id="pdDown" type="button" aria-label="글자 작게">A−</button>' +
+          '<button class="apx-ibtn" id="pdUp" type="button" aria-label="글자 크게">A+</button>' +
+        '</div>' +
+      '</header>' +
+      '<div class="pbody" id="pdBody"></div>';
+    document.body.appendChild(pod);
+
+    $('#apxBack', wrap).onclick = back;
+    $('#pdBack', pod).onclick = closePodium;
+    $('#pdUp', pod).onclick = function () { setPodiumFs(podiumFs() + 2); };
+    $('#pdDown', pod).onclick = function () { setPodiumFs(podiumFs() - 2); };
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        if ($('#apxPodium').classList.contains('on')) closePodium();
+        else if ($('#apx').classList.contains('on')) back();
+      }
+    });
+  }
+
+  function show() {
+    build();
+    var el = $('#apx');
+    el.hidden = false;
+    requestAnimationFrame(function () { el.classList.add('on'); });
+    try { history.pushState({ apx: 1 }, ''); } catch (e) {}
+    window.addEventListener('popstate', onPop);
+  }
+
+  /* 기기 뒤로가기: 한 단계씩 물러나고, 첫 화면에서는 닫습니다 */
+  function onPop() {
+    var el = $('#apx');
+    if (!el || !el.classList.contains('on')) return;
+    if ($('#apxPodium') && $('#apxPodium').classList.contains('on')) {
+      closePodium();
+      try { history.pushState({ apx: 1 }, ''); } catch (e) {}
+      return;
+    }
+    if (S.stack.length > 1) {
+      S.stack.pop(); paint();
+      try { history.pushState({ apx: 1 }, ''); } catch (e) {}
+      return;
+    }
+    close(true);
+  }
+
+  function close(fromPop) {
+    var el = $('#apx');
+    if (!el) return;
+    el.classList.remove('on');
+    setTimeout(function () { if (!el.classList.contains('on')) el.hidden = true; }, 220);
+    var had = S.stack.length;
+    S.stack = [];
+    window.removeEventListener('popstate', onPop);
+    if (!fromPop && had) { try { history.back(); } catch (e) {} }
+  }
+
+  function paint() {
+    var v = S.stack[S.stack.length - 1];
+    if (!v) return;
+    $('#apxEyebrow').textContent = v.sub || 'APPENDIX';
+    $('#apxTitle').textContent = v.title || '부록';
+    var bk = $('#apxBack');
+    var deep = S.stack.length > 1;
+    bk.textContent = deep ? '‹' : '✕';
+    bk.setAttribute('aria-label', deep ? '뒤로' : '닫기');
+    bk.style.visibility = 'visible';
+    var acts = $('#apxActs');
+    acts.innerHTML = v.acts || '';
+    $('#apxBody').className = 'apx-body narrow';
+    $('#apxBody').innerHTML = '';
+    $('#apxBody').scrollTop = 0;
+    v.render($('#apxBody'));
+    if (v.bind) v.bind($('#apxBody'));
+  }
+
+  function push(v) { S.stack.push(v); paint(); }
+  function replace(v) { S.stack.pop(); S.stack.push(v); paint(); }
+  function back() {
+    if (S.stack.length > 1) { S.stack.pop(); paint(); }
+    else close();
+  }
+
+  /* ---------------- 공통 도우미 ---------------- */
+  function copyText(t) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(t).then(function () { toast('복사했습니다'); },
+        function () { fallbackCopy(t); });
+    }
+    fallbackCopy(t);
+  }
+  function fallbackCopy(t) {
+    var ta = document.createElement('textarea');
+    ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('복사했습니다'); }
+    catch (e) { toast('복사하지 못했습니다'); }
+    document.body.removeChild(ta);
+  }
+  var toastTimer;
+  function toast(msg) {
+    var t = $('#toast');
+    if (!t) return;
+    t.textContent = msg; t.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('on'); }, 2200);
+  }
+  function fmtTime(chars) {
+    var sec = Math.round((chars / CHARS_PER_MIN) * 60);
+    if (sec < 60) return sec + '초';
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return s ? m + '분 ' + s + '초' : m + '분';
+  }
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  /* ---------------- 강단 모드 ---------------- */
+  function podiumFs() { var v = lsGet('fl.podium.v1'); return (v && v.fs) || 26; }
+  function setPodiumFs(n) {
+    n = Math.max(16, Math.min(48, n));
+    lsSet('fl.podium.v1', { fs: n });
+    var b = $('#pdBody');
+    if (b) b.style.setProperty('--pd-fs', n + 'px');
+  }
+  function openPodium(title, paras) {
+    build();
+    $('#pdTitle').textContent = title || '강단 모드';
+    $('#pdBody').innerHTML = paras.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
+    setPodiumFs(podiumFs());
+    $('#apxPodium').classList.add('on');
+  }
+  function closePodium() { var p = $('#apxPodium'); if (p) p.classList.remove('on'); }
+
+  /* =========================================================
+     1) 목차 시트의 '부록' 탭
+     ========================================================= */
+  function panelHtml() {
+    return '' +
+      '<div class="apx-lead">예배와 기도에 쓰는 자료를 모았습니다. 인터넷 없이도 열리고, 기도 보관함은 이 기기에만 저장됩니다.</div>' +
+      '<button class="apx-entry" data-apx="prayer" type="button">' +
+        '<span class="ico">🙏</span><span class="tx"><span class="t">대표기도 길잡이</span>' +
+        '<span class="d">14개 모범 · 단계별로 쓰기 · 완성본 · 예상 낭독 시간 · 강단 모드</span></span>' +
+        '<span class="go">›</span></button>' +
+      '<button class="apx-entry" data-apx="creed" type="button">' +
+        '<span class="ico">📜</span><span class="tx"><span class="t">주기도문 · 사도신경 · 십계명</span>' +
+        '<span class="d">신판(개정 예배문)과 옛판(전통)을 눌러 바꿔 봅니다</span></span>' +
+        '<span class="go">›</span></button>' +
+      '<button class="apx-entry" data-apx="reading" type="button">' +
+        '<span class="ico">📖</span><span class="tx"><span class="t">교독문</span>' +
+        '<span class="d">21세기 찬송가 교독문 1~137편 · 검색 · 인도자/회중 구분</span></span>' +
+        '<span class="go">›</span></button>';
+  }
+  function mount(el) {
+    if (!el) { var p = $('#appendixPanel'); if (!p) return; el = p; }
+    el.innerHTML = panelHtml();
+    el.style.display = 'block';
+    $$('[data-apx]', el).forEach(function (b) {
+      b.onclick = function () { open(b.dataset.apx); };
+    });
+  }
+
+  function open(kind) {
+    build();
+    show();
+    S.stack = [];
+    $('#apxBody').innerHTML = '<div class="apx-empty">불러오는 중…</div>';
+    load().then(function () {
+      if (kind === 'prayer') openPrayer();
+      else if (kind === 'creed') openCreed();
+      else openReading();
+    }).catch(function () {
+      $('#apxBody').innerHTML = '<div class="apx-empty">부록 자료를 불러오지 못했습니다.<br>인터넷 연결을 확인한 뒤 다시 열어 주세요.</div>';
+    });
+  }
+
+  /* =========================================================
+     2) 대표기도 길잡이
+     ========================================================= */
+  function pState() {
+    var st = lsGet(LS_P);
+    if (!st || typeof st !== 'object') st = {};
+    if (!st.drafts) st.drafts = {};
+    return st;
+  }
+  function pDraft(mid) {
+    var st = pState();
+    if (!st.drafts[mid]) st.drafts[mid] = { texts: {}, full: '', mode: '', date: today() };
+    var d = st.drafts[mid];
+    if (!d.texts) d.texts = {};
+    return { st: st, d: d };
+  }
+  function pSave(st) { lsSet(LS_P, st); }
+  function pModel(id) {
+    return (DATA.prayer.models || []).filter(function (m) { return m.id === id; })[0] || DATA.prayer.models[0];
+  }
+  function pFilled(m, d) {
+    return m.sections.filter(function (s) { return (d.texts[s.id] || '').trim(); });
+  }
+  function pParas(m, d) {
+    if (d.mode === 'full') return (d.full || '').split(/\n\s*\n/).map(function (t) { return t.trim(); }).filter(Boolean);
+    return pFilled(m, d).map(function (s) { return { lb: s.title, t: (d.texts[s.id] || '').trim() }; });
+  }
+  function pPlain(m, d, withLabels) {
+    var ps = pParas(m, d);
+    return ps.map(function (p) { return typeof p === 'string' ? p : (withLabels ? '[' + p.lb + ']\n' + p.t : p.t); }).join('\n\n');
+  }
+  function pChars(m, d) {
+    var ps = pParas(m, d);
+    return ps.reduce(function (a, p) { return a + (typeof p === 'string' ? p.length : p.t.length) + 1; }, 0);
+  }
+
+  function openPrayer() {
+    push({ title: '대표기도 길잡이', sub: 'PRAYER GUIDE', render: prayerHome });
+  }
+
+  function prayerHome(body) {
+    var P = DATA.prayer;
+    var st = pState();
+    var html = '<div class="apx-lead">' + esc(P.models.length) + '개의 기도 모범을 따라 한 걸음씩 써 봅니다. 쓰던 글은 모범마다 따로 이 기기에 저장됩니다.</div>';
+    html += '<div class="apx-seg" id="prSeg">' +
+      '<button data-tab="model" class="on">기도 모범</button>' +
+      '<button data-tab="sample">완성본</button>' +
+      '<button data-tab="phr">표현·원칙</button></div>';
+    html += '<div id="prPane" style="margin-top:14px"></div>';
+    body.innerHTML = html;
+
+    function pane(tab) {
+      var host = $('#prPane', body);
+      if (tab === 'sample') { host.innerHTML = sampleListHtml(); bindSamples(host); return; }
+      if (tab === 'phr') { host.innerHTML = phraseHtml(); bindPhrases(host); return; }
+      host.innerHTML = modelListHtml(st);
+      $$('.pr-model', host).forEach(function (b) {
+        b.onclick = function () { openModel(b.dataset.model); };
+      });
+    }
+    $$('#prSeg button', body).forEach(function (b) {
+      b.onclick = function () {
+        $$('#prSeg button', body).forEach(function (x) { x.classList.toggle('on', x === b); });
+        pane(b.dataset.tab);
+      };
+    });
+    pane('model');
+  }
+
+  function modelListHtml(st) {
+    var P = DATA.prayer;
+    var groups = P.groups || [{ id: 'basic', name: '기본' }];
+    var out = '';
+    groups.forEach(function (g) {
+      var ms = P.models.filter(function (m) { return (m.group || 'basic') === g.id; });
+      if (!ms.length) return;
+      out += '<div class="apx-h">' + esc(g.name) + ' <span class="n">' + ms.length + '</span></div>';
+      ms.forEach(function (m) {
+        var d = st.drafts[m.id];
+        var badge = (m.badge || '') + (m.minutes ? ' · 약 ' + m.minutes + '분' : '');
+        var draftNote = '';
+        if (d) {
+          var n = pFilled(m, d).length;
+          if (n) draftNote = '<div class="draft">작성 중 · ' + n + '/' + m.sections.length + '단계</div>';
+          else if ((d.full || '').trim()) draftNote = '<div class="draft">작성 중 · 한 번에 쓰기</div>';
+        }
+        out += '<button class="pr-model" data-model="' + esc(m.id) + '" type="button">' +
+          '<span class="bd"><span class="t">' + esc(m.name) + '</span>' +
+          '<span class="d">' + esc(m.minutes ? '약 ' + m.minutes + '분 · ' + m.sections.length + '단계' : '') + '</span>' +
+          draftNote + '</span>' +
+          '<span class="bg">' + esc(m.badge || '') + '</span></button>';
+      });
+    });
+    return out;
+  }
+
+  function openModel(id) {
+    S.prayer.model = id;
+    var m = pModel(id);
+    push({
+      title: m.name, sub: (m.badge || '기도 모범'),
+      render: function (body) { modelBody(body, m); }
+    });
+  }
+
+  function modelBody(body, m) {
+    var ref = pDraft(m.id), d = ref.d;
+    var mode = d.mode || 'steps';
+    var html = '<div class="pr-top"><span class="bg" style="font-family:var(--ui);font-size:9.5px;color:var(--accent);background:var(--accent-bg);border:1px solid var(--accent-line);border-radius:999px;padding:3px 8px">' +
+      esc((m.badge || '') + ' · 약 ' + (m.minutes || 3) + '분 · ' + m.sections.length + '단계') + '</span></div>';
+    html += '<p class="pr-desc">' + esc(m.desc || '') + '</p>';
+    html += '<div class="pr-switch"><div class="apx-seg" id="prMode">' +
+      '<button data-mode="steps" class="' + (mode === 'steps' ? 'on' : '') + '">단계별로 쓰기</button>' +
+      '<button data-mode="full" class="' + (mode === 'full' ? 'on' : '') + '">한 번에 쓰기</button></div></div>';
+
+    if (mode === 'full') {
+      html += '<div class="pr-full"><textarea id="prFull" placeholder="기도문을 문단으로 나누어 적어 보세요. 빈 줄로 문단을 구분합니다.">' + esc(d.full || '') + '</textarea></div>';
+    } else {
+      m.sections.forEach(function (s, i) {
+        html += '<section class="pr-step" data-sec="' + esc(s.id) + '">' +
+          '<div class="hd"><span class="n">' + String(i + 1).padStart(2, '0') + '</span>' +
+          '<span class="ti">' + esc(s.title) + '</span></div>' +
+          (s.sub ? '<p class="sb">' + esc(s.sub) + '</p>' : '') +
+          (s.guide ? '<p class="gd">' + esc(s.guide) + '</p>' : '') +
+          (s.verse ? '<p class="vs">' + esc(s.verse) + '</p>' : '') +
+          (s.tips && s.tips.length ? '<div class="tipsh">작성 팁</div><ul class="tips">' +
+            s.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' : '') +
+          (s.examples && s.examples.length ? '<div class="pr-ex">' + s.examples.map(function (ex, k) {
+            return '<button type="button" data-ex="' + esc(s.id) + '" data-k="' + k + '"><span class="pl">예시 ' + (k + 1) + '</span>' + esc(ex) + '</button>';
+          }).join('') + '</div>' : '') +
+          '<textarea data-ta="' + esc(s.id) + '" placeholder="여기에 기도를 적어 보세요">' + esc(d.texts[s.id] || '') + '</textarea>' +
+          '</section>';
+      });
+    }
+    html += '<div class="pr-bar">' +
+      '<div class="pr-stat" id="prStat"></div>' +
+      '<div class="acts">' +
+        '<button class="apx-btn" id="prCopy" type="button">복사</button>' +
+        '<button class="apx-btn" id="prSampleBtn" type="button">완성본</button>' +
+        '<button class="apx-btn primary" id="prPodium2" type="button">강단 모드</button>' +
+      '</div></div>';
+    html += '<p class="apx-note">쓰는 대로 이 기기에 저장됩니다. 다른 기기로 옮기려면 복사해서 붙여 넣으세요.</p>';
+    body.innerHTML = html;
+
+    function stat() {
+      var chars = pChars(m, d);
+      var ps = pParas(m, d);
+      var over = chars > (m.minutes || 3) * CHARS_PER_MIN * 1.25;
+      var el = $('#prStat', body);
+      if (!el) return;
+      var steps = mode === 'full'
+        ? '문단 <b>' + ps.length + '</b>'
+        : '<b>' + pFilled(m, d).length + '</b> / ' + m.sections.length + ' 단계';
+      el.innerHTML = steps + ' · <b>' + chars.toLocaleString() + '</b>자<br>예상 낭독 <b class="' + (over ? 'over' : '') + '">' +
+        fmtTime(chars) + '</b> <span>(권장 ' + (m.minutes || 3) + '분 내외' + (over ? ' · 조금 깁니다' : '') + ')</span>';
+    }
+
+    $$('#prMode button', body).forEach(function (b) {
+      b.onclick = function () {
+        d.mode = b.dataset.mode; pSave(ref.st);
+        $$('#prMode button', body).forEach(function (x) { x.classList.toggle('on', x === b); });
+        modelBody(body, m);
+      };
+    });
+
+    if (mode === 'full') {
+      var ta = $('#prFull', body);
+      ta.oninput = function () { d.full = ta.value; pSave(ref.st); stat(); };
+    } else {
+      $$('textarea[data-ta]', body).forEach(function (ta) {
+        ta.oninput = function () { d.texts[ta.dataset.ta] = ta.value; pSave(ref.st); stat(); };
+      });
+      $$('.pr-ex button', body).forEach(function (b) {
+        b.onclick = function () {
+          var sid = b.dataset.ex;
+          var sec = m.sections.filter(function (s) { return s.id === sid; })[0];
+          var ex = sec.examples[+b.dataset.k];
+          var area = $('textarea[data-ta="' + sid + '"]', body);
+          if (!area) return;
+          area.value = (area.value.trim() ? area.value.replace(/\s+$/, '') + ' ' : '') + ex;
+          d.texts[sid] = area.value; pSave(ref.st); stat();
+          area.focus();
+          area.selectionStart = area.selectionEnd = area.value.length;
+        };
+      });
+    }
+    stat();
+
+    $('#prCopy', body).onclick = function () {
+      var t = pPlain(m, d);
+      if (!t.trim()) return toast('아직 적은 내용이 없습니다');
+      copyText(t);
+    };
+    var openSamples = function () {
+      push({
+        title: '완성본', sub: 'SAMPLE PRAYERS',
+        render: function (b) {
+          b.innerHTML = '<div class="apx-lead">완성된 기도문입니다. 눌러서 읽고, 이 모범의 작성칸으로 그대로 가져올 수 있습니다.</div>' + sampleListHtml(m.id);
+          bindSamples(b, m.id);
+        }
+      });
+    };
+    if ($('#prSampleBtn', body)) $('#prSampleBtn', body).onclick = openSamples;
+    var pod = function () {
+      var ps = pParas(m, d).map(function (p) { return typeof p === 'string' ? p : p.t; });
+      if (!ps.length) return toast('먼저 기도를 적어 주세요');
+      openPodium(m.name, ps);
+    };
+    if ($('#prPodium2', body)) $('#prPodium2', body).onclick = pod;
+  }
+
+  /* ---- 완성본 ---- */
+  function sampleListHtml(onlyModel) {
+    var P = DATA.prayer;
+    var list = P.samples.filter(function (s) { return !onlyModel || s.model === onlyModel; });
+    if (!list.length) return '<div class="apx-empty">완성본이 없습니다</div>';
+    var cats = P.sampleCats || [{ id: 'all', name: '전체' }];
+    var groups = {};
+    list.forEach(function (s) { (groups[s.cat] = groups[s.cat] || []).push(s); });
+    var out = '';
+    cats.forEach(function (c) {
+      if (c.id === 'all' || !groups[c.id]) return;
+      out += '<div class="apx-h">' + esc(c.name) + ' <span class="n">' + groups[c.id].length + '</span></div>';
+      groups[c.id].forEach(function (s) {
+        out += '<button class="pr-sample" data-sample="' + esc(s.id) + '" type="button">' +
+          '<div class="t">' + esc(s.title) + '</div><div class="n">' + esc(s.note || '') + '</div></button>';
+      });
+    });
+    return out;
+  }
+  function bindSamples(host) {
+    $$('[data-sample]', host).forEach(function (b) {
+      b.onclick = function () { openSample(b.dataset.sample); };
+    });
+  }
+  function pSample(id) {
+    return DATA.prayer.samples.filter(function (s) { return s.id === id; })[0];
+  }
+  function openSample(id) {
+    var s = pSample(id);
+    if (!s) return;
+    var m = pModel(s.model);
+    var paras = m.sections.map(function (sec) {
+      var t = (s.texts && s.texts[sec.id] || '').trim();
+      return t ? { lb: sec.title, t: t } : null;
+    }).filter(Boolean);
+    push({
+      title: s.title, sub: '완성본',
+      render: function (body) {
+        body.innerHTML =
+          '<div class="apx-lead">' + esc((s.note || '') + ' · ' + m.name) + '</div>' +
+          paras.map(function (p) {
+            return '<p class="pr-para"><span class="lb">' + esc(p.lb) + '</span>' + esc(p.t) + '</p>';
+          }).join('') +
+          '<div class="apx-row" style="margin-top:18px">' +
+            '<button class="apx-btn" id="spCopy" type="button">복사</button>' +
+            '<button class="apx-btn" id="spPod" type="button">강단 모드</button>' +
+            '<button class="apx-btn primary" id="spUse" type="button">이 기도문으로 채우기</button>' +
+          '</div>' +
+          '<p class="apx-note">‘이 기도문으로 채우기’를 누르면 ' + esc(m.name) + ' 작성칸에 그대로 들어갑니다. 지금 쓰던 내용은 덮어씁니다.</p>';
+        $('#spCopy', body).onclick = function () {
+          copyText(paras.map(function (p) { return p.t; }).join('\n\n'));
+        };
+        $('#spPod', body).onclick = function () {
+          openPodium(s.title, paras.map(function (p) { return p.t; }));
+        };
+        $('#spUse', body).onclick = function () {
+          var ref = pDraft(m.id);
+          ref.d.mode = 'steps'; ref.d.date = today();
+          m.sections.forEach(function (sec) { ref.d.texts[sec.id] = (s.texts && s.texts[sec.id] || '').trim(); });
+          pSave(ref.st);
+          toast('작성칸에 채웠습니다');
+          var mv = { title: m.name, sub: (m.badge || '기도 모범'),
+            render: function (b) { modelBody(b, m); } };
+          if (S.stack.length > 1 && S.stack[S.stack.length - 2] &&
+              S.stack[S.stack.length - 2].title === m.name) replace(mv);
+          else push(mv);
+        };
+      }
+    });
+  }
+
+  /* ---- 표현·원칙 ---- */
+  function phraseHtml() {
+    var P = DATA.prayer;
+    var out = '<div class="apx-h">대표기도의 원칙</div><ul class="pr-list">';
+    (P.principles || []).forEach(function (p) {
+      out += '<li><b>' + esc(p.t) + '</b> — ' + esc(p.d) + '</li>';
+    });
+    out += '</ul>';
+    out += '<div class="apx-h">이어 쓰는 말</div>';
+    (P.phrases || []).forEach(function (g) {
+      out += '<div class="apx-h" style="margin-top:14px;color:var(--ink-faint)">' + esc(g.cat) + '</div><div class="pr-ph">' +
+        g.items.map(function (t) { return '<button type="button" data-ph="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>';
+    });
+    out += '<div class="apx-h">문장 다듬기</div><ul class="pr-list">';
+    (P.styles || []).forEach(function (t) { out += '<li>' + esc(t) + '</li>'; });
+    out += '</ul><p class="apx-note">표현을 누르면 복사됩니다. 작성칸에 붙여 넣어 쓰세요.</p>';
+    return out;
+  }
+  function bindPhrases(host) {
+    $$('[data-ph]', host).forEach(function (b) {
+      b.onclick = function () { copyText(b.dataset.ph); };
+    });
+  }
+
+  /* =========================================================
+     3) 주기도문 · 사도신경 · 십계명
+     ========================================================= */
+  function openCreed() {
+    var last = lsGet(LS_CR) || {};
+    S.cr.item = last.item || 'lord';
+    S.cr.ver = last.ver || {};
+    push({ title: '주기도문 · 사도신경 · 십계명', sub: 'CREEDS', render: creedBody });
+  }
+
+  function creedBody(body) {
+    var C = DATA.creeds;
+    var items = C.items;
+    var item = items.filter(function (x) { return x.id === S.cr.item; })[0] || items[0];
+    var verId = S.cr.ver[item.id] || (item.versions[0] && item.versions[0].id);
+    var ver = item.versions.filter(function (v) { return v.id === verId; })[0] || item.versions[0];
+
+    var html = '<div class="apx-seg" id="crTabs">' + items.map(function (x) {
+      return '<button data-item="' + esc(x.id) + '" class="' + (x.id === item.id ? 'on' : '') + '">' + esc(x.name) + '</button>';
+    }).join('') + '</div>';
+
+    html += '<div class="cr-ver" id="crVers" style="margin-top:12px">' + item.versions.map(function (v) {
+      return '<button class="apx-chip ' + (v.id === ver.id ? 'on' : '') + '" data-ver="' + esc(v.id) + '">' +
+        esc(v.label) + '<span style="color:var(--ink-faint);font-size:10px"> · ' + esc(v.kind || '') + '</span></button>';
+    }).join('') + '</div>';
+
+    html += '<div class="cr-head"><span>' + esc(item.ref || item.sub || '') + '</span>' +
+      '<button class="apx-ibtn" id="crCopy" type="button">복사</button></div>';
+    html += '<div class="cr-text" id="crText">' + creedVersionHtml(ver) + '</div>';
+    if (item.note) html += '<p class="apx-note">' + esc(item.note) + '</p>';
+    body.innerHTML = html;
+
+    $$('#crTabs button', body).forEach(function (b) {
+      b.onclick = function () { S.cr.item = b.dataset.item; saveCreed(); creedBody(body); };
+    });
+    $$('#crVers button', body).forEach(function (b) {
+      b.onclick = function () { S.cr.ver[item.id] = b.dataset.ver; saveCreed(); creedBody(body); };
+    });
+    $('#crCopy', body).onclick = function () {
+      copyText(($('#crText', body).innerText || '').trim());
+    };
+  }
+  function saveCreed() { lsSet(LS_CR, { item: S.cr.item, ver: S.cr.ver }); }
+
+  function creedVersionHtml(v) {
+    if (v.entries) {
+      var out = '';
+      if (v.preface) out += '<div class="cr-preface">' + esc(v.preface) + '</div>';
+      out += v.entries.map(function (e) {
+        return '<div class="cr-item"><div class="no">' + esc(e.no) + '</div><div class="bd">' +
+          '<div class="sh">' + esc(e.short) + '</div><div class="tx">' + esc(e.text) + '</div></div></div>';
+      }).join('');
+      if (v.summary) {
+        out += '<div class="cr-sum"><div class="h">예수님이 주신 큰 계명 · ' + esc(v.summary.ref) + '</div>' +
+          v.summary.lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div>';
+      }
+      return out;
+    }
+    return (v.paras || []).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
+  }
+
+  /* =========================================================
+     4) 교독문
+     ========================================================= */
+  function rdState() {
+    var st = lsGet(LS_RD);
+    if (!st) st = {};
+    return st;
+  }
+  function openReading() {
+    var st = rdState();
+    S.rd.fs = st.fs || 17;
+    S.rd.q = ''; S.rd.cat = 'all';
+    push({ title: '교독문', sub: 'RESPONSIVE READINGS', render: readingList });
+  }
+
+  function readingList(body) {
+    var R = DATA.readings;
+    var cats = ['all', '시편', '성경', '예식', '주일·기념일', '절기'];
+    var html = '<div class="apx-lead">' + esc(R.source || '') + ' 전체 ' + R.readings.length + '편입니다.</div>';
+    html += '<div class="rd-search"><input id="rdQ" type="search" placeholder="번호·제목·본문으로 찾기  예: 23, 시편 23, 목자" autocomplete="off"></div>';
+    html += '<div class="rd-jump"><select id="rdJump" aria-label="교독문 번호로 바로 가기">' +
+      '<option value="">번호로 바로 가기…</option>' +
+      R.readings.map(function (r) { return '<option value="' + r.no + '">' + r.no + '. ' + esc(r.title) + '</option>'; }).join('') +
+      '</select></div>';
+    html += '<div class="apx-chips" id="rdCats">' + cats.map(function (c) {
+      return '<button class="apx-chip' + (c === 'all' ? ' on' : '') + '" data-cat="' + esc(c) + '">' + (c === 'all' ? '전체' : esc(c)) + '</button>';
+    }).join('') + '</div>';
+    html += '<div class="rd-list" id="rdList"></div>';
+    body.innerHTML = html;
+
+    function render() {
+      var q = S.rd.q.trim();
+      var list = R.readings.filter(function (r) {
+        if (S.rd.cat !== 'all' && r.cat !== S.rd.cat) return false;
+        if (!q) return true;
+        if (/^\d+$/.test(q)) return String(r.no).indexOf(q) === 0 || String(r.no) === q;
+        if (r.title.indexOf(q) >= 0) return true;
+        return r.lines.some(function (l) { return l.t.indexOf(q) >= 0; });
+      });
+      var host = $('#rdList', body);
+      if (!list.length) { host.innerHTML = '<div class="apx-empty">찾는 교독문이 없습니다</div>'; return; }
+      host.innerHTML = list.map(function (r) {
+        var body_t = q && !/^\d+$/.test(q) && r.title.indexOf(q) < 0 ? snippet(r, q) : '';
+        return '<button class="rd-item" data-no="' + r.no + '" type="button">' +
+          '<span class="no">' + r.no + '</span>' +
+          '<span class="tt">' + esc(r.title) + (body_t ? '<span style="display:block;color:var(--ink-faint);font-size:11px">' + body_t + '</span>' : '') + '</span>' +
+          '<span class="rf">' + esc((r.refs || []).join(', ')) + '</span></button>';
+      }).join('');
+      $$('.rd-item', host).forEach(function (b) {
+        b.onclick = function () { openReading1(+b.dataset.no); };
+      });
+    }
+    function snippet(r, q) {
+      for (var i = 0; i < r.lines.length; i++) {
+        var t = r.lines[i].t, k = t.indexOf(q);
+        if (k >= 0) {
+          var a = Math.max(0, k - 12), b = Math.min(t.length, k + q.length + 16);
+          return esc((a > 0 ? '…' : '') + t.slice(a, b) + (b < t.length ? '…' : ''));
+        }
+      }
+      return '';
+    }
+
+    $('#rdQ', body).oninput = function () { S.rd.q = this.value; render(); };
+    $('#rdJump', body).onchange = function () {
+      if (this.value) { openReading1(+this.value); this.value = ''; }
+    };
+    $$('#rdCats button', body).forEach(function (b) {
+      b.onclick = function () {
+        S.rd.cat = b.dataset.cat;
+        $$('#rdCats button', body).forEach(function (x) { x.classList.toggle('on', x === b); });
+        render();
+      };
+    });
+    render();
+  }
+
+  function openReading1(no, replaceTop) {
+    var r = DATA.readings.readings.filter(function (x) { return x.no === no; })[0];
+    if (!r) return;
+    var view = {
+      title: r.no + '. ' + r.title, sub: '교독문',
+      acts: '<button class="apx-ibtn" id="rdCopy" type="button">복사</button>',
+      render: function (body) {
+        body.innerHTML = readingHtml(r);
+        $('#rdCopy').onclick = function () { copyText(readingText(r)); };
+        bindReadingNav(body, r);
+      }
+    };
+    if (replaceTop) replace(view); else push(view);
+  }
+
+  function readingHtml(r) {
+    var fs = S.rd.fs;
+    var refs = (r.refs || []).join(', ');
+    return '<div class="rd-meta">교독문 ' + r.no + ' · ' + esc(r.title) + (refs ? ' <span class="rf">근거 ' + esc(refs) + '</span>' : '') +
+      '<br><span style="color:var(--ink-faint)">인도자 · <b style="color:var(--text-strong)">회중</b> · 다같이</span></div>' +
+      '<div class="rd-view" style="--rd-fs:' + fs + 'px">' +
+      r.lines.map(function (l) {
+        var cls = l.r === 'C' ? 'cong' : (l.r === 'A' ? 'all' : 'leader');
+        var lb = l.r === 'A' ? '<span class="rl">다같이</span>' : '';
+        return '<div class="rd-line ' + cls + '">' + lb + '<span class="tx">' + esc(l.t) + '</span></div>';
+      }).join('') + '</div>' +
+      '<div class="rd-nav">' +
+        '<button class="apx-btn" id="rdPrev" type="button"' + (r.no <= 1 ? ' disabled' : '') + '>‹ ' + (r.no > 1 ? r.no - 1 + '번' : '처음') + '</button>' +
+        '<button class="apx-btn" id="rdFsDown" type="button">가−</button>' +
+        '<button class="apx-btn" id="rdFsUp" type="button">가+</button>' +
+        '<button class="apx-btn" id="rdNext" type="button"' + (r.no >= 137 ? ' disabled' : '') + '> ' + (r.no < 137 ? r.no + 1 + '번' : '끝') + ' ›</button>' +
+      '</div>';
+  }
+  function bindReadingNav(body, r) {
+    var down = $('#rdFsDown', body), up = $('#rdFsUp', body);
+    function apply() {
+      var v = $('.rd-view', body);
+      if (v) v.style.setProperty('--rd-fs', S.rd.fs + 'px');
+      var st = rdState(); st.fs = S.rd.fs; lsSet(LS_RD, st);
+    }
+    down.onclick = function () { S.rd.fs = Math.max(14, S.rd.fs - 1); apply(); };
+    up.onclick = function () { S.rd.fs = Math.min(26, S.rd.fs + 1); apply(); };
+    var pv = $('#rdPrev', body), nx = $('#rdNext', body);
+    if (pv) pv.onclick = function () { if (r.no > 1) openReading1(r.no - 1, true); };
+    if (nx) nx.onclick = function () { if (r.no < 137) openReading1(r.no + 1, true); };
+  }
+  function readingText(r) {
+    return '교독문 ' + r.no + '. ' + r.title + '\n\n' + r.lines.map(function (l) {
+      var lb = l.r === 'C' ? '회중' : (l.r === 'A' ? '다같이' : '인도자');
+      return '[' + lb + '] ' + l.t;
+    }).join('\n');
+  }
+
+  /* ---------------- 내보내기 ---------------- */
+  window.FLAppendix = {
+    mount: mount,
+    open: open,
+    close: close,
+    isOpen: function () { var el = $('#apx'); return !!(el && el.classList.contains('on')); }
+  };
+})();

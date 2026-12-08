@@ -450,10 +450,26 @@
   function hideTorahPanel() {
     const p = $('#torahPanel');
     if (p) { p.style.display = 'none'; p.innerHTML = ''; }
+    const a = $('#appendixPanel');
+    if (a) a.style.display = 'none';
     const g = $('#bookgrid');
     if (g) g.style.display = '';
     const sub = $('#menuSub');
     if (sub) sub.textContent = '구약 39권 · 신약 27권';
+  }
+
+  /* ---------------- 부록 탭 ---------------- */
+  function showAppendixPanel() {
+    const panel = $('#appendixPanel');
+    if (!panel) return;
+    $('#bookgrid').style.display = 'none';
+    $('#chapterpick').style.display = 'none';
+    const t = $('#torahPanel');
+    if (t) { t.style.display = 'none'; t.innerHTML = ''; }
+    const sub = $('#menuSub');
+    if (sub) sub.textContent = '기도 · 예배문 · 교독문';
+    panel.style.display = 'block';
+    if (window.FLAppendix) window.FLAppendix.mount(panel);
   }
 
   function showTorahPanel() {
@@ -1123,6 +1139,7 @@
         $$('.tabs button').forEach(x => x.classList.toggle('on', x === b));
         $('#chapterpick').style.display = 'none';
         if (b.dataset.testament === 'tp') { showTorahPanel(); return; }
+        if (b.dataset.testament === 'ap') { showAppendixPanel(); return; }
         hideTorahPanel();
         renderBookGrid(b.dataset.testament);
       };

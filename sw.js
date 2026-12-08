@@ -4,7 +4,7 @@
    · 모든 경로는 상대 경로(./)라 https://<user>.github.io/<repo>/ 같은 하위 경로에서도 동작합니다.
    · 셸 파일을 바꾸면 아래 VERSION 을 올리세요. 그러지 않으면 캐시 우선 정책 때문에
      방문자에게 이전 화면이 계속 보입니다. */
-const VERSION = 'fl-v1.8.4';
+const VERSION = 'fl-v1.9.0';
 const SHELL = VERSION + '-shell';
 const DATA = VERSION + '-data';
 
@@ -14,17 +14,22 @@ const SHELL_FILES = [
   './manifest.webmanifest',
   './assets/css/app.css',
   './assets/css/print.css',
+  './assets/css/appendix.css',
   './assets/js/app.js',
   './assets/js/torah.js',
   './assets/js/render.js',
   './assets/js/colorize.js',
   './assets/js/parser.js',
   './assets/js/print.js',
+  './assets/js/appendix.js',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './assets/icons/icon-maskable-512.png',
   './assets/icons/favicon.svg',
-  './data/torah/parashot.json'      // 토라포션 54개 · 하프타라 · 신약 연결 (자체 정리 자료)
+  './data/torah/parashot.json',     // 토라포션 54개 · 하프타라 · 신약 연결 (자체 정리 자료)
+  './data/appendix/prayer-guide.json',
+  './data/appendix/creeds.json',
+  './data/appendix/responsive-readings.json'
 ];
 
 const scopeURL = (p) => new URL(p, self.registration.scope).href;
