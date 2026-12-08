@@ -1054,7 +1054,11 @@
       document.body.appendChild(inp);
     }
     inp.value = '';
-    inp.accept = kind === 'txt' ? '.txt,text/plain' : '.zip,application/zip';
+    /* 안드로이드 파일 선택기(DocumentProvider·Samsung My Files 등)는 accept에 MIME 형식
+       ('.zip,application/zip')이 들어 있으면 다운로드 폴더의 .zip 파일을 회색으로 만들거나
+       아예 숨깁니다. 팩은 확장자로 거르지 않고 모든 파일을 보여 준 뒤 코드에서 ZIP인지 확인합니다. */
+    if (kind === 'txt') inp.setAttribute('accept', '.txt,text/plain');
+    else inp.removeAttribute('accept');
     inp.onchange = function () {
       var f = inp.files && inp.files[0];
       if (f) hyLoad(f, kind);
@@ -1132,6 +1136,10 @@
 
   function hyLoadZip(file) {
     return file.arrayBuffer().then(function (buf) {
+      var head = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
+      if (!(head[0] === 0x50 && head[1] === 0x4b)) {
+        throw new Error('「' + (file.name || '고른 파일') + '」은(는) ZIP 파일이 아닙니다. 새찬송가 팩(.zip)을 골라 주세요');
+      }
       var entries = zipEntries(buf);
       var json = null, imgs = [];
       entries.forEach(function (e) {
