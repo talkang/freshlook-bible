@@ -8,7 +8,7 @@
   const LS_THEME = 'fl.theme.v1';
   const LS_POS = 'fl.pos.v1';
   const LS_CUSTOM = 'fl.custom.v1';        // 옛 단일 본문 기록 (번역본으로 옮겨 옵니다)
-  const LS_TR = 'fl.tr.v1';                // { active: 번역본 id }
+  const LS_TR = 'fl.tr.v1';                // { active: 번역본 id, order: [id, ...] }
   const DB_NAME = 'fl-bible';
   const DB_VER = 3;   // v3: 새찬송가 저장소(hymns·hymn_scores·hymn_meta) 추가
   const ST_DOCS = 'docs';                  // 옛 저장소 (마이그레이션용으로만 읽습니다)
@@ -800,8 +800,37 @@
     return s || '내 성경';
   }
 
+  /* 저장된 번역본 상태 — { active, order }
+     order 는 읽기 설정에서 ▲▼ 로 조정한 목록 순서입니다. active 만 바꿀 때도
+     order 를 지우지 않도록 한 곳에서 함께 씁니다. */
+  function trState() {
+    let st = null;
+    try { st = JSON.parse(localStorage.getItem(LS_TR) || 'null'); } catch (e) {}
+    return st && typeof st === 'object' ? st : {};
+  }
+  function trSave(patch) {
+    const st = trState();
+    Object.keys(patch).forEach(k => { st[k] = patch[k]; });
+    try { localStorage.setItem(LS_TR, JSON.stringify(st)); } catch (e) {}
+    return st;
+  }
+  function trOrder() {
+    const o = trState().order;
+    return Array.isArray(o) ? o : [];
+  }
+
+  /* 저장된 order 에 있는 번역본은 그 차례대로, order 에 없는(새로 불러온) 번역본은
+     기존처럼 뒤에 at 오름차순으로 붙입니다. order 가 없으면 builtin 먼저 · at 순. */
   function sortTrList() {
+    const order = trOrder();
+    const at = (t) => { const i = order.indexOf(t.id); return i < 0 ? -1 : i; };
     S.trList.sort((a, b) => {
+      const pa = at(a), pb = at(b);
+      if (pa >= 0 || pb >= 0) {
+        if (pa < 0) return 1;
+        if (pb < 0) return -1;
+        return pa - pb;
+      }
       if (!!a.builtin !== !!b.builtin) return a.builtin ? -1 : 1;
       return (a.at || 0) - (b.at || 0);
     });
@@ -832,17 +861,28 @@
     return bits.join(' · ');
   }
 
-  function trRowHtml(t, ctx) {
+  function trRowHtml(t, ctx, i, n) {
     const on = t.id === S.trId;
+    const manage = ctx !== 'quick';
+    /* ▲▼ — 설정(관리) 목록에서만. 내장 본문도 자리를 옮길 수 있고,
+       이름·지우기(✎ ✕)만 내장 본문에서 뺍니다. */
+    const ord = manage ?
+      '<span class="trord">' +
+        '<button type="button" class="trmv" data-trmv="' + esc(t.id) + '" data-dir="-1"' +
+          (i <= 0 ? ' disabled' : '') + ' title="위로 옮기기" aria-label="' + esc(t.name) + ' 위로 옮기기">▲</button>' +
+        '<button type="button" class="trmv" data-trmv="' + esc(t.id) + '" data-dir="1"' +
+          (i >= n - 1 ? ' disabled' : '') + ' title="아래로 옮기기" aria-label="' + esc(t.name) + ' 아래로 옮기기">▼</button>' +
+      '</span>' : '';
     return '<div class="trrow' + (on ? ' on' : '') + '">' +
       '<button type="button" class="trpick" data-trpick="' + esc(t.id) + '" aria-pressed="' + on + '">' +
         '<span class="trdot" aria-hidden="true">' + (on ? '✓' : '') + '</span>' +
         '<span class="trtxt"><span class="trnm">' + esc(t.name) + '</span>' +
         '<span class="trmeta">' + (t.builtin ? '내장 본문 · ' : '') + esc(trSummary(t)) + '</span></span>' +
       '</button>' +
-      (t.builtin || ctx === 'quick' ? '' :
+      (!t.builtin && manage ?
         '<button type="button" class="trx" data-trren="' + esc(t.id) + '" title="이름 바꾸기" aria-label="' + esc(t.name) + ' 이름 바꾸기">✎</button>' +
-        '<button type="button" class="trx trdel" data-trdel="' + esc(t.id) + '" title="지우기" aria-label="' + esc(t.name) + ' 지우기">✕</button>') +
+        '<button type="button" class="trx trdel" data-trdel="' + esc(t.id) + '" title="지우기" aria-label="' + esc(t.name) + ' 지우기">✕</button>' : '') +
+      ord +
       '</div>';
   }
 
@@ -850,9 +890,31 @@
     const list = S.trList;
     const empty = '<div class="empty">불러온 번역본이 없습니다</div>';
     const box = $('#trList');
-    if (box) box.innerHTML = list.length ? list.map(t => trRowHtml(t, 'manage')).join('') : empty;
+    if (box) box.innerHTML = list.length
+      ? list.map((t, i) => trRowHtml(t, 'manage', i, list.length)).join('') : empty;
     const quick = $('#trQuick');
-    if (quick) quick.innerHTML = list.length ? list.map(t => trRowHtml(t, 'quick')).join('') : empty;
+    if (quick) quick.innerHTML = list.length
+      ? list.map((t, i) => trRowHtml(t, 'quick', i, list.length)).join('') : empty;
+  }
+
+  /* ▲▼ — 이웃 번역본과 자리를 바꾸고 그 순서를 저장합니다.
+     설정 시트의 📚 번역본 은 펼친 채로 두고 목록만 다시 그립니다. */
+  function moveTranslation(id, dir) {
+    const list = S.trList;
+    const i = list.findIndex(t => t.id === id);
+    if (i < 0) return;
+    const j = i + (dir < 0 ? -1 : 1);
+    if (j < 0 || j >= list.length) return;
+    const tmp = list[i]; list[i] = list[j]; list[j] = tmp;
+    trSave({ order: list.map(t => t.id) });
+    setTrOpen(true);
+    updateTrUI();
+    /* 목록을 다시 그렸으니, 같은 자리를 누를 수 있게 초점을 옮겨 둡니다 */
+    const btns = Array.from(document.querySelectorAll('#trList [data-trmv]'))
+      .filter(b => b.dataset.trmv === id);
+    const next = btns.find(b => b.dataset.dir === String(dir) && !b.disabled) ||
+                 btns.find(b => !b.disabled);
+    if (next) next.focus();
   }
 
   function updateTrUI() {
@@ -888,7 +950,7 @@
     S.trId = id;
     S.index = null;
     S.books = {};
-    try { localStorage.setItem(LS_TR, JSON.stringify({ active: id })); } catch (e) {}
+    trSave({ active: id });
     await loadIndex();
     updateTrUI();
     if (!S.index || !S.index.books || !S.index.books.length) { showWelcome(); return; }
@@ -996,6 +1058,7 @@
     try { await idbDelPrefix(ST_TRB, id + ':'); } catch (e) {}
     delete S.memTr[id];
     S.trList = S.trList.filter(x => x.id !== id);
+    trSave({ order: S.trList.map(x => x.id) });   // 지운 번역본은 순서에서도 뺍니다
     if (S.trId === id) {
       const next = S.trList.find(x => x.id === BUILTIN) || S.trList[0];
       if (next) { S.trId = ''; await activateTranslation(next.id, { force: true }); }
@@ -1027,6 +1090,11 @@
         if (info) info.textContent = '이 기기에 저장된 번역본의 이름만 바꿉니다';
         return;
       }
+      const mv = e.target.closest('[data-trmv]');
+      if (mv) {
+        if (!mv.disabled) moveTranslation(mv.dataset.trmv, +mv.dataset.dir);
+        return;
+      }
       const del = e.target.closest('[data-trdel]');
       if (del) deleteTranslation(del.dataset.trdel);
     });
@@ -1048,7 +1116,7 @@
     try {
       await idbSet(ST_TR, id, meta);
       for (const bid of Object.keys(old.books)) await idbSet(ST_TRB, id + ':' + bid, old.books[bid]);
-      try { localStorage.setItem(LS_TR, JSON.stringify({ active: id })); } catch (e) {}
+      trSave({ active: id });
       await idbDel(ST_DOCS, 'custom');
       localStorage.removeItem(LS_CUSTOM);
     } catch (e) {}

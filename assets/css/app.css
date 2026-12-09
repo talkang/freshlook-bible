@@ -380,6 +380,18 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 /* 지우기(✕)는 이름·✎와 띄우고 색을 달리해 고르기 영역과 헷갈리지 않게 */
 .trrow .trx.trdel{margin-left:7px;border-left:0;color:var(--danger)}
 .trrow .trx.trdel:active{color:var(--ink)}
+/* 순서 이동(▲▼) — 행 오른쪽 세로 2단. 내장 본문도 옮길 수 있습니다 */
+.trord{
+  display:flex;flex-direction:column;flex:0 0 auto;width:31px;
+  border-left:1px solid var(--line);
+}
+.trord button{
+  flex:1 1 50%;min-height:21px;display:grid;place-items:center;
+  font-size:10px;line-height:1;color:var(--ink-dim);
+}
+.trord button + button{border-top:1px solid var(--line)}
+.trord button:active:not(:disabled){background:var(--press-2);color:var(--ink)}
+.trord button:disabled{opacity:.28;cursor:default}
 .addtr{width:100%;justify-content:center;margin-top:8px;height:34px}
 .tr-lead{font-size:12px;color:var(--ink-faint);margin:2px 0 10px;line-height:1.7}
 .tr-info{font-size:11.5px;color:var(--ink-faint);margin:2px 0 14px;line-height:1.7;word-break:break-all}
