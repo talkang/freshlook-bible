@@ -156,6 +156,19 @@
     [/편지|글|문서|비문|상소문|서신/, '편지']
   ];
   const HEAD_RE = /<([^<>]{1,120})>/g;
+
+  /* 절 본문 맨 앞의 [소제목] — 개역개정 국한문처럼 표준새번역 계열 파일이 쓰는 꼴.
+     본문이 '['로 시작해 60자 안에 닫히고 뒤에 본문이 이어지면 소제목으로 보고
+     기존 <...> 소제목 파이프라인(HEAD_RE)을 그대로 태웁니다.
+     절 중간의 [ ] 는 개역개정 사본 교정(예: 눅 24:51 [하늘로 올려지시니])이라 건드리지 않습니다. */
+  const LEAD_HEAD_RE = /^\[([^\[\]\n]{1,60})\]\s+(\S.*)$/;
+  function leadHeading(text) {
+    const m = LEAD_HEAD_RE.exec(text);
+    if (!m) return null;
+    const head = m[1].trim();
+    if (!head || /[<>]/.test(head)) return null;
+    return '<' + head + '> ' + m[2];
+  }
   const SENT_END = ['.', '?', '!', '다', '요', '니', '오', '까', '죠', '"', "'", ')', ':'];
 
   function norm(s) {
@@ -592,7 +605,7 @@
       if (m && cur) {
         const c = +m[2], v = +m[3];
         if (v === 0) continue;
-        (cur.ch[c] = cur.ch[c] || []).push([v, m[4] || '']);
+        (cur.ch[c] = cur.ch[c] || []).push([v, leadHeading(m[4] || '') || (m[4] || '')]);
       }
     }
     return finish(books, opts, 'book-header');
@@ -634,7 +647,7 @@
       const key = c + ':' + v;
       if (bk.seen[key]) continue;             // 같은 절이 두 번 나오면 처음 것만
       bk.seen[key] = 1;
-      (bk.ch[c] = bk.ch[c] || []).push([v, m[4] || '']);
+      (bk.ch[c] = bk.ch[c] || []).push([v, leadHeading(m[4] || '') || (m[4] || '')]);
       if (c > bk.nc) bk.nc = c;
     }
     const books = Object.keys(map)

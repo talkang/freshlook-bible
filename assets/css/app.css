@@ -626,19 +626,42 @@ html[data-headfont="1"] .h2{font-style:normal;letter-spacing:.01em}
 .c-dur{color:var(--c-dur)}
 .c-speaker{color:var(--c-speaker)}
 .c-listener{color:var(--c-listener)}
-.c-god,.c-jesus,.c-spirit,.c-place,.c-age,.c-dur,.c-speaker,.c-listener{
+/* 인명 — 색은 본문색 그대로. 8색 코드의 약속을 건드리지 않고 글꼴·굵기만 도드라집니다. */
+.c-name{color:inherit}
+.c-god,.c-jesus,.c-spirit,.c-place,.c-age,.c-dur,.c-speaker,.c-listener,.c-name{
   font-weight:var(--fw-emph,600);
 }
-.c-god,.c-jesus,.c-spirit,.c-place,.c-speaker,.c-listener{
+.c-god,.c-jesus,.c-spirit,.c-place,.c-speaker,.c-listener,.c-name{
   font-family:var(--fam-name,var(--fam));letter-spacing:0;
 }
-/* 인명·지명 강조를 끄면 사람·땅 이름은 본문 굵기로 돌아갑니다 */
+/* 인명·지명 강조를 끄면 사람·땅 이름은 본문 굵기로 돌아갑니다 (고딕은 그대로) */
 html[data-nameemph="0"] .c-god,
 html[data-nameemph="0"] .c-jesus,
 html[data-nameemph="0"] .c-spirit,
 html[data-nameemph="0"] .c-place,
 html[data-nameemph="0"] .c-speaker,
-html[data-nameemph="0"] .c-listener{font-weight:var(--fw,450)}
+html[data-nameemph="0"] .c-listener,
+html[data-nameemph="0"] .c-name{font-weight:var(--fw,450)}
+
+/* ---------- 색상 모드 : 흑백·핵심에서도 인명·지명은 고딕·굵기 그대로 ----------
+   span 은 늘 만들고 색만 본문색으로 돌립니다. 그래서 표준(혼합) 글꼴을 쓰면
+   어떤 모드로 읽어도 사람·땅 이름은 고딕으로 구분됩니다. */
+html[data-mode="plain"] .c-god,
+html[data-mode="plain"] .c-jesus,
+html[data-mode="plain"] .c-spirit,
+html[data-mode="plain"] .c-place,
+html[data-mode="plain"] .c-age,
+html[data-mode="plain"] .c-dur,
+html[data-mode="plain"] .c-speaker,
+html[data-mode="plain"] .c-listener,
+html[data-mode="plain"] .c-name{color:inherit}
+
+html[data-mode="essential"] .c-place,
+html[data-mode="essential"] .c-age,
+html[data-mode="essential"] .c-dur,
+html[data-mode="essential"] .c-speaker,
+html[data-mode="essential"] .c-listener,
+html[data-mode="essential"] .c-name{color:inherit}
 
 /* 절 링크/탭 */
 .v.cur{background:linear-gradient(90deg,var(--field-hover) 0%,transparent 70%);border-radius:6px}

@@ -4,14 +4,14 @@
    · 모든 경로는 상대 경로(./)라 https://<user>.github.io/<repo>/ 같은 하위 경로에서도 동작합니다.
    · 셸 파일을 바꾸면 아래 VERSION 을 올리세요. 그러지 않으면 캐시 우선 정책 때문에
      방문자에게 이전 화면이 계속 보입니다. */
-const VERSION = 'fl-v1.10.4';
+const VERSION = 'fl-v1.10.5';
 const SHELL = VERSION + '-shell';
 const DATA = VERSION + '-data';
 /* 웹글꼴(Noto Serif KR · Pretendard)은 판이 바뀐다고 다시 받지 않도록 별도 이름으로 둡니다 */
 const FONT_CACHE = 'fl-fonts-v1';
 const FONT_HOSTS = /(^|\.)(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net)$/;
 /* 웹글꼴 CSS 는 설치 때 한 번 받아 둡니다 — 첫 방문 뒤 오프라인에서도 같은 글꼴로 열리도록 */
-const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300..800&display=swap';
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..800&family=Noto+Serif+KR:wght@300..800&display=swap';
 async function warmFonts() {
   try {
     const cache = await caches.open(FONT_CACHE);

@@ -295,6 +295,8 @@
     root.setAttribute('data-fw', fwKind());
     root.setAttribute('data-nameemph', o.nameemph === 0 ? '0' : '1');
     root.setAttribute('data-headfont', o.headfont === 0 ? '0' : '1');
+    // 색상 모드도 html 속성으로 넘깁니다 — app.css 가 색만 돌리고 고딕·굵기는 남깁니다
+    root.setAttribute('data-mode', o.mode || 'all');
     if (kind === 'pretendard') ensurePretendard();
     document.body.classList.toggle('hide-fn', !o.fn);
     document.body.classList.toggle('hide-xr', !o.xref);
