@@ -467,6 +467,8 @@
     if (!el) return;
     el.classList.add('on');
     $('#veil').classList.add('on');
+    // 읽기 설정은 열 때마다 번역본 목록을 접은 채로 시작합니다
+    if (id === 'sheet-settings') setTrOpen(false);
     if (!sheetOpen) {
       sheetOpen = true;
       try { history.pushState({ fl: 'sheet' }, ''); } catch (e) {}
@@ -840,7 +842,7 @@
       '</button>' +
       (t.builtin || ctx === 'quick' ? '' :
         '<button type="button" class="trx" data-trren="' + esc(t.id) + '" title="이름 바꾸기" aria-label="' + esc(t.name) + ' 이름 바꾸기">✎</button>' +
-        '<button type="button" class="trx" data-trdel="' + esc(t.id) + '" title="지우기" aria-label="' + esc(t.name) + ' 지우기">✕</button>') +
+        '<button type="button" class="trx trdel" data-trdel="' + esc(t.id) + '" title="지우기" aria-label="' + esc(t.name) + ' 지우기">✕</button>') +
       '</div>';
   }
 
@@ -866,6 +868,16 @@
     renderTrList();
     const legend = $('#trNow');
     if (legend) legend.textContent = name;
+  }
+
+  /* 읽기 설정의 📚 번역본 — 기본은 접힘. 머리를 누를 때만 목록을 펼칩니다.
+     (펼친 상태를 기억하지 않습니다 — 바로 아래 🔄 새로고침을 누르려다 ✕ 를 누르는 일을 막는 게 목적) */
+  function setTrOpen(open) {
+    const sec = $('#trSection');
+    if (!sec) return;
+    sec.classList.toggle('open', !!open);
+    const head = $('#trHead');
+    if (head) head.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
 
   /* 번역본 전환 — 읽던 책·장 자리를 그대로 유지합니다 */
@@ -1001,6 +1013,7 @@
       if (pick) {
         const id = pick.dataset.trpick;
         closeSheets();
+        setTrOpen(false);   // 번역본을 고른 뒤에는 목록을 다시 접습니다
         if (id !== S.trId) activateTranslation(id);
         return;
       }
@@ -1366,6 +1379,7 @@
     const openFile = () => fileInput.click();
     if ($('#btn-import')) $('#btn-import').onclick = openFile;
     if ($('#btn-add-tr')) $('#btn-add-tr').onclick = openFile;
+    if ($('#trHead')) $('#trHead').onclick = () => setTrOpen(!$('#trSection').classList.contains('open'));
     if ($('#btn-import-main')) $('#btn-import-main').onclick = openFile;
     fileInput.onchange = (e) => {
       const f = e.target.files && e.target.files[0];
@@ -1396,6 +1410,7 @@
       closeSheets();
       setTimeout(() => {
         openSheet('sheet-settings');
+        setTrOpen(true);   // 번역본 관리를 누르고 들어왔으면 바로 목록을 펼쳐 둡니다
         const sec = $('#trSection');
         if (sec) sec.scrollIntoView({ block: 'start' });
       }, 120);

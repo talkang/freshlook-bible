@@ -14,7 +14,7 @@
 <meta property="og:description" content="레마 바이블 — 내 성경 TXT로 읽는 대화·시·편지 조판과 8색 코드, 다크·화이트, 책별 여백성경 PDF.">
 <meta property="og:url" content="https://talkang.github.io/freshlook-bible/">
 <meta property="og:image" content="https://talkang.github.io/freshlook-bible/assets/icons/icon-512.png">
-<meta name="app-version" content="1.10.0">
+<meta name="app-version" content="1.10.1">
 <meta name="description" content="가지고 있는 성경 TXT를 불러와 대화·시·편지 조판과 8색 코드, 다크/화이트로 읽는 한국어 성경 앱(PWA). 앱에는 본문이 들어 있지 않으며 불러온 본문은 기기에만 저장됩니다.">
 <script>
 /* 저장된 테마·글꼴을 첫 화면 전에 적용합니다 (저장소가 막히면 무시하고 기본값) */
@@ -187,10 +187,18 @@
     <button class="chipbtn" id="btn-print">열기</button>
   </div>
   <div class="trsec" id="trSection">
-    <div class="lab">📚 번역본 <span class="trnow" id="trNow">내 본문</span></div>
-    <div class="hint">불러온 번역본을 이 기기에 저장해 두고 오가며 읽습니다 · 서버로 보내지 않습니다</div>
-    <div class="trlist" id="trList"></div>
-    <button class="chipbtn addtr" id="btn-add-tr" type="button">+ 다른 번역본 TXT 추가</button>
+    <button class="trhead" id="trHead" type="button" aria-expanded="false" aria-controls="trBody">
+      <span class="trhead-lab">📚 번역본</span>
+      <span class="trhead-right">
+        <span class="trnow" id="trNow">내 본문</span>
+        <span class="trchev" aria-hidden="true">▾</span>
+      </span>
+    </button>
+    <div class="trbody" id="trBody">
+      <div class="hint">불러온 번역본을 이 기기에 저장해 두고 오가며 읽습니다 · 서버로 보내지 않습니다</div>
+      <div class="trlist" id="trList"></div>
+      <button class="chipbtn addtr" id="btn-add-tr" type="button">+ 다른 번역본 TXT 추가</button>
+    </div>
   </div>
   <div class="row" id="row-install">
     <div><div class="lab">📲 앱 설치</div><div class="hint" id="installHint">오프라인에서도 성경을 열 수 있습니다</div></div>
@@ -202,7 +210,7 @@
   </div>
   <div class="row">
     <div class="lab">정보</div>
-    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.10.0</div>
+    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.10.1</div>
   </div>
   <input type="file" id="file-input" accept=".txt,text/plain" hidden>
 </section>
