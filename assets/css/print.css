@@ -320,6 +320,19 @@ body.fl-open{overflow:hidden}
 }
 .fl-page.fl-mono .jw,.fl-page.fl-mono .dw{font-weight:600}
 
+/* 인쇄는 읽기 화면의 색상 모드와 상관없이 8색 코드를 그대로 살립니다
+   (화면에서 흑백·핵심으로 읽고 있어도 컬러 인쇄는 컬러로, 흑백 인쇄는 회색으로 나오게, v1.10.5)
+   html[data-mode] 의 색상 해제 규칙보다 세게 잡으려고 html[data-mode] .fl-page 로 씁니다. */
+html[data-mode] .fl-page .c-god{color:var(--c-god)}
+html[data-mode] .fl-page .c-jesus{color:var(--c-jesus)}
+html[data-mode] .fl-page .c-spirit{color:var(--c-spirit)}
+html[data-mode] .fl-page .c-place{color:var(--c-place)}
+html[data-mode] .fl-page .c-age{color:var(--c-age)}
+html[data-mode] .fl-page .c-dur{color:var(--c-dur)}
+html[data-mode] .fl-page .c-speaker{color:var(--c-speaker)}
+html[data-mode] .fl-page .c-listener{color:var(--c-listener)}
+html[data-mode] .fl-page .c-name{color:inherit}
+
 /* 인쇄 밖에서 쓰는 측정용 */
 .fl-measure{position:fixed;left:-30000px;top:0;visibility:hidden;pointer-events:none}
 
