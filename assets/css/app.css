@@ -350,11 +350,13 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 .trbody .hint{font-size:10.5px;color:var(--ink-faint);line-height:1.5}
 .trlist{margin-top:8px;display:flex;flex-direction:column;gap:6px}
 .trsec.open .trlist{
-  max-height:45vh;overflow-y:auto;overscroll-behavior:contain;
+  max-height:45vh;max-height:max(45vh,220px);
+  overflow-y:auto;overscroll-behavior:contain;
   -webkit-overflow-scrolling:touch;padding-right:2px;
 }
 .trrow{
   display:flex;align-items:stretch;gap:4px;
+  flex:0 0 auto;   /* 번역본이 많아도 줄 높이가 눌리지 않고 목록만 스크롤되게 */
   border:1px solid var(--line);border-radius:11px;background:var(--field);
   overflow:hidden;
 }
