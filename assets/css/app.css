@@ -880,14 +880,44 @@ html[data-nameemph="0"] .fprev .nm{font-weight:var(--fw,450)}
 .fnlist .fnitem{padding:10px 0;border-bottom:1px solid var(--line-soft);display:flex;gap:10px}
 .fnlist .fnitem:last-child{border-bottom:0}
 
-/* 검색 */
-.searchbox{display:flex;gap:8px;margin-bottom:12px}
-.searchbox input{
-  flex:1;height:40px;border-radius:10px;background:var(--field);border:1px solid var(--border);
-  color:var(--ink);padding:0 12px;font-family:var(--fam);font-size:14px;outline:none;
+/* 검색 — 단어 1~3 · 모두 포함(AND) / 하나라도(OR) */
+.searchbox{display:flex;flex-direction:column;gap:7px;margin-bottom:10px}
+.searchbox .sword{position:relative;display:flex;align-items:center}
+.searchbox .sword .sq{
+  position:absolute;left:10px;width:16px;height:16px;border-radius:50%;
+  display:grid;place-items:center;font-family:var(--ui);font-size:9px;line-height:1;
+  color:var(--ink-faint);background:var(--chip-bg);pointer-events:none;
 }
+.searchbox input{
+  flex:1;width:100%;height:38px;border-radius:10px;background:var(--field);border:1px solid var(--border);
+  color:var(--ink);padding:0 34px;font-family:var(--fam);font-size:14px;outline:none;
+}
+.searchbox .sword + .sword input{height:34px;font-size:13px}
 .searchbox input::placeholder{color:var(--tx-placeholder)}
-.searchbox button{width:64px;height:40px;border-radius:10px;background:var(--field-on);color:var(--accent);font-size:12px}
+.searchbox input::-webkit-search-cancel-button{display:none;-webkit-appearance:none}
+.searchbox input:focus{border-color:var(--accent-line)}
+.searchbox .sclr{
+  position:absolute;right:8px;width:20px;height:20px;border-radius:50%;
+  display:grid;place-items:center;font-size:10px;line-height:1;
+  color:var(--ink-faint);background:var(--chip-bg);
+}
+.searchbox .sclr[hidden]{display:none}
+.searchbox .sclr:hover{color:var(--ink-2);background:var(--field-on)}
+.searchbox .sbar{display:flex;gap:8px;align-items:center;margin-top:1px}
+.searchbox .sbar .aoseg{flex:1;min-width:0}
+.searchbox .sbar .seg button{flex:1;padding:9px 2px;font-size:10.5px;letter-spacing:0}
+.searchbox .sbar #searchGo{
+  flex:0 0 auto;width:64px;height:36px;border-radius:10px;
+  background:var(--field-on);color:var(--accent);font-size:12.5px;
+}
+/* 검색 조건 요약 — 시트를 굴려도 위에 붙어 있습니다 */
+.s-cond{
+  position:sticky;top:0;z-index:3;margin:2px 0 6px;padding:7px 0 8px;
+  background:var(--panel);border-bottom:1px solid var(--line-soft);
+  font-family:var(--ui);font-size:11px;letter-spacing:.02em;color:var(--accent-dim);
+}
+.s-cond b{color:var(--accent)}
+.s-cond .n{color:var(--ink-faint)}
 .results .res{padding:11px 2px;border-bottom:1px solid var(--line-soft)}
 .results .res .r-top{font-size:10.5px;color:var(--accent-dim);letter-spacing:.06em;margin-bottom:3px}
 .results .res .r-tx{font-family:var(--fam);font-size:13.5px;line-height:1.7;color:var(--ink-2)}

@@ -14,7 +14,7 @@
 <meta property="og:description" content="레마 바이블 — 내 성경 TXT로 읽는 대화·시·편지 조판과 8색 코드, 다크·화이트, 책별 여백성경 PDF.">
 <meta property="og:url" content="https://talkang.github.io/freshlook-bible/">
 <meta property="og:image" content="https://talkang.github.io/freshlook-bible/assets/icons/icon-512.png">
-<meta name="app-version" content="1.10.5">
+<meta name="app-version" content="1.10.6">
 <meta name="description" content="가지고 있는 성경 TXT를 불러와 대화·시·편지 조판과 8색 코드, 다크/화이트로 읽는 한국어 성경 앱(PWA). 앱에는 본문이 들어 있지 않으며 불러온 본문은 기기에만 저장됩니다.">
 <script>
 /* 저장된 테마·글꼴을 첫 화면 전에 적용합니다 (저장소가 막히면 무시하고 기본값) */
@@ -211,7 +211,7 @@
   </div>
   <div class="row">
     <div class="lab">정보</div>
-    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.10.5</div>
+    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.10.6</div>
   </div>
   <input type="file" id="file-input" accept=".txt,text/plain" hidden>
 </section>
@@ -297,9 +297,30 @@
   <div class="grab"></div>
   <h2>성경 검색 <span class="sub" id="searchSub">전체</span></h2>
   <div class="searchbox">
-    <input id="searchInput" type="search" placeholder="예: 목자, 빛이 생겨라" autocomplete="off">
-    <button id="searchGo">찾기</button>
+    <div class="sword">
+      <span class="sq" aria-hidden="true">1</span>
+      <input id="searchInput" type="search" placeholder="단어 1 — 예: 사랑" autocomplete="off" spellcheck="false" aria-label="검색 단어 1">
+      <button class="sclr" type="button" data-clr="searchInput" aria-label="단어 1 지우기" hidden>✕</button>
+    </div>
+    <div class="sword">
+      <span class="sq" aria-hidden="true">2</span>
+      <input id="searchInput2" type="search" placeholder="단어 2 (선택)" autocomplete="off" spellcheck="false" aria-label="검색 단어 2 (선택)">
+      <button class="sclr" type="button" data-clr="searchInput2" aria-label="단어 2 지우기" hidden>✕</button>
+    </div>
+    <div class="sword">
+      <span class="sq" aria-hidden="true">3</span>
+      <input id="searchInput3" type="search" placeholder="단어 3 (선택)" autocomplete="off" spellcheck="false" aria-label="검색 단어 3 (선택)">
+      <button class="sclr" type="button" data-clr="searchInput3" aria-label="단어 3 지우기" hidden>✕</button>
+    </div>
+    <div class="sbar">
+      <div class="seg aoseg" id="seg-andor" role="group" aria-label="검색 방식">
+        <button type="button" data-v="and" class="on">모두 포함 (AND)</button>
+        <button type="button" data-v="or">하나라도 (OR)</button>
+      </div>
+      <button id="searchGo" type="button">찾기</button>
+    </div>
   </div>
+  <div id="searchCond" class="s-cond" hidden></div>
   <div id="searchResults" class="results"></div>
 </section>
 

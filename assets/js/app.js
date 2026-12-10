@@ -720,13 +720,92 @@
     }
   }
 
-  /* ---------------- 검색 ---------------- */
+  /* ---------------- 검색 (단어 1~3 · 모두 포함 AND / 하나라도 OR) ----------------
+     · 입력칸 세 개(#searchInput · #searchInput2 · #searchInput3)에서 공백이 아닌
+       단어를 모읍니다. 같은 단어는 한 번만, 영문은 대소문자를 가리지 않습니다.
+     · AND 는 한 절에 모든 단어가, OR 는 한 단어라도 들어 있을 때 찾습니다.
+     · 각주 기호(⟦1⟧)를 뺀 본문으로 찾고, 보여 줄 때도 뺀 본문을 씁니다. */
   let searchToken = 0;
-  async function runSearch(q) {
-    q = q.trim();
-    if (!q) return;
-    const token = ++searchToken;
+  let searchMode = 'and';                 // 'and' | 'or' — 앱을 여는 동안만 기억(기본 AND)
+  const SEARCH_FIELDS = ['searchInput', 'searchInput2', 'searchInput3'];
+  const SEARCH_CAP = 240;
+
+  function searchTerms() {
+    const out = [];
+    SEARCH_FIELDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const t = el.value.replace(/\s+/g, ' ').trim();
+      if (t && !out.some(x => x.toLowerCase() === t.toLowerCase())) out.push(t);
+    });
+    return out;
+  }
+
+  /* 입력칸마다 ✕(비우기)를 값이 있을 때만 보이게 */
+  function syncSearchClear() {
+    SEARCH_FIELDS.forEach(id => {
+      const el = document.getElementById(id);
+      const btn = document.querySelector('.searchbox .sclr[data-clr="' + id + '"]');
+      if (btn) btn.hidden = !(el && el.value.trim());
+    });
+  }
+
+  function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+  /* 한 절에서 입력한 단어를 모두 <mark> 로 감쌉니다 */
+  function markTerms(text, terms) {
+    if (!terms.length) return esc(text);
+    const re = new RegExp('(' + terms.slice().sort((a, b) => b.length - a.length).map(escRe).join('|') + ')', 'gi');
+    let out = '', last = 0, m;
+    while ((m = re.exec(text)) !== null) {
+      if (!m[0]) { re.lastIndex++; continue; }
+      out += esc(text.slice(last, m.index)) + '<mark>' + esc(m[0]) + '</mark>';
+      last = m.index + m[0].length;
+    }
+    return out + esc(text.slice(last));
+  }
+
+  /* 결과에 보여 줄 토막 — 160자 이하면 절 전체, 길면 매칭된 단어가 빠지지 않게 자릅니다 */
+  function snippetOf(clean, terms) {
+    if (clean.length <= 160) return clean;
+    const low = clean.toLowerCase();
+    let lo = -1, hi = 0;
+    terms.forEach(t => {
+      const i = low.indexOf(t.toLowerCase());
+      if (i < 0) return;
+      if (lo < 0 || i < lo) lo = i;
+      if (i + t.length > hi) hi = i + t.length;
+    });
+    if (lo < 0) { lo = 0; hi = 0; }
+    let s = Math.max(0, lo - 30);
+    let e = Math.max(hi + 40, s + 150);
+    if (e > clean.length) { e = clean.length; s = Math.max(0, Math.min(s, e - 150)); }
+    return (s > 0 ? '…' : '') + clean.slice(s, e) + (e < clean.length ? '…' : '');
+  }
+
+  /* “사랑” · “믿음” (AND · 모두 포함) · 12곳 */
+  function searchCondHtml(terms, mode, n) {
+    const qs = terms.map(t => '“' + esc(t) + '”').join(' · ');
+    return qs + ' <b>(' + (mode === 'or' ? 'OR · 하나라도' : 'AND · 모두 포함') + ')</b>' +
+      (n === null ? '' : ' <span class="n">· ' + n + '곳' +
+        (n >= SEARCH_CAP ? ' (일부만 표시)' : '') + '</span>');
+  }
+
+  async function runSearch() {
+    const terms = searchTerms();
+    const mode = searchMode === 'or' ? 'or' : 'and';
     const box = $('#searchResults');
+    const cond = $('#searchCond');
+    if (!terms.length) {
+      if (cond) { cond.hidden = true; cond.innerHTML = ''; }
+      box.innerHTML = '<div class="empty">찾을 단어를 하나 이상 넣어 주세요</div>';
+      const first = document.getElementById('searchInput');
+      if (first) first.focus();
+      return;
+    }
+    const token = ++searchToken;
+    const lows = terms.map(t => t.toLowerCase());
+    if (cond) { cond.hidden = false; cond.innerHTML = searchCondHtml(terms, mode, null); }
     box.innerHTML = '<div class="empty">검색 중…</div>';
     const hits = [];
     const books = S.index.books;
@@ -738,36 +817,39 @@
       if (!book) continue;
       for (const ch of book.ch) {
         for (const blk of ch.b) {
-          const vs = blk.vs || [];
-          for (const v of vs) {
-            const text = v.t !== undefined ? v.t : (v.l || []).join(' ');
-            if (text.indexOf(q) >= 0) {
-              hits.push({ book: meta.name, bid: meta.id, c: ch.n, v: v.n, t: text });
-              if (hits.length >= 240) break;
+          for (const v of (blk.vs || [])) {
+            const raw = v.t !== undefined ? v.t : (v.l || []).join(' ');
+            const clean = raw.replace(/⟦\d+⟧/g, '');
+            const low = clean.toLowerCase();
+            const ok = mode === 'or'
+              ? lows.some(t => low.indexOf(t) >= 0)
+              : lows.every(t => low.indexOf(t) >= 0);
+            if (ok) {
+              hits.push({ book: meta.name, bid: meta.id, c: ch.n, v: v.n, t: clean });
+              if (hits.length >= SEARCH_CAP) break;
             }
           }
-          if (hits.length >= 240) break;
+          if (hits.length >= SEARCH_CAP) break;
         }
-        if (hits.length >= 240) break;
+        if (hits.length >= SEARCH_CAP) break;
       }
-      if (hits.length >= 240) break;
+      if (hits.length >= SEARCH_CAP) break;
       if (i % 6 === 0) box.innerHTML = '<div class="empty">검색 중… ' + (i + 1) + '/' + books.length + '</div>';
     }
     if (token !== searchToken) return;
+    if (cond) cond.innerHTML = searchCondHtml(terms, mode, hits.length);
     if (!hits.length) {
-      box.innerHTML = '<div class="empty">“' + esc(q) + '” 를 찾지 못했습니다</div>';
+      box.innerHTML = '<div class="empty">' + esc(terms.join(' · ')) + ' — 찾지 못했습니다' +
+        (mode === 'and'
+          ? '<br>모든 단어가 들어 있는 절이 없습니다. <b>하나라도(OR)</b>로 바꿔 보세요.'
+          : '') + '</div>';
       return;
     }
-    box.innerHTML = hits.map((h, i) => {
-      const clean = h.t.replace(/⟦\d+⟧/g, '');
-      const at = clean.indexOf(q);
-      const s = Math.max(0, at - 24);
-      const snippet = (s > 0 ? '…' : '') + clean.slice(s, at + q.length + 34) + '…';
-      const marked = esc(snippet).split(esc(q)).join('<mark>' + esc(q) + '</mark>');
-      return '<div class="res" data-bid="' + h.bid + '" data-c="' + h.c + '" data-v="' + h.v + '" data-i="' + i + '">' +
-        '<div class="r-top">' + h.book + ' ' + h.c + ':' + h.v + '</div>' +
-        '<div class="r-tx">' + marked + '</div></div>';
-    }).join('') + '<div class="empty">' + hits.length + '곳' + (hits.length >= 240 ? ' (일부만 표시)' : '') + '</div>';
+    box.innerHTML = hits.map((h, i) =>
+      '<div class="res" data-bid="' + h.bid + '" data-c="' + h.c + '" data-v="' + h.v + '" data-i="' + i + '">' +
+      '<div class="r-top">' + h.book + ' ' + h.c + ':' + h.v + '</div>' +
+      '<div class="r-tx">' + markTerms(snippetOf(h.t, terms), terms) + '</div></div>').join('') +
+      '<div class="empty">' + hits.length + '곳' + (hits.length >= SEARCH_CAP ? ' (일부만 표시)' : '') + '</div>';
     $$('#searchResults .res').forEach(el => {
       el.onclick = () => {
         closeSheets();
@@ -1363,7 +1445,10 @@
     });
     $('#btn-prev').onclick = () => nextChapter(-1);
     $('#btn-next').onclick = () => nextChapter(1);
-    $('#btn-search').onclick = () => { openSheet('sheet-search'); setTimeout(() => $('#searchInput').focus(), 300); };
+    $('#btn-search').onclick = () => {
+      openSheet('sheet-search'); syncSearchClear();
+      setTimeout(() => $('#searchInput').focus(), 300);
+    };
     $('#btn-legend').onclick = () => openSheet('sheet-legend');
     $('#btn-overview').onclick = openOverview;
     $('#btn-settings').onclick = () => openSheet('sheet-settings');
@@ -1439,10 +1524,25 @@
       }
     });
 
-    // 검색
-    const si = $('#searchInput');
-    $('#searchGo').onclick = () => runSearch(si.value);
-    si.addEventListener('keydown', e => { if (e.key === 'Enter') { si.blur(); runSearch(si.value); } });
+    // 검색 — 단어 1~3 · 모두 포함(AND) / 하나라도(OR)
+    SEARCH_FIELDS.map(id => document.getElementById(id)).filter(Boolean).forEach(el => {
+      el.addEventListener('input', syncSearchClear);
+      el.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); el.blur(); runSearch(); }
+        else if (e.key === 'Escape') { el.value = ''; syncSearchClear(); }
+      });
+    });
+    $$('#seg-andor button').forEach(b => b.onclick = () => {
+      searchMode = b.dataset.v === 'or' ? 'or' : 'and';
+      $$('#seg-andor button').forEach(x => x.classList.toggle('on', x === b));
+      if (searchTerms().length) runSearch();      // 조건을 바꾸면 바로 다시 찾습니다
+    });
+    $('#searchGo').onclick = () => runSearch();
+    $$('.searchbox .sclr').forEach(b => b.onclick = () => {
+      const el = document.getElementById(b.dataset.clr);
+      if (el) { el.value = ''; el.focus(); }
+      syncSearchClear();
+    });
 
     // 파일 불러오기 (번역본 추가)
     const fileInput = $('#file-input');
