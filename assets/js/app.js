@@ -732,11 +732,16 @@
 
   function searchTerms() {
     const out = [];
+    const add = t => {
+      t = t.replace(/\s+/g, ' ').trim();
+      if (!t || out.length >= 3) return;                       // 최대 3개
+      if (!out.some(x => x.toLowerCase() === t.toLowerCase())) out.push(t);
+    };
     SEARCH_FIELDS.forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;
-      const t = el.value.replace(/\s+/g, ' ').trim();
-      if (t && !out.some(x => x.toLowerCase() === t.toLowerCase())) out.push(t);
+      // 한 칸에 쉼표로 여러 단어를 넣어도 됩니다("사랑, 믿음")
+      el.value.split(',').forEach(add);
     });
     return out;
   }
