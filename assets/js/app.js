@@ -555,7 +555,8 @@
       toast('설정 → 🔗 관주·원어팩을 불러오면 절 번호로 관주와 원어를 볼 수 있습니다');
       return;
     }
-    VS.vn = vn; VS.tab = notes.length ? 'note' : 'xr'; VS.limit = 15; VS.refs = null; VS.rows = null; VS.xrc = null;
+    // 팩이 있으면 늘 보던 관주부터, 없으면 난외주부터 엽니다
+    VS.vn = vn; VS.tab = ok ? 'xr' : 'note'; VS.limit = 15; VS.refs = null; VS.rows = null; VS.xrc = null;
     $('#verseTitle').textContent = (b ? b.name : '') + ' ' + ch + ':' + vn;
     $('#verseSub').textContent = trName(S.trId) || '';
     $('#verseBody').innerHTML = '<div class="empty">불러오는 중…</div>';
