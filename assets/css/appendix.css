@@ -621,10 +621,10 @@
 /* =========================================================
    🔤 원어사전 (v1.10.9)
    ========================================================= */
-.lex-wrap{padding:2px 0 10px}
-.lex-bar{display:flex;gap:8px;margin:0 0 8px}
+.lex-wrap{padding:2px 0 10px;max-width:100%;overflow-x:clip}
+.lex-bar{display:flex;gap:8px;margin:0 0 8px;max-width:100%}
 .lex-bar input{
-  flex:1;height:40px;padding:0 13px;border-radius:11px;
+  flex:1 1 0;min-width:0;height:40px;padding:0 13px;border-radius:11px;
   background:var(--field);border:1px solid var(--border);color:var(--ink);
   font-family:var(--fam);font-size:14px;
 }
