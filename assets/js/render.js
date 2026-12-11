@@ -160,43 +160,97 @@
      (색 규칙은 문장 전체로 먼저 계산하므로 색은 그대로입니다) */
   const ST_TOKEN = /\u0001([HG]\d{1,4}[ab]?)\u0002/g;
 
-  function skipClosers(s, e) {
-    for (let g = 0; g < 16 && e > 0; g++) {
-      if (s[e - 1] !== '>') break;
-      const lt = s.lastIndexOf('<', e - 1);
-      if (lt < 0) break;
-      if (!/^<\/[a-zA-Z]+>$/.test(s.slice(lt, e))) break;
-      e = lt;
-    }
-    return e;
-  }
+  /* HTML 을 [태그 | 글자 | 원어 토큰] 으로 나눈 뒤, 토큰 바로 앞 낱말만 감쌉니다.
+     문자열 위치를 밀고 당기며 고치면 앞에서 넣은 버튼 때문에 뒤 위치가 틀어지므로
+     조각 목록으로 만든 뒤 한 번에 이어 붙입니다.
+     색 입힌 <span> 이 낱말을 '하나님' + '이' 처럼 가른 때는 조사 '이' 를 따로 감싸지 않고
+     앞 요소까지 함께 감쌉니다(낱말 하나 = 버튼 하나). */
+  const JOSA = /^(이|가|의|을|를|은|는|에|께|께서|에게|에게서|와|과|도|로|으로|만|들|부터|까지|에서|으로서|으로써|이라|이란|이며|이니|이신|이시|이요|이여|이었|이고|이나|이오|이야|란|라|며|니|여|요|나)$/;
 
   function wrapStrong(html, mode, ctxV) {
     if (html.indexOf('\u0001') < 0) return html;
-    const marks = [];
-    ST_TOKEN.lastIndex = 0;
-    let m;
-    while ((m = ST_TOKEN.exec(html))) marks.push([m.index, m[0].length, m[1]]);
-    if (!marks.length) return html;
-    let out = html;
-    for (let i = marks.length - 1; i >= 0; i--) {
-      const pos = marks[i][0], len = marks[i][1], code = marks[i][2];
-      let e = skipClosers(out, pos);
-      let p = e;
-      while (p > 0) {
-        const ch = out[p - 1];
-        if (ch === '<' || ch === '>' || /\s/.test(ch)) break;
-        p--;
+    const re = /<[^>]*>|\u0001([HG]\d{1,4}[ab]?)\u0002/g;
+    const segs = [];
+    let last = 0, m;
+    while ((m = re.exec(html))) {
+      if (m.index > last) segs.push({ t: 'x', s: html.slice(last, m.index) });
+      if (m[1]) segs.push({ t: 'k', c: m[1] });
+      else segs.push({ t: 'g', s: m[0] });
+      last = m.index + m[0].length;
+    }
+    if (last < html.length) segs.push({ t: 'x', s: html.slice(last) });
+    if (!segs.some(sg => sg.t === 'k')) return html;
+
+    const startAt = {};   // 조각 번호 → {off, code}
+    const endAt = {};     // 토큰 조각 번호 → code
+    const isClose = (sg) => sg && sg.t === 'g' && sg.s.slice(0, 2) === '</';
+    const isOpen = (sg) => sg && sg.t === 'g' && sg.s.charAt(0) === '<' && sg.s.charAt(1) !== '/';
+
+    /* textSeg 바로 앞 요소의 시작 태그 (없으면 -1) */
+    function openBefore(textSeg) {
+      let k = textSeg - 1;
+      if (isOpen(segs[k])) return k;
+      if (!isClose(segs[k])) return -1;
+      k--;
+      while (k >= 0) {
+        if (isOpen(segs[k])) return k;
+        k--;
       }
-      if (p >= e) {                                  // 낱말이 없으면 태그만 지웁니다
-        out = out.slice(0, pos) + out.slice(pos + len);
-        continue;
+      return -1;
+    }
+
+    for (let i = 0; i < segs.length; i++) {
+      if (segs[i].t !== 'k') continue;
+      const code = segs[i].c;
+      let k = i - 1, skipped = 0;
+      while (isClose(segs[k])) { skipped++; k--; }
+      if (k < 0 || segs[k].t !== 'x') continue;
+      const textSeg = k;
+      const mm = /(\S+)$/.exec(segs[textSeg].s);
+      if (!mm || !mm[1]) continue;
+      let startSeg = textSeg, off = mm.index, closeAt = i;
+      const o = openBefore(textSeg);
+      let busy = false;
+      for (const k2 in startAt) if (+k2 > o && +k2 <= textSeg) busy = true;
+      if (skipped > 0) {
+        // 태그 안쪽 낱말 — 요소가 곧 그 낱말이면 요소째, 아니면 안쪽에서
+        if (o === textSeg - 1 && mm.index === 0) { startSeg = o; off = 0; }
+        else { closeAt = i - skipped; }
+      } else if (JOSA.test(mm[1]) && o >= 0 &&
+                 segs[o + 1] && segs[o + 1].t === 'x' && !busy) {
+        // '하나님' + '이' 처럼 색 span 이 가른 조사 — 앞 낱말과 함께 한 버튼
+        startSeg = o; off = 0;
       }
-      const word = out.slice(p, e);
-      out = out.slice(0, p) + '<button type="button" class="wst" data-strong="' + code +
-        '"' + (ctxV ? ' data-v="' + ctxV + '"' : '') + ' title="' + code + ' 원어 보기">' + word + '</button>' + out.slice(e + len);
+      if (startAt[startSeg] || startAt[textSeg] || endAt[closeAt]) continue;
+      startAt[startSeg] = { off: off, code: code };
+      endAt[closeAt] = code;
+    }
+    if (!Object.keys(endAt).length) return html;
+
+    let out = '';
+    for (let i = 0; i < segs.length; i++) {
+      const sg = segs[i];
+      const st = startAt[i];
+      const closeHere = !!endAt[i];
+      const closeFirst = closeHere && isClose(sg);   // 닫는 태그 앞에서 닫습니다
+      if (closeFirst) out += '</button>';
+      if (sg.t === 'g') {
+        if (st && st.off === 0) out += openBtn(st.code, ctxV);
+        out += sg.s;
+      } else if (sg.t === 'x') {
+        if (st && st.off > 0) out += sg.s.slice(0, st.off) + openBtn(st.code, ctxV) + sg.s.slice(st.off);
+        else if (st) out += openBtn(st.code, ctxV) + sg.s;
+        else out += sg.s;
+      }
+      if (closeHere && !closeFirst) out += '</button>';
     }
     return out;
+  }
+
+  function openBtn(code, ctxV) {
+    return '<button type="button" class="wst" data-strong="' + code + '"' +
+      (ctxV ? ' data-v="' + ctxV + '"' : '') +
+      ' title="' + code + ' 원어 보기">';
   }
 
   function inner(r, ctx) {
