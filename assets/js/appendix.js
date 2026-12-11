@@ -243,8 +243,12 @@
         '<span class="d">신판(개정 예배문)과 옛판(전통)을 눌러 바꿔 봅니다</span></span>' +
         '<span class="go">›</span></button>' +
       '<button class="apx-entry" data-apx="prayer" type="button">' +
-        '<span class="ico">🙏</span><span class="tx"><span class="t">대표기도 길잡이</span>' +
+        '<span class="ico">🙏</span><span class="tx"><span class="t">대표기도 길잡기</span>' +
         '<span class="d">14개 모범 · 단계별로 쓰기 · 완성본 · 예상 낭독 시간 · 강단 모드</span></span>' +
+        '<span class="go">›</span></button>' +
+      '<button class="apx-entry" data-apx="lex" type="button">' +
+        '<span class="ico">🔤</span><span class="tx"><span class="t">원어사전 (히브리어·헬라어)</span>' +
+        '<span class="d" id="apxLexSub">번호·원어·음역·한국어 뜻 검색 · 한글/영문</span></span>' +
         '<span class="go">›</span></button>';
   }
   function mount(el) {
@@ -257,18 +261,49 @@
     updPanelSub();
   }
 
-  function open(kind) {
+  function open(kind, arg) {
     build();
     show();
     S.stack = [];
     $('#apxBody').innerHTML = '<div class="apx-empty">불러오는 중…</div>';
     if (kind === 'hymn') { openHymn(); return; }
+    if (kind === 'lex') { openLex(arg); return; }
     load().then(function () {
       if (kind === 'prayer') openPrayer();
       else if (kind === 'creed') openCreed();
       else openReading();
     }).catch(function () {
       $('#apxBody').innerHTML = '<div class="apx-empty">부록 자료를 불러오지 못했습니다.<br>인터넷 연결을 확인한 뒤 다시 열어 주세요.</div>';
+    });
+  }
+
+  /* =========================================================
+     1-2) 🔤 원어사전 (관주·원어팩의 사전)
+     ========================================================= */
+  function openLex(code) {
+    push({
+      title: '원어사전', sub: 'HEBREW · GREEK',
+      render: function (body) {
+        if (!window.FLStrong) {
+          body.innerHTML = '<div class="apx-empty">원어사전 모듈을 불러오지 못했습니다.</div>';
+          return;
+        }
+        FLStrong.ready().then(function (st) {
+          if (!st.ok || !(st.meta && st.meta.counts && st.meta.counts.lex_ko)) {
+            body.innerHTML = '<div class="apx-lead">원어사전·관주 자료는 저작권이 있어 앱에 들어 있지 않습니다. 팩 파일 하나를 한 번 불러오면 이 기기에만 저장되고, 번호·원어·음역·한국어 뜻으로 찾아볼 수 있습니다.</div>' +
+              '<button class="hy-load" id="lexLoad" type="button">🔗 관주·원어팩(.rhema) 불러오기</button>' +
+              '<p class="apx-note">설정 화면의 <b>🔗 관주·원어팩</b>에서도 같은 팩을 불러올 수 있습니다.</p>';
+            $('#lexLoad', body).onclick = function () {
+              FLStrong.pickPack(function (ok, meta) {
+                if (ok) { toast('관주·원어팩을 불러왔습니다'); openLex(code); }
+                else toast((meta && meta.error) || '팩을 불러오지 못했습니다');
+              });
+            };
+            return;
+          }
+          FLStrong.lexScreen(body, code);
+        });
+      }
     });
   }
 
@@ -852,8 +887,11 @@
     var v = m && m.getAttribute('content');
     return v ? String(v).replace(/^v/i, '') : '1.9.9';
   })();
-  var HY_DB = 'fl-bible', HY_VER = 3;
+  var HY_DB = 'fl-bible', HY_VER = 4;
   var ST_HY = 'hymns', ST_HS = 'hymn_scores', ST_HM = 'hymn_meta';
+  /* 관주·원어팩 저장소 (strong.js 와 같은 DB·버전) */
+  var ST_XR = 'xref_book', ST_IN = 'inter_book', ST_KO = 'lex_ko', ST_EN = 'lex_en',
+      ST_IX = 'lex_index', ST_MT = 'strong_meta';
   var HY = { info: null, list: null, loading: false, url: null };
   var HY_TOC = null, HY_TOCP = null;   /* 21세기 찬송가 제목 분류 (data/appendix/hymn-toc.json) */
   /* PC 단일 HTML(file://)은 브라우저가 IndexedDB 를 막아 가사·악보를 저장할 수 없습니다 → 목차만 */
@@ -913,7 +951,8 @@
       } catch (e) { rej(e); return; }
       r.onupgradeneeded = function () {
         var db = r.result;
-        ['docs', 'translations', 'transbooks', ST_HY, ST_HS, ST_HM].forEach(function (n) {
+        ['docs', 'translations', 'transbooks', ST_HY, ST_HS, ST_HM,
+         ST_XR, ST_IN, ST_KO, ST_EN, ST_IX, ST_MT].forEach(function (n) {
           if (!db.objectStoreNames.contains(n)) db.createObjectStore(n);
         });
       };

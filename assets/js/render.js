@@ -150,12 +150,61 @@
   }
 
   function headingHtml(text, ctx) {
-    return esc(text).replace(/⟦(\d+)⟧/g, (_, id) => chip(id, ctx.fnTable));
+    return esc(String(text).replace(/⟦[HG]\d{1,4}[ab]?⟧/g, ''))
+      .replace(/⟦(\d+)⟧/g, (_, id) => chip(id, ctx.fnTable));
+  }
+
+  /* ---------- 원어 표시(⟦H7225⟧) → 낱말 버튼 ----------
+     원자료는 낱말 바로 뒤에 태그가 붙습니다('태초에⟦H7225⟧').
+     색 입힌 HTML 에서 태그 앞의 마지막 낱말을 찾아 그 낱말만 감쌉니다.
+     (색 규칙은 문장 전체로 먼저 계산하므로 색은 그대로입니다) */
+  const ST_TOKEN = /\u0001([HG]\d{1,4}[ab]?)\u0002/g;
+
+  function skipClosers(s, e) {
+    for (let g = 0; g < 16 && e > 0; g++) {
+      if (s[e - 1] !== '>') break;
+      const lt = s.lastIndexOf('<', e - 1);
+      if (lt < 0) break;
+      if (!/^<\/[a-zA-Z]+>$/.test(s.slice(lt, e))) break;
+      e = lt;
+    }
+    return e;
+  }
+
+  function wrapStrong(html, mode, ctxV) {
+    if (html.indexOf('\u0001') < 0) return html;
+    const marks = [];
+    ST_TOKEN.lastIndex = 0;
+    let m;
+    while ((m = ST_TOKEN.exec(html))) marks.push([m.index, m[0].length, m[1]]);
+    if (!marks.length) return html;
+    let out = html;
+    for (let i = marks.length - 1; i >= 0; i--) {
+      const pos = marks[i][0], len = marks[i][1], code = marks[i][2];
+      let e = skipClosers(out, pos);
+      let p = e;
+      while (p > 0) {
+        const ch = out[p - 1];
+        if (ch === '<' || ch === '>' || /\s/.test(ch)) break;
+        p--;
+      }
+      if (p >= e) {                                  // 낱말이 없으면 태그만 지웁니다
+        out = out.slice(0, pos) + out.slice(pos + len);
+        continue;
+      }
+      const word = out.slice(p, e);
+      out = out.slice(0, p) + '<button type="button" class="wst" data-strong="' + code +
+        '"' + (ctxV ? ' data-v="' + ctxV + '"' : '') + ' title="' + code + ' 원어 보기">' + word + '</button>' + out.slice(e + len);
+    }
+    return out;
   }
 
   function inner(r, ctx) {
     let html = colorize(r.text, ctx.opts);
-    return html.replace(/\u0001(\d+)\u0002/g, (_, id) => chip(id, ctx.fnTable));
+    html = html.replace(/\u0001(\d+)\u0002/g, (_, id) => chip(id, ctx.fnTable));
+    const mode = ctx.strongMode || 'tap';
+    if (mode === 'off') return html.replace(ST_TOKEN, '');
+    return wrapStrong(html, mode, ctx.curVerse);
   }
 
   /* ---------- 절 흐름 → HTML (따옴표 블록은 담화 전체를 감싼다) ---------- */
@@ -173,11 +222,12 @@
     for (const cls of ctx.qstack) html += '<span class="' + cls + '">';
 
     for (const v of vs) {
+      ctx.curVerse = v.n;
       const runs = parseRuns(v.t || '', ctx.state);
       const narration = runs.filter(r => r.type === 'n').map(r => r.text).join(' ');
       updateSpeaker(narration, ctx.state, ctx.bookId);
 
-      let pendingVn = (v.n !== prevN) ? '<sup class="vn">' + v.n + '</sup>' + xrFor(v.n, ctx) : null;
+      let pendingVn = (v.n !== prevN) ? '<sup class="vn" data-v="' + v.n + '">' + v.n + '</sup>' + xrFor(v.n, ctx) : null;
       if (!pendingVn && !first) html += ' ';
       if (pendingVn && !first && !inline) html += ' ';
 
@@ -224,6 +274,7 @@
     if (!ctx.qstack) ctx.qstack = [];
     let emitted = 0;
     for (const v of vs) {
+      ctx.curVerse = v.n;
       const lines = v.l || [];
       const stanza = (v.sb && prevN && v.n !== prevN) ? ' stanza' : '';
       let linesHtml = '';
@@ -248,7 +299,7 @@
         linesHtml += '<span class="ln">' + lh + '</span>';
       });
       const g = (v.n !== prevN) ? v.n + xrFor(v.n, ctx) : '';
-      html += '<div class="st' + stanza + '"><span class="gutter">' + g + '</span>' +
+      html += '<div class="st' + stanza + '"><span class="gutter" data-v="' + v.n + '">' + g + '</span>' +
         '<div class="lines">' + linesHtml + '</div></div>';
       prevN = v.n;
     }
@@ -265,7 +316,8 @@
     const ctx = {
       bookId: book.id, opts, fnTable: (chObj && chObj.fn) || [],
       state: { dq: false, sq: false, lvl: 0, speaker: null }, prevVerse: 0, qstack: [],
-      xmap: null, showXref: opts.showXref !== false
+      xmap: null, showXref: opts.showXref !== false,
+      strongMode: opts.strongMode || 'tap'
     };
     // 장의 구약 연결 주석 → 절 번호별 개수 (배지 표시용)
     if (opts.xref && opts.xref.length) {
@@ -354,5 +406,5 @@
   }
 
   global.FLRender = { renderChapter, makeCtx, renderStream, renderPoemVerses, RAIL_COLORS,
-    xrefChapterHtml, xrefVerseHtml, XR_LEVEL };
+    xrefChapterHtml, xrefVerseHtml, XR_LEVEL, wrapStrong, ST_TOKEN };
 })(window);

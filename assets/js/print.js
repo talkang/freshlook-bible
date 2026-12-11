@@ -186,7 +186,7 @@
 
       items.push({ kind: 'chap', ch: cn, sec: null, html: chapHeadHtml(book, chObj, cn) });
 
-      const ctx = global.FLRender.makeCtx(book, chObj, { mode: 'all' });
+      const ctx = global.FLRender.makeCtx(book, chObj, { mode: 'all', strongMode: 'off' });
       let sec = null, secIdx = -1;
 
       (chObj.b || []).forEach((blk) => {

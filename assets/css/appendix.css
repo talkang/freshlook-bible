@@ -617,3 +617,42 @@
   .hy-nums .hy-row .tt{font-size:12.5px;white-space:normal;overflow:hidden;-webkit-line-clamp:2;
     display:-webkit-box;-webkit-box-orient:vertical;line-height:1.35}
 }
+
+/* =========================================================
+   🔤 원어사전 (v1.10.9)
+   ========================================================= */
+.lex-wrap{padding:2px 0 10px}
+.lex-bar{display:flex;gap:8px;margin:0 0 8px}
+.lex-bar input{
+  flex:1;height:40px;padding:0 13px;border-radius:11px;
+  background:var(--field);border:1px solid var(--border);color:var(--ink);
+  font-family:var(--fam);font-size:14px;
+}
+.lex-bar input:focus{outline:none;border-color:var(--accent-line);background:var(--field-on)}
+.lex-bar button{
+  flex:0 0 auto;min-width:56px;padding:0 12px;white-space:nowrap;height:40px;border-radius:11px;background:var(--accent-bg);
+  border:1px solid var(--accent-line);color:var(--accent);
+  font-family:var(--ui);font-size:12.5px;letter-spacing:.04em;cursor:pointer;
+}
+.lex-hint{font-size:10.5px;line-height:1.7;color:var(--ink-faint);margin:0 0 12px}
+.lex-sec{font-family:var(--ui);font-size:10px;letter-spacing:.12em;color:var(--ink-faint);margin:8px 0 6px}
+.lex-list{display:flex;flex-direction:column}
+.lex-row{
+  display:grid;grid-template-columns:auto 1fr;gap:2px 10px;width:100%;text-align:left;
+  padding:9px 3px;border:0;border-bottom:1px solid var(--line-soft);background:none;color:inherit;cursor:pointer;
+}
+.lex-row:active{background:var(--field)}
+.lex-c{
+  grid-row:1 / span 2;align-self:center;font-family:var(--ui);font-size:10px;font-weight:600;
+  color:var(--accent);background:var(--accent-bg);border:.5px solid var(--accent-line);
+  border-radius:999px;padding:2px 7px;min-width:42px;text-align:center;
+}
+.lex-l{font-family:'FL Hebrew',var(--ui);font-size:17px;line-height:1.4;color:var(--text-strong);unicode-bidi:plaintext}
+.lex-m{grid-column:2;font-family:var(--fam);font-size:12px;color:var(--ink-dim);line-height:1.6}
+.lex-m b{color:var(--ink-2);font-weight:600}
+.lex-more{width:100%;margin:12px 0 0}
+.lex-one{padding-top:2px}
+.lex-back{margin-bottom:12px}
+.lex-card{padding:2px 0 8px}
+.apx .st-lemma{font-size:26px}
+.apx .st-body{font-size:14px}

@@ -10,7 +10,7 @@
   const LS_CUSTOM = 'fl.custom.v1';        // 옛 단일 본문 기록 (번역본으로 옮겨 옵니다)
   const LS_TR = 'fl.tr.v1';                // { active: 번역본 id, order: [id, ...] }
   const DB_NAME = 'fl-bible';
-  const DB_VER = 3;   // v3: 새찬송가 저장소(hymns·hymn_scores·hymn_meta) 추가
+  const DB_VER = 4;   // v4: 관주·원어팩 저장소(xref_book·inter_book·lex_ko·lex_en·lex_index·strong_meta) 추가
   const ST_DOCS = 'docs';                  // 옛 저장소 (마이그레이션용으로만 읽습니다)
   const ST_TR = 'translations';            // 번역본 목록 (id → {id,name,index,…})
   const ST_TRB = 'transbooks';             // 번역본별 책 ("id:책번호" → book)
@@ -22,7 +22,7 @@
     bookId: '01',
     chap: 1,
     opts: { mode: 'all', fs: 17, font: 'mixed', nameemph: 1, headfont: 1, fw: 'normal',
-            lh: 1.95, fn: 1, xref: 1, tp: 1 },
+            lh: 1.95, fn: 1, xref: 1, tp: 1, strong: 'tap' },
     trId: BUILTIN,      // 지금 읽는 번역본
     trList: [],         // [{id,name,books,verses,builtin}]
     builtinIndex: null, // 내장 index.json
@@ -33,7 +33,8 @@
     pending: null,      // 이름 입력 대기 {parsed, file, renameId}
     installEvent: null,
     xref: null,         // {book:'66', chapters:{'1':[...]}, ...} 구약 연결 주석
-    xrefCh: null        // 지금 장의 주석 항목
+    xrefCh: null,       // 지금 장의 주석 항목
+    strongOk: false     // 관주·원어팩을 쓸 수 있는가 (FLStrong 이 알려 줁니다)
   };
 
   function trName(id) {
@@ -130,6 +131,8 @@
         if (!db.objectStoreNames.contains('hymns')) db.createObjectStore('hymns');
         if (!db.objectStoreNames.contains('hymn_scores')) db.createObjectStore('hymn_scores');
         if (!db.objectStoreNames.contains('hymn_meta')) db.createObjectStore('hymn_meta');
+        ['xref_book', 'inter_book', 'lex_ko', 'lex_en', 'lex_index', 'strong_meta']
+          .forEach(n => { if (!db.objectStoreNames.contains(n)) db.createObjectStore(n); });
       };
       r.onsuccess = () => res(r.result);
       r.onerror = () => rej(r.error);
@@ -272,6 +275,9 @@
   const FWS = { thin: '얇게', normal: '보통', bold: '굵게' };
   function fontKind() { return FONTS[S.opts.font] ? S.opts.font : 'mixed'; }
   function fwKind() { return FWS[S.opts.fw] ? S.opts.fw : 'normal'; }
+  function strongMode() {
+    return ['tap', 'line', 'off'].indexOf(S.opts.strong) >= 0 ? S.opts.strong : 'tap';
+  }
 
   /* 프리텐다드는 고를 때만 내려받습니다 (처음부터 모두 받지 않도록) */
   function ensurePretendard() {
@@ -297,6 +303,7 @@
     root.setAttribute('data-headfont', o.headfont === 0 ? '0' : '1');
     // 색상 모드도 html 속성으로 넘깁니다 — app.css 가 색만 돌리고 고딕·굵기는 남깁니다
     root.setAttribute('data-mode', o.mode || 'all');
+    root.setAttribute('data-strong', strongMode());
     if (kind === 'pretendard') ensurePretendard();
     document.body.classList.toggle('hide-fn', !o.fn);
     document.body.classList.toggle('hide-xr', !o.xref);
@@ -309,6 +316,7 @@
     $$('#seg-fn button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.fn)));
     $$('#seg-xref button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.xref)));
     $$('#seg-tp button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.tp)));
+    $$('#seg-strong button').forEach(b => b.classList.toggle('on', b.dataset.v === strongMode()));
     $$('#fontcards .fcard').forEach(b => b.classList.toggle('on', b.dataset.v === kind));
     $$('#seg-fw button').forEach(b => b.classList.toggle('on', b.dataset.v === fwKind()));
     const swName = $('#sw-nameemph');
@@ -357,7 +365,8 @@
           mode: S.opts.mode,
           xref: S.opts.xref ? xrItems : null,
           showXref: !!S.opts.xref,
-          torahBanners: S.opts.tp ? tpBanners : null
+          torahBanners: S.opts.tp ? tpBanners : null,
+          strongMode: strongMode()
         })
       : '<p class="empty">본문이 없습니다</p>';
 
@@ -419,7 +428,7 @@
       for (const v of blk.vs || []) {
         if (v.n < a || v.n > hi) continue;
         const t = (v.t !== undefined ? v.t : (v.l || []).join(' '))
-          .replace(/⟦\d+⟧/g, '').replace(/\s+/g, ' ').trim();
+          .replace(/⟦[^⟧]*⟧/g, '').replace(/\s+/g, ' ').trim();
         if (t) out.push(t);
       }
     }
@@ -436,6 +445,222 @@
     $('#xrefSub').textContent = (b ? b.name : '') + ' ' + S.chap + ':' + hit[0].lbl;
     $('#xrefBody').innerHTML = FLRender.xrefVerseHtml(hit, verseTextOf(chObj, hit[0].lbl));
     openSheet('sheet-xref');
+  }
+
+  /* ---------------- 절 정보 시트 (관주 · 원전분해 · 원어) --------------
+     · 절 번호(sup.vn · 시의 여백 번호)를 누르면 열립니다.
+     · 관주는 지금 읽는 번역본 본문으로 보여 주고, 그 절이 없을 때만
+       관주 원문(개역개정)을 흐리게 보여 줍니다.
+     · 요한계시록의 구약 연결 주석은 따로 탭으로 나란히 둡니다. */
+  const VS = { vn: 0, tab: 'xr', refs: null, rows: null, xrc: null, tx: null, limit: 15 };
+
+  function verseTextIn(book, ch, vn) {
+    if (!book || !book.ch) return '';
+    const chObj = book.ch[ch - 1];
+    if (!chObj) return '';
+    for (const blk of chObj.b || []) {
+      for (const v of blk.vs || []) {
+        if (v.n !== vn) continue;
+        const raw = v.t !== undefined ? v.t : (v.l || []).join(' ');
+        return (window.FLStrong ? FLStrong.strip(raw) : raw).replace(/\s+/g, ' ').trim();
+      }
+    }
+    return '';
+  }
+
+  function verseCodes() {
+    const rows = VS.rows || [];
+    const out = [], seen = {};
+    for (const w of rows) {
+      const c = w[1];
+      if (!c || seen[c]) continue;
+      seen[c] = 1;
+      out.push({ code: c, word: w[5] || '', pron: w[3] || '', grammar: w[4] || '' });
+    }
+    return out;
+  }
+
+  async function openVerseSheet(vn) {
+    const bid = S.bookId, ch = S.chap, b = S.book;
+    const ok = window.FLStrong && FLStrong.state().ok;
+    if (!ok) {
+      toast('설정 → 🔗 관주·원어팩을 불러오면 절 번호로 관주와 원어를 볼 수 있습니다');
+      return;
+    }
+    VS.vn = vn; VS.tab = 'xr'; VS.limit = 15; VS.refs = null; VS.rows = null; VS.xrc = null;
+    $('#verseTitle').textContent = (b ? b.name : '') + ' ' + ch + ':' + vn;
+    $('#verseSub').textContent = trName(S.trId) || '';
+    $('#verseBody').innerHTML = '<div class="empty">불러오는 중…</div>';
+    openSheet('sheet-verse');
+
+    const [xd, id] = await Promise.all([
+      FLStrong.xref(bid).catch(() => null),
+      FLStrong.inter(bid).catch(() => null)
+    ]);
+    const cs = String(ch);
+    VS.refs = (xd && xd.ch && xd.ch[cs] && xd.ch[cs][vn]) || null;
+    VS.tx = (xd && xd.tx) || {};
+    VS.rows = (id && id.ch && id.ch[cs] && id.ch[cs][vn]) || null;
+    VS.xrc = (S.xrefCh || []).filter(it => Number(String(it.lbl).split('-')[0]) === vn);
+
+    const counts = {
+      xr: VS.refs ? VS.refs.length : 0,
+      w: VS.rows ? VS.rows.length : 0,
+      lex: verseCodes().length,
+      xrc: VS.xrc.length
+    };
+    $$('#verseTabs button').forEach(btn => {
+      const k = btn.dataset.vtab;
+      const base = { xr: '관주', w: '원전분해', lex: '원어', xrc: '구약 연결' }[k];
+      btn.hidden = (k === 'xrc' && !counts.xrc);
+      btn.textContent = base + (counts[k] ? ' ' + counts[k] : '');
+      btn.classList.toggle('on', k === VS.tab);
+      btn.onclick = () => { VS.tab = k; renderVerseTab(); };
+    });
+    renderVerseTab();
+  }
+
+  function renderVerseTab() {
+    const body = $('#verseBody');
+    if (!body) return;
+    $$('#verseTabs button').forEach(b => b.classList.toggle('on', b.dataset.vtab === VS.tab));
+    if (VS.tab === 'xr') return renderVerseXr(body);
+    if (VS.tab === 'w') return renderVerseWords(body);
+    if (VS.tab === 'lex') return renderVerseLex(body);
+    if (VS.tab === 'xrc') return renderVerseXrc(body);
+  }
+
+  async function renderVerseXr(body) {
+    const refs = VS.refs;
+    if (!refs || !refs.length) {
+      body.innerHTML = '<div class="empty">이 절에는 관주가 없습니다</div>';
+      return;
+    }
+    body.innerHTML = '<div class="empty">관주 본문을 가져오는 중…</div>';
+    const rows = await resolveRefs(refs);
+    const self = verseTextIn(S.book, S.chap, VS.vn);
+    let html = '<div class="vs-self"><span class="vs-tag">이 절 · ' + esc(trName(S.trId) || '') + '</span>' +
+      '<div class="vs-txt">' + esc(self) + '</div></div>';
+    html += rows.slice(0, VS.limit).map(xrRowHtml).join('');
+    if (rows.length > VS.limit) {
+      html += '<button type="button" class="chipbtn vs-more" id="vsMore">더 보기 (' +
+        (rows.length - VS.limit) + '곳)</button>';
+    }
+    body.innerHTML = html;
+    const more = $('#vsMore');
+    if (more) more.onclick = () => { VS.limit += 30; renderVerseXr(body); };
+  }
+
+  function xrRowHtml(r) {
+    return '<button type="button" class="xr-row' + (r.dim ? ' dim' : '') + '" data-jump="' +
+      r.bid + '|' + r.c + '|' + r.v + '" title="' + esc(r.label) + ' 로 이동">' +
+      '<span class="xr-lbl">' + esc(r.label) + '</span>' +
+      '<span class="xr-tx">' + esc(r.text || '') + '</span></button>';
+  }
+
+  /* 관주 대상 절의 본문 — 지금 읽는 번역본 → 없으면 관주 원문(흐림) */
+  async function resolveRefs(refs) {
+    const ids = [];
+    for (const r of refs) if (ids.indexOf(r[0]) < 0) ids.push(r[0]);
+    const books = {};
+    await Promise.all(ids.map(async (id) => {
+      try { books[id] = await getBook(id); } catch (e) { books[id] = null; }
+    }));
+    const out = [];
+    for (const r of refs) {
+      const bid = r[0], c = r[1], v = r[2];
+      let t = books[bid] ? verseTextIn(books[bid], c, v) : '';
+      let dim = false;
+      if (!t) {
+        const xd = await FLStrong.xref(bid).catch(() => null);
+        t = (xd && xd.tx && xd.tx[c + ':' + v]) || '';
+        dim = true;
+      }
+      out.push({ bid: bid, c: c, v: v, label: FLStrong.labelOf(bid, c, v), text: t, dim: dim });
+    }
+    return out;
+  }
+
+  function renderVerseWords(body) {
+    const rows = VS.rows;
+    if (!rows || !rows.length) {
+      body.innerHTML = '<div class="empty">이 절의 원전분해 자료가 없습니다</div>';
+      return;
+    }
+    let html = '<p class="vs-note">원전분해 · 낱말을 누르면 원어 카드가 열립니다</p><div class="wtable">';
+    rows.forEach((w, i) => {
+      const surf = String(w[0] || '').replace(/^\[/, '').replace(/\]$/, '');
+      html += '<button type="button" class="wrow" data-w="' + i + '">' +
+        '<span class="wcode">' + esc(w[1] || '') + '</span>' +
+        '<span class="wsurf">' + esc(surf) + '</span>' +
+        '<span class="wsay">' + esc(w[5] || '') + '</span>' +
+        '<span class="wmeta">' + esc(w[3] || '') + (w[4] ? ' <em>' + esc(w[4]) + '</em>' : '') + '</span>' +
+        '</button>';
+    });
+    body.innerHTML = html + '</div>';
+    $$('#verseBody .wrow').forEach(btn => {
+      btn.onclick = () => {
+        const w = VS.rows[Number(btn.dataset.w)] || [];
+        FLStrong.openCard(w[1], {
+          word: w[5] || '', pron: w[3] || '', grammar: w[4] || '',
+          verse: $('#verseTitle').textContent
+        });
+      };
+    });
+  }
+
+  function renderVerseLex(body) {
+    const codes = verseCodes();
+    if (!codes.length) {
+      body.innerHTML = '<div class="empty">이 절의 원어 자료가 없습니다</div>';
+      return;
+    }
+    body.innerHTML = '<p class="vs-note">이 절에 나오는 원어 — 펼치면 사전 풀이가 열립니다</p>' +
+      codes.map(c => '<details class="lexd" data-code="' + esc(c.code) + '">' +
+        '<summary><span class="lc">' + esc(c.code) + '</span>' +
+        '<span class="ls">' + esc(c.word) + '</span>' +
+        '<span class="lm">' + esc(c.pron) + '</span></summary>' +
+        '<div class="lexd-body" data-body="' + esc(c.code) + '"><div class="empty">불러오는 중…</div></div>' +
+        '</details>').join('');
+    $$('#verseBody .lexd').forEach(d => {
+      d.addEventListener('toggle', () => {
+        if (!d.open || d.dataset.loaded) return;
+        d.dataset.loaded = '1';
+        const code = d.dataset.code;
+        const hit = codes.filter(x => x.code === code)[0] || {};
+        const box = d.querySelector('[data-body]');
+        FLStrong.cardHtml(code, { word: hit.word, pron: hit.pron, grammar: hit.grammar,
+          verse: $('#verseTitle').textContent }).then(html => {
+          box.innerHTML = html;
+          if (FLStrong.bindCard) FLStrong.bindCard(box, code, { word: hit.word });
+        }).catch(() => { box.innerHTML = '<div class="empty">사전 항목을 읽지 못했습니다</div>'; });
+      });
+    });
+  }
+
+  function renderVerseXrc(body) {
+    const hit = VS.xrc || [];
+    if (!hit.length) { body.innerHTML = '<div class="empty">이 절에는 구약 연결 주석이 없습니다</div>'; return; }
+    const b = S.book;
+    const chObj = b && b.ch[S.chap - 1];
+    body.innerHTML = FLRender.xrefVerseHtml(hit, verseTextOf(chObj, hit[0].lbl));
+  }
+
+  /* 본문 낱말 → 원어 카드 (그 절의 원전분해 정보를 곁들입니다) */
+  async function openWordCard(code, wordText, vn) {
+    let ctx = { word: wordText || '' };
+    try {
+      const id = await FLStrong.inter(S.bookId);
+      const cs = String(S.chap);
+      const rows = (id && id.ch && id.ch[cs] && id.ch[cs][vn || VS.vn]) || null;
+      if (rows) {
+        const hit = rows.filter(w => w[1] === code && (w[5] || '').indexOf(wordText || '') >= 0)[0] ||
+          rows.filter(w => w[1] === code)[0];
+        if (hit) ctx = { word: hit[5] || wordText || '', pron: hit[3] || '', grammar: hit[4] || '',
+          verse: (S.book ? S.book.name : '') + ' ' + S.chap + ':' + (vn || VS.vn) };
+      }
+    } catch (e) {}
+    FLStrong.openCard(code, ctx);
   }
 
   function prefetchNeighbors() {
@@ -655,6 +880,29 @@
     go(bookId, 1);
   }
 
+  /* ---------------- 관주 · 원어팩 (설정) ---------------- */
+  function updateStrongRow() {
+    const hint = $('#strongHint'), del = $('#btn-strong-del'), load = $('#btn-strong-load');
+    if (!window.FLStrong) return;
+    const st = FLStrong.state();
+    S.strongOk = !!st.ok;
+    if (hint) hint.textContent = st.ok
+      ? FLStrong.statusText(st.meta)
+      : '관주·원전분해·원어사전을 한 번에 불러옵니다 (저작권 자료 — 이 기기에만)';
+    if (del) del.hidden = !st.ok;
+    if (load) load.textContent = st.ok ? '다시 불러오기' : '불러오기';
+  }
+
+  function strongLoadToast(ok, meta) {
+    updateStrongRow();
+    if (ok) {
+      toast('관주·원어팩을 불러왔습니다 · 절 번호를 누르면 관주와 원어가 열립니다');
+      if (S.index && S.book) go(S.bookId, S.chap, { keepScroll: true });
+    } else {
+      toast((meta && meta.error) || '팩을 불러오지 못했습니다');
+    }
+  }
+
   /* ---------------- 색상 범례 ---------------- */
   function renderLegend() {
     let html = '';
@@ -824,7 +1072,7 @@
         for (const blk of ch.b) {
           for (const v of (blk.vs || [])) {
             const raw = v.t !== undefined ? v.t : (v.l || []).join(' ');
-            const clean = raw.replace(/⟦\d+⟧/g, '');
+            const clean = raw.replace(/⟦[^⟧]*⟧/g, '');
             const low = clean.toLowerCase();
             const ok = mode === 'or'
               ? lows.some(t => low.indexOf(t) >= 0)
@@ -1401,6 +1649,9 @@
     applyOptions();
     applyTheme(readTheme(), false);
     renderLegend();
+    if (window.FLStrong) {
+      FLStrong.ready().then(updateStrongRow).catch(() => {});
+    }
 
     // 내장 본문이 서버에 있는지 확인하고, 옛 단일 본문이 있으면 번역본으로 옮깁니다
     await loadBuiltinMeta();
@@ -1481,6 +1732,21 @@
       S.opts.tp = +b.dataset.v; saveSettings(); applyOptions();
       if (S.book) go(S.bookId, S.chap, { keepScroll: true });
     });
+    $$('#seg-strong button').forEach(b => b.onclick = () => {
+      S.opts.strong = b.dataset.v; saveSettings(); applyOptions();
+      toast({ tap: '단어를 탭하면 원어 카드가 열립니다', line: '원어 단어에 밑줄을 표시합니다',
+        off: '원어 표시를 꺼습니다' }[b.dataset.v]);
+      if (S.book) go(S.bookId, S.chap, { keepScroll: true });
+    });
+    if ($('#btn-strong-load')) $('#btn-strong-load').onclick = () => {
+      if (window.FLStrong) FLStrong.pickPack(strongLoadToast);
+    };
+    if ($('#btn-strong-del')) $('#btn-strong-del').onclick = async () => {
+      if (!window.confirm('관주·원어팩 자료를 이 기기에서 지울까요?\n(설정에서 언제든 다시 불러올 수 있습니다.)')) return;
+      await FLStrong.clearPack();
+      updateStrongRow();
+      toast('관주·원어 자료를 지웠습니다');
+    };
     $('#fs-up').onclick = () => { S.opts.fs = Math.min(26, S.opts.fs + 1); saveSettings(); applyOptions(); };
     $('#fs-down').onclick = () => { S.opts.fs = Math.max(13, S.opts.fs - 1); saveSettings(); applyOptions(); };
 
@@ -1510,6 +1776,12 @@
 
     // 구약 연결 배지·절 · 구약 구절 이동 (본문·시트 어디서든)
     document.addEventListener('click', (e) => {
+      const ws = e.target.closest('.wst[data-strong]');
+      if (ws) {
+        e.preventDefault();
+        openWordCard(ws.dataset.strong, (ws.textContent || '').trim(), +ws.dataset.v || 0);
+        return;
+      }
       const tp = e.target.closest('[data-tp]');
       if (tp) { openTorahSheet(Number(tp.dataset.tp)); return; }
       const jump = e.target.closest('[data-jump]');
@@ -1526,6 +1798,12 @@
         const p = String(ref.dataset.ot).split('|');
         closeSheets();
         go(p[0], +p[1], { verse: +String(p[2]).split('-')[0] });
+        return;
+      }
+      const vn = e.target.closest('#chapter sup.vn, #chapter .po .gutter');
+      if (vn && !e.target.closest('.xr')) {
+        const n = Number(vn.dataset.v || (vn.textContent || '').trim().split(/\s/)[0]);
+        if (n) openVerseSheet(n);
       }
     });
 
@@ -1686,7 +1964,7 @@
   });
 
   window.FLApp = {
-    go, S, openSheet, closeSheets, toast, applyTheme, readTheme, openXref,
+    go, S, openSheet, closeSheets, toast, applyTheme, readTheme, openXref, openVerseSheet,
     install: { isStandalone, hint: installHint, refresh: refreshInstallUI, run: doInstall, guide: openInstallGuide }
   };
 

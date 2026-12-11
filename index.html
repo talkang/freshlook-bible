@@ -14,7 +14,7 @@
 <meta property="og:description" content="레마 바이블 — 내 성경 TXT로 읽는 대화·시·편지 조판과 8색 코드, 다크·화이트, 책별 여백성경 PDF.">
 <meta property="og:url" content="https://talkang.github.io/freshlook-bible/">
 <meta property="og:image" content="https://talkang.github.io/freshlook-bible/assets/icons/icon-512.png">
-<meta name="app-version" content="1.10.8">
+<meta name="app-version" content="1.10.9">
 <meta name="description" content="가지고 있는 성경 TXT를 불러와 대화·시·편지 조판과 8색 코드, 다크/화이트로 읽는 한국어 성경 앱(PWA). 앱에는 본문이 들어 있지 않으며 불러온 본문은 기기에만 저장됩니다.">
 <script>
 /* 저장된 테마·글꼴을 첫 화면 전에 적용합니다 (저장소가 막히면 무시하고 기본값) */
@@ -181,6 +181,21 @@
     <div class="seg" id="seg-xref"><button data-v="1" class="on">표시</button><button data-v="0">숨김</button></div>
   </div>
   <div class="row">
+    <div><div class="lab">원어 보기</div><div class="hint">평소엔 기호 없이 깨끗하게 — 단어를 탭하면 원어 카드가 열립니다</div></div>
+    <div class="seg" id="seg-strong">
+      <button data-v="tap" class="on">탭</button>
+      <button data-v="line">밑줄</button>
+      <button data-v="off">끔</button>
+    </div>
+  </div>
+  <div class="row" id="row-strongpack">
+    <div><div class="lab">🔗 관주 · 원어팩</div><div class="hint" id="strongHint">관주·원전분해·원어사전을 한 번에 불러옵니다</div></div>
+    <div class="strong-acts">
+      <button class="chipbtn" id="btn-strong-load" type="button">불러오기</button>
+      <button class="chipbtn" id="btn-strong-del" type="button" hidden>지우기</button>
+    </div>
+  </div>
+  <div class="row">
     <div><div class="lab">토라포션 배너</div><div class="hint">창세기~신명기에서 주간 단락이 시작되는 자리에 구분 배너를 붙입니다</div></div>
     <div class="seg" id="seg-tp"><button data-v="1" class="on">표시</button><button data-v="0">숨김</button></div>
   </div>
@@ -212,7 +227,7 @@
   </div>
   <div class="row">
     <div class="lab">정보</div>
-    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.10.8</div>
+    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.10.9</div>
   </div>
   <input type="file" id="file-input" accept=".txt,text/plain" hidden>
 </section>
@@ -286,6 +301,26 @@
   <div id="xrefBody" class="xrlist"></div>
 </section>
 
+<!-- 절 정보 (관주 · 원전분해 · 원어) -->
+<section class="sheet" id="sheet-verse">
+  <div class="grab"></div>
+  <h2><span id="verseTitle">창세기 1:1</span> <span class="sub" id="verseSub"></span></h2>
+  <div class="vtabs" id="verseTabs" role="tablist">
+    <button type="button" data-vtab="xr" role="tab" class="on">관주</button>
+    <button type="button" data-vtab="w" role="tab">원전분해</button>
+    <button type="button" data-vtab="lex" role="tab">원어</button>
+    <button type="button" data-vtab="xrc" role="tab" hidden>구약 연결</button>
+  </div>
+  <div id="verseBody" class="vbody"></div>
+</section>
+
+<!-- 원어 카드 -->
+<section class="sheet" id="sheet-strong">
+  <div class="grab"></div>
+  <h2><span id="strongCode">H7225</span> <span class="sub" id="strongSub"></span></h2>
+  <div id="strongBody"></div>
+</section>
+
 <!-- 토라포션 상세 -->
 <section class="sheet" id="sheet-torah">
   <div class="grab"></div>
@@ -341,6 +376,7 @@
 <script src="assets/js/render.js"></script>
 <script src="assets/js/parser.js"></script>
 <script src="assets/js/print.js"></script>
+<script src="assets/js/strong.js"></script>
 <script src="assets/js/appendix.js"></script>
 <script src="assets/js/app.js"></script>
 </body>

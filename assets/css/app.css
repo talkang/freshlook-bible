@@ -1227,3 +1227,148 @@ button.xrc-v{cursor:pointer}
 .tp-d-note{font-size:10.5px;line-height:1.85;color:var(--ink-faint);margin:8px 0 0}
 /* 지금 읽는 주의 포션 줄 강조 */
 .tp-row.cur{background:var(--accent-bg);border-radius:11px;box-shadow:inset 0 0 0 1px var(--accent-line);padding-left:8px;padding-right:8px;margin:0 -6px}
+
+/* =========================================================
+   관주 · 원전분해 · 원어사전 (v1.10.9)
+   ========================================================= */
+/* 본문 낱말 — 평소엔 표시 없이, 누르면 원어 카드 */
+.wst{
+  display:inline;margin:0;padding:0;border:0;background:none;color:inherit;
+  font:inherit;letter-spacing:inherit;line-height:inherit;text-align:inherit;
+  cursor:pointer;border-radius:3px;-webkit-tap-highlight-color:transparent;
+}
+.wst:active{background:var(--field-on)}
+.wst:focus-visible{outline:1.5px solid var(--accent);outline-offset:1px}
+html[data-strong="line"] .wst{
+  text-decoration:underline;
+  text-decoration-thickness:1px;
+  text-decoration-color:var(--accent-line);
+  text-underline-offset:3px;
+}
+html[data-strong="line"] .wst:active{text-decoration-color:var(--accent)}
+
+/* 절 번호 — 누를 수 있다는 것을 알리지 않고 손가락 영역만 넓힙니다 */
+sup.vn, .po .gutter{cursor:pointer}
+sup.vn{position:relative}
+sup.vn::after{
+  content:"";position:absolute;left:-4px;right:-2px;top:-8px;bottom:-6px;
+}
+
+/* 설정의 팩 줄 */
+.strong-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#row-strongpack .hint{max-width:196px}
+#seg-strong{flex:0 0 auto}
+#seg-strong button{padding:7px 9px}
+#row-strongpack .chipbtn[hidden]{display:none}
+
+/* 절 정보 시트 */
+.vtabs{display:flex;gap:6px;margin:0 0 14px;flex-wrap:wrap}
+.vtabs button{
+  flex:1 1 0;min-width:74px;height:34px;border-radius:9px;background:var(--panel-2);
+  color:var(--ink-dim);font-size:11.5px;letter-spacing:.06em;
+  border:1px solid transparent;white-space:nowrap;
+}
+.vtabs button.on{background:var(--field-on);color:var(--accent);border-color:var(--accent-line-soft)}
+.vtabs button[hidden]{display:none}
+.vbody{min-height:80px}
+.vs-self{
+  padding:11px 13px;margin:0 0 14px;border-radius:11px;
+  background:var(--panel-2);border:1px solid var(--line-soft);
+}
+.vs-tag{font-family:var(--ui);font-size:10px;letter-spacing:.1em;color:var(--accent);display:block;margin-bottom:5px}
+.vs-txt{font-family:var(--fam);font-size:15px;line-height:1.85;color:var(--ink)}
+.vs-note{font-size:10.5px;color:var(--ink-faint);margin:0 0 10px;letter-spacing:.02em}
+.vs-more{width:100%;margin:12px 0 2px}
+
+/* 관주 목록 */
+.xr-row{
+  display:block;width:100%;text-align:left;padding:9px 2px;
+  border:0;border-bottom:1px solid var(--line-soft);background:none;cursor:pointer;color:inherit;
+}
+.xr-row:last-child{border-bottom:0}
+.xr-row:active{background:var(--field)}
+.xr-lbl{
+  display:inline-block;font-family:var(--ui);font-size:11px;font-weight:600;
+  color:var(--accent);letter-spacing:.02em;margin-bottom:3px;
+}
+.xr-lbl::after{content:"↗";font-size:.9em;opacity:.55;margin-left:3px}
+.xr-tx{display:block;font-family:var(--fam);font-size:14px;line-height:1.8;color:var(--ink-2)}
+.xr-row.dim .xr-tx{color:var(--ink-faint)}
+
+/* 원전분해 표 */
+.wtable{display:flex;flex-direction:column;gap:1px}
+.wrow{
+  display:grid;grid-template-columns:auto 1fr;gap:2px 10px;width:100%;text-align:left;
+  padding:8px 4px;border:0;border-bottom:1px solid var(--line-soft);background:none;color:inherit;cursor:pointer;
+}
+.wrow:active{background:var(--field)}
+.wcode{
+  grid-row:1 / span 2;align-self:center;font-family:var(--ui);font-size:10px;font-weight:600;
+  color:var(--accent);background:var(--accent-bg);border:.5px solid var(--accent-line);
+  border-radius:999px;padding:2px 6px;min-width:38px;text-align:center;
+}
+.wsurf{font-family:'FL Hebrew',var(--ui);font-size:16px;line-height:1.5;color:var(--text-strong);direction:rtl;unicode-bidi:isolate;text-align:left}
+.wsay{grid-column:2;font-family:var(--fam);font-size:14px;color:var(--ink)}
+.wmeta{grid-column:2;font-family:var(--ui);font-size:10px;color:var(--ink-faint);letter-spacing:.02em}
+.wmeta em{font-style:normal;color:var(--ink-dim)}
+
+/* 원어 탭 — 펼치는 사전 항목 */
+.lexd{border-bottom:1px solid var(--line-soft)}
+.lexd>summary{
+  display:flex;align-items:baseline;gap:9px;padding:10px 2px;cursor:pointer;list-style:none;
+}
+.lexd>summary::-webkit-details-marker{display:none}
+.lexd>summary::before{content:"▸";font-size:10px;color:var(--ink-faint);transition:transform .15s}
+.lexd[open]>summary::before{transform:rotate(90deg)}
+.lexd .lc{font-family:var(--ui);font-size:11px;font-weight:600;color:var(--accent)}
+.lexd .ls{font-family:var(--fam);font-size:14px;color:var(--text-strong)}
+.lexd .lm{font-family:var(--ui);font-size:11px;color:var(--ink-faint)}
+.lexd-body{padding:2px 2px 14px}
+
+/* 원어 카드 */
+.st-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.st-code{
+  font-family:var(--ui);font-size:12px;font-weight:600;color:var(--accent);
+  background:var(--accent-bg);border:.5px solid var(--accent-line);border-radius:999px;padding:3px 9px;
+}
+.st-lemma{font-family:'FL Hebrew',var(--ui);font-size:24px;line-height:1.5;color:var(--text-strong);direction:rtl;unicode-bidi:isolate;text-align:left}
+.st-tr{font-family:var(--fam);font-size:13px;color:var(--ink-2);margin-bottom:3px}
+.st-mean{font-family:var(--fam);font-size:14px;line-height:1.8;color:var(--ink);margin-bottom:8px}
+.st-in{
+  display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:2px 0 12px;padding:8px 10px;
+  border-radius:9px;background:var(--panel-2);border:1px solid var(--line-soft);
+  font-family:var(--fam);font-size:13px;color:var(--ink-2);
+}
+.st-in b{color:var(--text-strong);font-weight:600}
+.st-vs{font-family:var(--ui);font-size:10px;color:var(--accent);letter-spacing:.04em}
+.st-gr{font-family:var(--ui);font-size:10.5px;color:var(--ink-faint)}
+.st-seg{margin:0 0 10px;width:fit-content}
+.st-body{
+  font-family:var(--fam);font-size:13.5px;line-height:1.95;color:var(--ink-2);
+  word-break:keep-all;overflow-wrap:anywhere;
+}
+.st-body b{color:var(--text-strong);font-weight:600}
+.st-more{
+  margin:8px 0 0;padding:6px 0;background:none;border:0;color:var(--accent);
+  font-family:var(--ui);font-size:11.5px;letter-spacing:.04em;cursor:pointer;
+}
+.st-foot{display:flex;gap:6px;margin:16px 0 2px;flex-wrap:wrap}
+.lex-code,.lex-jump{
+  display:inline;margin:0 1px;padding:0 3px;border:0;border-bottom:1px solid var(--accent-line);
+  background:var(--accent-bg);color:var(--accent);font-family:var(--ui);font-size:.94em;
+  border-radius:3px;cursor:pointer;
+}
+.lex-jump{color:var(--c-place);border-color:var(--line);background:var(--field)}
+
+/* 팩 불러오기 진행 */
+.st-load{
+  position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  z-index:95;width:min(340px,calc(100vw - 32px));
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  padding:14px 16px;box-shadow:var(--sheet-shadow);
+}
+.st-load[hidden]{display:none}
+.st-load .t{font-family:var(--fam);font-size:12.5px;color:var(--text-strong);margin-bottom:8px}
+.st-load .bar{height:4px;border-radius:3px;background:var(--field);overflow:hidden}
+.st-load .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8C7546,#C9A96A);transition:width .15s}
+.st-load .n{font-family:var(--ui);font-size:10px;color:var(--ink-faint);margin-top:6px;letter-spacing:.04em}
