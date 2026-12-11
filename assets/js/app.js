@@ -467,20 +467,42 @@
     });
     return ALIAS;
   }
-  const NOTE_REF_RE = /([가-힣]{1,4})\s*(\d{1,3}):(\d{1,3})(?:\s*[-–~]\s*(\d{1,3}))?/g;
+  /* 영문 약어(Gen. 1:1 · 1 Cor. 15:3 · 1.Ch.11.11) — KJV 같은 영문 본문의 난외주용.
+     두 글자 약어(is·am)는 영어 낱말과 겹쳐서 쓰지 않습니다. */
+  let ENALIAS = null;
+  function enAliasMap() {
+    if (ENALIAS) return ENALIAS;
+    ENALIAS = {};
+    const rows = (window.FLParse && FLParse.BOOK_TABLE) || [];
+    rows.forEach(r => {
+      (r[4] || []).forEach(a => {
+        const k = a.toLowerCase().replace(/[.\s]/g, '');
+        if (k.length >= 3) ENALIAS[k] = r[0];
+      });
+    });
+    return ENALIAS;
+  }
+  const NOTE_REF_RE = /([가-힣]{1,4})\s*(\d{1,3}):(\d{1,3})(?:\s*[-–~]\s*(\d{1,3}))?|((?:[1-3]\s?\.?\s*)?[A-Z][A-Za-z]{1,11})\.?\s*(\d{1,3})\s*[:.]\s*(\d{1,3})(?:\s*[-–~]\s*(\d{1,3}))?/g;
 
   function refLinks(text) {
-    const map = aliasMap();
+    const map = aliasMap(), en = enAliasMap();
     const src = String(text || '');
     let out = '', last = 0;
     NOTE_REF_RE.lastIndex = 0;
     let m;
     while ((m = NOTE_REF_RE.exec(src))) {
-      const bid = map[m[1]];
-      if (!bid) continue;
+      let bid = null, ch = 0, vs = 0;
+      if (m[1]) {
+        bid = map[m[1]]; ch = Number(m[2]); vs = Number(m[3]);
+      } else {
+        const key = m[5].toLowerCase().replace(/[.\s]/g, '');
+        if (key.length >= 3) bid = en[key] || null;
+        ch = Number(m[6]); vs = Number(m[7]);
+      }
+      if (!bid || !ch || !vs) continue;
       out += esc(src.slice(last, m.index));
-      out += '<button type="button" class="xr-ref" data-ot="' + bid + '|' + Number(m[2]) + '|' +
-        Number(m[3]) + '">' + esc(m[0]) + '</button>';
+      out += '<button type="button" class="xr-ref" data-ot="' + bid + '|' + ch + '|' +
+        vs + '">' + esc(m[0]) + '</button>';
       last = m.index + m[0].length;
     }
     return out + esc(src.slice(last));
@@ -504,7 +526,7 @@
     if (!list.length) { toast('이 절에는 난외주가 없습니다'); return; }
     const b = S.book;
     $('#noteSub').textContent = (b ? b.name : '') + ' ' + ch + ':' + vn + ' · 난외주 ' + list.length + '개';
-    let html = '<p class="note-hint">개역난외주 · 설명 안의 성경 구절을 누르면 그 자리로 갑니다</p>' +
+    let html = '<p class="note-hint">난외주 · 설명 안의 성경 구절을 누르면 그 자리로 갑니다</p>' +
       '<div class="vs-self"><span class="vs-tag">이 절 · ' + esc(trName(S.trId) || '') + '</span>' +
       '<div class="vs-txt">' + esc(verseTextIn(S.book, ch, vn)) + '</div></div>' +
       '<div class="notelist">' + list.map(n => noteItemHtml(n, n.i === ni)).join('') + '</div>';
@@ -608,7 +630,7 @@
   function renderVerseNote(body) {
     const list = (window.FLRender && FLRender.notesOf) ? FLRender.notesOf(S.bookId, S.chap, VS.vn) : [];
     if (!list.length) { body.innerHTML = '<div class="empty">이 절에는 난외주가 없습니다</div>'; return; }
-    body.innerHTML = '<p class="note-hint">개역난외주 · 설명 안의 성경 구절을 누르면 그 자리로 갑니다</p>' +
+    body.innerHTML = '<p class="note-hint">난외주 · 설명 안의 성경 구절을 누르면 그 자리로 갑니다</p>' +
       '<div class="notelist">' + list.map(n => noteItemHtml(n, false)).join('') + '</div>';
   }
 

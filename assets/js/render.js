@@ -172,8 +172,10 @@
         }
         continue;
       }
-      // 영어 본문의 소유격·축약형(brother's, don't)은 인용부호로 보지 않습니다
-      if (ch === "'" && !(/[A-Za-z]/.test(text[i - 1] || '') && /[A-Za-z]/.test(text[i + 1] || ''))) {
+      // 영어 본문의 소유격·축약형(brother's, don't)과 복수 소유격(sons', days')은 인용부호로 보지 않습니다
+      const prevEn = /[A-Za-z]/.test(text[i - 1] || '');
+      const nextEn = /[A-Za-z]/.test(text[i + 1] || '');
+      if (ch === "'" && !(prevEn && (nextEn || !st.sq))) {
         if (st.sq) {
           flush();
           runs.push({ type: '/', lvl: st.dq ? 2 : 1 });

@@ -213,9 +213,13 @@
   function stripMarkers(text, letters) {
     if (!letters.size) return text;
     let out = '';
+    let inMark = false;
     for (let i = 0; i < text.length; i++) {
       const ch = text[i];
-      if (letters.has(ch)) {
+      // ⟦…⟧ 안(원어 코드·난외주)은 토큰이라 각주 글자로 보지 않습니다
+      if (ch === '⟦') { inMark = true; out += ch; continue; }
+      if (ch === '⟧') { inMark = false; out += ch; continue; }
+      if (!inMark && letters.has(ch)) {
         const prev = i > 0 ? text[i - 1] : '';
         const nxt = i + 1 < text.length ? text[i + 1] : '';
         const prevOk = i === 0 || ' ○<>"\'([{·•.”’'.includes(prev) || /\s/.test(prev);
@@ -461,9 +465,12 @@
 
       // 각주 분리
       const rawVerses = vsRaw.map(([v, text]) => {
-        const [body, paren] = splitTrailingParen(norm(text));
+        const t = norm(text);
+        const [body, paren] = splitTrailingParen(t);
         const fns = paren ? parseFootnotes(paren) : null;
-        return [v, body, fns || []];
+        // 괄호가 각주 꼴이 아니면 본문 괄호입니다 — 걷어 내지 말고 원문 그대로 둡니다.
+        // (영문 KJV 처럼 절 전체가 괄호인 경우 body 가 비어 절이 통째로 사라지던 문제)
+        return [v, fns ? body : t, fns || []];
       });
       const fnTable = [];
       const defs = {};
