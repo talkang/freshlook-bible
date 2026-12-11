@@ -220,9 +220,9 @@
   }
 
   /* ---------------- 본문 태그 ---------------- */
-  /* ⟦H7225⟧ · ⟦G26⟧ 같은 원어 표시를 지웁니다 (검색·관주·인쇄용) */
+  /* ⟦H7225⟧(원어) · ⟦0⟧(각주) 같은 표시를 모두 지웁니다 (검색·관주·인쇄용) */
   function strip(text) {
-    return String(text == null ? '' : text).replace(/⟦[HG]\d{1,4}[ab]?⟧/g, '');
+    return String(text == null ? '' : text).replace(/⟦[^⟧]*⟧/g, '');
   }
   function labelOf(bid, ch, vs) {
     var b = global.FLParse && FLParse.BOOKS[bid];
