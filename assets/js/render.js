@@ -35,6 +35,65 @@
     return n ? xrBadge(vn, n) : '';
   }
 
+  /* ---------- 개역난외주 ----------
+     사용자가 불러온 개역난외주 TXT 안에는 난외주가 이렇게 들어 있습니다.
+        ⟦N|번호|기호|어구|설명⟧   예) ⟦N|0|②|소원은|사모가⟧
+     기호가 비어 있으면 소제목 상호참조(〔소제목〕 …)나 시편 표제처럼 가리킬
+     낱말이 없는 난외주입니다. 본문 글자는 건드리지 않고 표시만 걷어 냅니다. */
+  const NOTE_SRC = /⟦N\|(\d+)\|([^|⟧]*)\|([^|⟧]*)\|([^⟧]*)⟧/g;
+  const NOTE_TOK = /\u0001N\|(\d+)\|([^|\u0002]*)\|([^|\u0002]*)\|([^\u0002]*)\u0002/g;
+  const NOTE_STORE = {};        // '책|장' → {절: [{i, mark, phrase, gloss}]}
+
+  function noteList(text) {
+    const out = [];
+    if (text == null) return out;
+    const s = String(text);
+    NOTE_SRC.lastIndex = 0;
+    let m;
+    while ((m = NOTE_SRC.exec(s))) {
+      out.push({ i: Number(m[1]), mark: m[2], phrase: m[3], gloss: m[4], kind: m[2] ? 'word' : 'head' });
+    }
+    return out;
+  }
+
+  function collectNotes(chObj) {
+    const map = {};
+    for (const blk of (chObj && chObj.b) || []) {
+      for (const v of blk.vs || []) {
+        const raw = v.t !== undefined ? v.t : (v.l || []).join(' ');
+        const list = noteList(raw);
+        if (list.length) map[v.n] = list;
+      }
+    }
+    return map;
+  }
+
+  /** 지금 그린 장의 한 절 난외주 (시트에서 씁니다) */
+  function notesOf(bookId, chap, vn) {
+    const map = NOTE_STORE[String(bookId) + '|' + String(chap)];
+    return (map && map[Number(vn)]) || [];
+  }
+
+  /* 절 번호 옆 ✦난외주 배지 */
+  function noteBadge(vn, ctx) {
+    if (ctx.showNotes === false || !ctx.noteMap) return '';
+    const list = ctx.noteMap[Number(vn)];
+    if (!list || !list.length) return '';
+    return '<button type="button" class="xn" data-note="' + vn + '" title="' + vn +
+      '절 난외주 ' + list.length + '개" aria-label="' + vn + '절 난외주 ' + list.length +
+      '개 보기">난외주</button>';
+  }
+
+  /* 낱말 뒤 작은 기호(①) — 누르면 난외주 시트 */
+  function noteBtn(n, vn, ctx) {
+    if (ctx.showNotes === false) return '';
+    if (!n.mark) return '';        // 소제목 참조처럼 본문에 붙일 기호가 없는 난외주는 배지로만
+    const mark = n.mark;
+    return '<button type="button" class="nb" data-note="' + (vn || 0) + '" data-ni="' + n.i +
+      '" title="난외주 ' + esc(n.mark ? n.mark + ' ' : '') + esc(n.phrase || '') + ' → ' +
+      esc(n.gloss) + '" aria-label="난외주 보기">' + esc(mark) + '</button>';
+  }
+
   function xrRefBtn(r) {
     const label = esc(r.bk + ' ' + r.ch + (r.vs ? ':' + r.vs : ''));
     return '<button type="button" class="xr-ref" data-ot="' + r.bid + '|' + r.ch + '|' +
@@ -150,7 +209,7 @@
   }
 
   function headingHtml(text, ctx) {
-    return esc(String(text).replace(/⟦[HG]\d{1,4}[ab]?⟧/g, ''))
+    return esc(String(text).replace(/⟦N\|[^⟧]*⟧/g, '').replace(/⟦[HG]\d{1,4}[ab]?⟧/g, ''))
       .replace(/⟦(\d+)⟧/g, (_, id) => chip(id, ctx.fnTable));
   }
 
@@ -168,7 +227,7 @@
   const JOSA = /^(이|가|의|을|를|은|는|에|께|께서|에게|에게서|와|과|도|로|으로|만|들|부터|까지|에서|으로서|으로써|이라|이란|이며|이니|이신|이시|이요|이여|이었|이고|이나|이오|이야|란|라|며|니|여|요|나)$/;
 
   function wrapStrong(html, mode, ctxV) {
-    if (html.indexOf('\u0001') < 0) return html;
+    if (html.indexOf('\u0001') < 0 && html.indexOf('\u0005') < 0) return html;
     const re = /<[^>]*>|\u0001([HG]\d{1,4}[ab]?)\u0002/g;
     const segs = [];
     let last = 0, m;
@@ -206,7 +265,9 @@
       while (isClose(segs[k])) { skipped++; k--; }
       if (k < 0 || segs[k].t !== 'x') continue;
       const textSeg = k;
-      const mm = /(\S+)$/.exec(segs[textSeg].s);
+      // 난외주 자리표(\u0005n\u0006)·남은 토큰은 낱말로 치지 않습니다
+      const clean = segs[textSeg].s.replace(/(\u0005\d+\u0006|\u0001[^\u0001\u0002]*\u0002)+$/, '');
+      const mm = /(\S+)$/.exec(clean);
       if (!mm || !mm[1]) continue;
       let startSeg = textSeg, off = mm.index, closeAt = i;
       const o = openBefore(textSeg);
@@ -254,11 +315,25 @@
   }
 
   function inner(r, ctx) {
-    let html = colorize(r.text, ctx.opts);
+    /* 난외주 표시는 색 입히기 전에 빼 둡니다 — 어구 안의 이름·지명이
+       색 span 으로 갈라지면 표시가 깨지기 때문입니다. */
+    let src = r.text;
+    const slots = [];
+    if (src.indexOf('\u0001N|') >= 0) {
+      src = src.replace(NOTE_TOK, (mm, i, mark, phrase, gloss) => {
+        slots.push({ i: Number(i), mark: mark, phrase: phrase, gloss: gloss });
+        return '\u0005' + (slots.length - 1) + '\u0006';
+      });
+    }
+    let html = colorize(src, ctx.opts);
     html = html.replace(/\u0001(\d+)\u0002/g, (_, id) => chip(id, ctx.fnTable));
-    const mode = ctx.strongMode || 'tap';
-    if (mode === 'off') return html.replace(ST_TOKEN, '');
-    return wrapStrong(html, mode, ctx.curVerse);
+    const mode = ctx.strongMode || 'dot';
+    if (mode === 'off') html = html.replace(ST_TOKEN, '');
+    else html = wrapStrong(html, mode, ctx.curVerse);
+    if (slots.length) {
+      html = html.replace(/\u0005(\d+)\u0006/g, (_, k) => noteBtn(slots[Number(k)], ctx.curVerse, ctx));
+    }
+    return html;
   }
 
   /* ---------- 절 흐름 → HTML (따옴표 블록은 담화 전체를 감싼다) ---------- */
@@ -281,7 +356,8 @@
       const narration = runs.filter(r => r.type === 'n').map(r => r.text).join(' ');
       updateSpeaker(narration, ctx.state, ctx.bookId);
 
-      let pendingVn = (v.n !== prevN) ? '<sup class="vn" data-v="' + v.n + '">' + v.n + '</sup>' + xrFor(v.n, ctx) : null;
+      let pendingVn = (v.n !== prevN) ? '<sup class="vn" data-v="' + v.n + '">' + v.n + '</sup>' +
+        xrFor(v.n, ctx) + noteBadge(v.n, ctx) : null;
       if (!pendingVn && !first) html += ' ';
       if (pendingVn && !first && !inline) html += ' ';
 
@@ -354,7 +430,7 @@
       });
       const g = (v.n !== prevN) ? v.n + xrFor(v.n, ctx) : '';
       html += '<div class="st' + stanza + '"><span class="gutter" data-v="' + v.n + '">' + g + '</span>' +
-        '<div class="lines">' + linesHtml + '</div></div>';
+        '<div class="lines">' + linesHtml + noteBadge(v.n, ctx) + '</div></div>';
       prevN = v.n;
     }
     while (emitted-- > 0) html += '</span>';
@@ -371,7 +447,9 @@
       bookId: book.id, opts, fnTable: (chObj && chObj.fn) || [],
       state: { dq: false, sq: false, lvl: 0, speaker: null }, prevVerse: 0, qstack: [],
       xmap: null, showXref: opts.showXref !== false,
-      strongMode: opts.strongMode || 'tap'
+      strongMode: opts.strongMode || 'dot',
+      showNotes: opts.showNotes !== false,
+      noteMap: collectNotes(chObj)
     };
     // 장의 구약 연결 주석 → 절 번호별 개수 (배지 표시용)
     if (opts.xref && opts.xref.length) {
@@ -410,6 +488,8 @@
 
   function renderChapter(book, chObj, opts) {
     const ctx = makeCtx(book, chObj, opts);
+    // 시트(난외주)가 이 장의 표시를 다시 읽을 수 있게 남겨 둡니다
+    NOTE_STORE[String(book.id) + '|' + String(chObj.n)] = ctx.noteMap;
     const blocks = chObj.b || [];
     let banners = opts.torahBanners || null;
     let html = '';
@@ -460,5 +540,6 @@
   }
 
   global.FLRender = { renderChapter, makeCtx, renderStream, renderPoemVerses, RAIL_COLORS,
-    xrefChapterHtml, xrefVerseHtml, XR_LEVEL, wrapStrong, ST_TOKEN };
+    xrefChapterHtml, xrefVerseHtml, XR_LEVEL, wrapStrong, ST_TOKEN,
+    notesOf, noteList, noteBadge };
 })(window);

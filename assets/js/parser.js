@@ -267,12 +267,15 @@
   function splitLines(text, minLen) {
     minLen = minLen || 10;
     const lines = [];
-    let buf = '', inQ = false, i = 0;
+    let buf = '', inQ = false, inMark = false, i = 0;
     while (i < text.length) {
       const ch = text[i];
       buf += ch;
+      // ⟦…⟧ 안(원어 코드·난외주 표시)은 글자 그대로 두고 줄을 가르지 않습니다
+      if (ch === '⟦') inMark = true;
+      else if (ch === '⟧') inMark = false;
       if (ch === '"') inQ = !inQ;
-      if (!inQ && ',.;?!'.includes(ch) && text[i + 1] === ' ') {
+      if (!inQ && !inMark && ',.;?!'.includes(ch) && text[i + 1] === ' ') {
         if (buf.trim().length >= minLen && text.slice(i + 2).trim()) {
           lines.push(buf.trim()); buf = ''; i += 2; continue;
         }

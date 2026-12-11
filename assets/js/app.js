@@ -275,8 +275,14 @@
   const FWS = { thin: '얇게', normal: '보통', bold: '굵게' };
   function fontKind() { return FONTS[S.opts.font] ? S.opts.font : 'mixed'; }
   function fwKind() { return FWS[S.opts.fw] ? S.opts.fw : 'normal'; }
+  /* 원어 보기 3단 (v1.10.10) — 점선 밑줄 · 작은 코드 · 표시 숨김
+     예전 설정 값(tap·line·off)도 새 3단으로 옮겨 읽습니다. */
+  const STRONG_MODES = ['dot', 'code', 'hide'];
   function strongMode() {
-    return ['tap', 'line', 'off'].indexOf(S.opts.strong) >= 0 ? S.opts.strong : 'tap';
+    const v = S.opts.strong;
+    if (STRONG_MODES.indexOf(v) >= 0) return v;
+    if (v === 'off') return 'hide';
+    return 'dot';
   }
 
   /* 프리텐다드는 고를 때만 내려받습니다 (처음부터 모두 받지 않도록) */
@@ -447,6 +453,67 @@
     openSheet('sheet-xref');
   }
 
+  /* ---------------- 개역난외주 시트 ----------------
+     개역난외주 TXT 안의 표시(⟦N|번호|기호|어구|설명⟧)에서 절마다 난외주를 모아 보여 줍니다.
+     설명 속 성경 구절(대상 2:1-2)은 눌러서 그 책·장·절로 갈 수 있게 만듭니다. */
+  let ALIAS = null;
+  function aliasMap() {
+    if (ALIAS) return ALIAS;
+    ALIAS = {};
+    const rows = (window.FLParse && FLParse.BOOK_TABLE) || [];
+    rows.forEach(r => {
+      ALIAS[r[2]] = r[0];
+      (r[3] || []).forEach(a => { ALIAS[a] = r[0]; });
+    });
+    return ALIAS;
+  }
+  const NOTE_REF_RE = /([가-힣]{1,4})\s*(\d{1,3}):(\d{1,3})(?:\s*[-–~]\s*(\d{1,3}))?/g;
+
+  function refLinks(text) {
+    const map = aliasMap();
+    const src = String(text || '');
+    let out = '', last = 0;
+    NOTE_REF_RE.lastIndex = 0;
+    let m;
+    while ((m = NOTE_REF_RE.exec(src))) {
+      const bid = map[m[1]];
+      if (!bid) continue;
+      out += esc(src.slice(last, m.index));
+      out += '<button type="button" class="xr-ref" data-ot="' + bid + '|' + Number(m[2]) + '|' +
+        Number(m[3]) + '">' + esc(m[0]) + '</button>';
+      last = m.index + m[0].length;
+    }
+    return out + esc(src.slice(last));
+  }
+
+  function noteItemHtml(n, hit) {
+    const mark = n.mark
+      ? '<span class="note-mark">' + esc(n.mark) + '</span>'
+      : '<span class="note-mark head">소제목</span>';
+    return '<article class="note-item' + (hit ? ' hit' : '') + '">' +
+      '<div class="note-row">' + mark +
+        '<span class="note-ph">' + esc(n.phrase || '') + '</span>' +
+        (n.phrase ? '<span class="note-arw">→</span>' : '') +
+        '<span class="note-gl">' + refLinks(n.gloss) + '</span>' +
+      '</div></article>';
+  }
+
+  function openNotes(vn, ni) {
+    const bid = S.bookId, ch = S.chap;
+    const list = (window.FLRender && FLRender.notesOf) ? FLRender.notesOf(bid, ch, vn) : [];
+    if (!list.length) { toast('이 절에는 난외주가 없습니다'); return; }
+    const b = S.book;
+    $('#noteSub').textContent = (b ? b.name : '') + ' ' + ch + ':' + vn + ' · 난외주 ' + list.length + '개';
+    let html = '<p class="note-hint">개역난외주 · 설명 안의 성경 구절을 누르면 그 자리로 갑니다</p>' +
+      '<div class="vs-self"><span class="vs-tag">이 절 · ' + esc(trName(S.trId) || '') + '</span>' +
+      '<div class="vs-txt">' + esc(verseTextIn(S.book, ch, vn)) + '</div></div>' +
+      '<div class="notelist">' + list.map(n => noteItemHtml(n, n.i === ni)).join('') + '</div>';
+    $('#noteBody').innerHTML = html;
+    openSheet('sheet-note');
+    const hit = document.querySelector('#noteBody .note-item.hit');
+    if (hit && hit.scrollIntoView) hit.scrollIntoView({ block: 'center' });
+  }
+
   /* ---------------- 절 정보 시트 (관주 · 원전분해 · 원어) --------------
      · 절 번호(sup.vn · 시의 여백 번호)를 누르면 열립니다.
      · 관주는 지금 읽는 번역본 본문으로 보여 주고, 그 절이 없을 때만
@@ -483,20 +550,25 @@
   async function openVerseSheet(vn) {
     const bid = S.bookId, ch = S.chap, b = S.book;
     const ok = window.FLStrong && FLStrong.state().ok;
-    if (!ok) {
+    const notes = (window.FLRender && FLRender.notesOf) ? FLRender.notesOf(bid, ch, vn) : [];
+    if (!ok && !notes.length) {
       toast('설정 → 🔗 관주·원어팩을 불러오면 절 번호로 관주와 원어를 볼 수 있습니다');
       return;
     }
-    VS.vn = vn; VS.tab = 'xr'; VS.limit = 15; VS.refs = null; VS.rows = null; VS.xrc = null;
+    VS.vn = vn; VS.tab = notes.length ? 'note' : 'xr'; VS.limit = 15; VS.refs = null; VS.rows = null; VS.xrc = null;
     $('#verseTitle').textContent = (b ? b.name : '') + ' ' + ch + ':' + vn;
     $('#verseSub').textContent = trName(S.trId) || '';
     $('#verseBody').innerHTML = '<div class="empty">불러오는 중…</div>';
     openSheet('sheet-verse');
 
-    const [xd, id] = await Promise.all([
-      FLStrong.xref(bid).catch(() => null),
-      FLStrong.inter(bid).catch(() => null)
-    ]);
+    let xd = null, id = null;
+    if (ok) {
+      const pair = await Promise.all([
+        FLStrong.xref(bid).catch(() => null),
+        FLStrong.inter(bid).catch(() => null)
+      ]);
+      xd = pair[0]; id = pair[1];
+    }
     const cs = String(ch);
     VS.refs = (xd && xd.ch && xd.ch[cs] && xd.ch[cs][vn]) || null;
     VS.tx = (xd && xd.tx) || {};
@@ -507,13 +579,14 @@
       xr: VS.refs ? VS.refs.length : 0,
       w: VS.rows ? VS.rows.length : 0,
       lex: verseCodes().length,
-      xrc: VS.xrc.length
+      xrc: VS.xrc.length,
+      note: notes.length
     };
+    const LABEL = { xr: '관주', w: '원전분해', lex: '원어', xrc: '구약 연결', note: '난외주' };
     $$('#verseTabs button').forEach(btn => {
       const k = btn.dataset.vtab;
-      const base = { xr: '관주', w: '원전분해', lex: '원어', xrc: '구약 연결' }[k];
-      btn.hidden = (k === 'xrc' && !counts.xrc);
-      btn.textContent = base + (counts[k] ? ' ' + counts[k] : '');
+      btn.hidden = (k === 'xrc' && !counts.xrc) || (k === 'note' && !counts.note) || (!ok && k !== 'note');
+      btn.textContent = LABEL[k] + (counts[k] ? ' ' + counts[k] : '');
       btn.classList.toggle('on', k === VS.tab);
       btn.onclick = () => { VS.tab = k; renderVerseTab(); };
     });
@@ -524,10 +597,18 @@
     const body = $('#verseBody');
     if (!body) return;
     $$('#verseTabs button').forEach(b => b.classList.toggle('on', b.dataset.vtab === VS.tab));
+    if (VS.tab === 'note') return renderVerseNote(body);
     if (VS.tab === 'xr') return renderVerseXr(body);
     if (VS.tab === 'w') return renderVerseWords(body);
     if (VS.tab === 'lex') return renderVerseLex(body);
     if (VS.tab === 'xrc') return renderVerseXrc(body);
+  }
+
+  function renderVerseNote(body) {
+    const list = (window.FLRender && FLRender.notesOf) ? FLRender.notesOf(S.bookId, S.chap, VS.vn) : [];
+    if (!list.length) { body.innerHTML = '<div class="empty">이 절에는 난외주가 없습니다</div>'; return; }
+    body.innerHTML = '<p class="note-hint">개역난외주 · 설명 안의 성경 구절을 누르면 그 자리로 갑니다</p>' +
+      '<div class="notelist">' + list.map(n => noteItemHtml(n, false)).join('') + '</div>';
   }
 
   async function renderVerseXr(body) {
@@ -1734,8 +1815,9 @@
     });
     $$('#seg-strong button').forEach(b => b.onclick = () => {
       S.opts.strong = b.dataset.v; saveSettings(); applyOptions();
-      toast({ tap: '단어를 탭하면 원어 카드가 열립니다', line: '원어 단어에 밑줄을 표시합니다',
-        off: '원어 표시를 꺼습니다' }[b.dataset.v]);
+      toast({ dot: '원어가 있는 낱말에 은은한 점선을 그립니다 — 누르면 원어 카드',
+        code: '낱말 뒤에 작은 원어 코드(H7225)를 답니다',
+        hide: '표시 없이 깨끗한 본문 — 낱말을 누르면 원어 카드' }[b.dataset.v]);
       if (S.book) go(S.bookId, S.chap, { keepScroll: true });
     });
     if ($('#btn-strong-load')) $('#btn-strong-load').onclick = () => {
@@ -1776,6 +1858,12 @@
 
     // 구약 연결 배지·절 · 구약 구절 이동 (본문·시트 어디서든)
     document.addEventListener('click', (e) => {
+      const nb = e.target.closest('.nb, .xn');
+      if (nb) {
+        e.preventDefault();
+        openNotes(Number(nb.dataset.note) || 0, nb.dataset.ni == null ? -1 : Number(nb.dataset.ni));
+        return;
+      }
       const ws = e.target.closest('.wst[data-strong]');
       if (ws) {
         e.preventDefault();

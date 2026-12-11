@@ -181,11 +181,11 @@
     <div class="seg" id="seg-xref"><button data-v="1" class="on">표시</button><button data-v="0">숨김</button></div>
   </div>
   <div class="row">
-    <div><div class="lab">원어 보기</div><div class="hint">평소엔 기호 없이 깨끗하게 — 단어를 탭하면 원어 카드가 열립니다</div></div>
+    <div><div class="lab">원어 보기</div><div class="hint">점선 밑줄·작은 코드·표시 숨김 — 어느 쪽이든 낱말을 누르면 원어 카드가 열립니다</div></div>
     <div class="seg" id="seg-strong">
-      <button data-v="tap" class="on">탭</button>
-      <button data-v="line">밑줄</button>
-      <button data-v="off">끔</button>
+      <button data-v="dot" class="on">점선</button>
+      <button data-v="code">코드</button>
+      <button data-v="hide">숨김</button>
     </div>
   </div>
   <div class="row" id="row-strongpack">
@@ -227,7 +227,7 @@
   </div>
   <div class="row">
     <div class="lab">정보</div>
-    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.10.9</div>
+    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.10.10</div>
   </div>
   <input type="file" id="file-input" accept=".txt,text/plain" hidden>
 </section>
@@ -301,6 +301,13 @@
   <div id="xrefBody" class="xrlist"></div>
 </section>
 
+<!-- 개역난외주 -->
+<section class="sheet" id="sheet-note">
+  <div class="grab"></div>
+  <h2>난외주 <span class="sub" id="noteSub"></span></h2>
+  <div id="noteBody" class="notelist-wrap"></div>
+</section>
+
 <!-- 절 정보 (관주 · 원전분해 · 원어) -->
 <section class="sheet" id="sheet-verse">
   <div class="grab"></div>
@@ -309,6 +316,7 @@
     <button type="button" data-vtab="xr" role="tab" class="on">관주</button>
     <button type="button" data-vtab="w" role="tab">원전분해</button>
     <button type="button" data-vtab="lex" role="tab">원어</button>
+    <button type="button" data-vtab="note" role="tab" hidden>난외주</button>
     <button type="button" data-vtab="xrc" role="tab" hidden>구약 연결</button>
   </div>
   <div id="verseBody" class="vbody"></div>

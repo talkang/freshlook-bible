@@ -36,6 +36,7 @@
   --ink-2:         #C3C0B7;
   --ink-dim:       #8C929D;
   --ink-faint:     #5F6570;
+  --dot-line:      rgba(233,230,222,.17);   /* 원어 점선 밑줄 (다크) */
   --danger:        #C4796A;              /* 지우기 같은 되돌리기 어려운 동작 */
   --text-strong:   #F4F1E9;              /* 장 숫자 · 소제목 · 시트 제목 */
   --tx-mark-ink:   #F0DFB8;
@@ -183,6 +184,7 @@ html[data-fw="bold"]{--fw:540;--fw-dq:500;--fw-soft:470;--fw-emph:700;--fw-head:
   --ink-2:         #333944;
   --ink-dim:       #5B6472;
   --ink-faint:     #868E9A;
+  --dot-line:      rgba(42,46,54,.19);      /* 원어 점선 밑줄 (화이트) */
   --danger:        #A9503F;
   --text-strong:   #14161B;
   --tx-mark-ink:   #5E4A12;
@@ -1239,13 +1241,20 @@ button.xrc-v{cursor:pointer}
 }
 .wst:active{background:var(--field-on)}
 .wst:focus-visible{outline:1.5px solid var(--accent);outline-offset:1px}
-html[data-strong="line"] .wst{
-  text-decoration:underline;
-  text-decoration-thickness:1px;
-  text-decoration-color:var(--accent-line);
-  text-underline-offset:3px;
+/* 원어 보기 3단 (v1.10.10) — 점선 밑줄 · 작은 코드 · 표시 숨김 */
+html[data-strong="dot"] .wst{
+  border-bottom:1px dotted var(--dot-line);
+  padding-bottom:.03em;
 }
-html[data-strong="line"] .wst:active{text-decoration-color:var(--accent)}
+html[data-strong="dot"] .wst:active{border-bottom-color:var(--accent)}
+html[data-strong="code"] .wst::after{
+  content:attr(data-strong);
+  font-family:var(--ui);font-size:.56em;font-weight:500;font-style:normal;
+  vertical-align:super;line-height:0;letter-spacing:.01em;
+  color:var(--ink-faint);margin-left:.14em;
+  -webkit-user-select:none;user-select:none;
+}
+html[data-strong="hide"] .wst{border-bottom:0}
 
 /* 절 번호 — 누를 수 있다는 것을 알리지 않고 손가락 영역만 넓힙니다 */
 sup.vn, .po .gutter{cursor:pointer}
@@ -1258,8 +1267,47 @@ sup.vn::after{
 .strong-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 #row-strongpack .hint{max-width:196px}
 #seg-strong{flex:0 0 auto}
-#seg-strong button{padding:7px 9px}
+#seg-strong button{padding:7px 8px}
 #row-strongpack .chipbtn[hidden]{display:none}
+
+/* 개역난외주 (v1.10.10) — ✦난외주 배지 · 낱말 뒤 작은 기호 · 시트 */
+.xn{
+  display:inline-flex;align-items:center;gap:2px;
+  margin:0 .18em 0 .1em;padding:.14em .5em;
+  border:.5px solid var(--accent-line);border-radius:999px;
+  background:var(--accent-bg);color:var(--accent);
+  font-family:var(--ui);font-size:max(.56em,9px);font-weight:600;letter-spacing:.02em;
+  line-height:1.5;min-height:1.55em;vertical-align:.7em;cursor:pointer;
+  -webkit-user-select:none;user-select:none;
+}
+.xn::before{content:"✦";font-size:.85em;opacity:.85}
+.xn:active{background:var(--field-on);color:var(--accent)}
+.xn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+.nb{
+  display:inline;margin:0 .08em 0 .12em;padding:0 .22em;
+  border:0;background:none;color:var(--accent);
+  font-family:var(--ui);font-size:.6em;font-weight:700;line-height:0;
+  vertical-align:super;cursor:pointer;border-radius:3px;
+  -webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;
+}
+.nb:active{background:var(--field-on)}
+.nb:focus-visible{outline:1.5px solid var(--accent);outline-offset:1px}
+
+.notelist{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.note-hint{font-family:var(--ui);font-size:11px;line-height:1.8;color:var(--ink-dim);margin:0 0 10px}
+.note-item{
+  padding:11px 13px;border:1px solid var(--line);border-radius:12px;
+  background:var(--panel-2);
+}
+.note-item.hit{border-color:var(--accent-line);background:var(--accent-bg)}
+.note-row{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;
+  font-family:var(--fam);font-size:13.5px;line-height:1.8;color:var(--ink)}
+.note-mark{font-family:var(--ui);font-size:12px;font-weight:700;color:var(--accent)}
+.note-mark.head{font-size:10px;font-weight:600;color:var(--ink-dim);letter-spacing:.04em}
+.note-ph{color:var(--text-strong);font-weight:600}
+.note-arw{color:var(--ink-faint);font-size:11px}
+.note-gl{color:var(--ink)}
 
 /* 절 정보 시트 */
 .vtabs{display:flex;gap:6px;margin:0 0 14px;flex-wrap:wrap}

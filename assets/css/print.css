@@ -375,3 +375,12 @@ html[data-mode] .fl-page .c-name{color:inherit}
     break-after:auto;page-break-after:auto;
   }
 }
+
+/* =========================================================
+   원어 표시 · 난외주는 종이에 찍지 않습니다 (v1.10.10)
+   · 조판은 strongMode 'off' · showNotes false 로 그리지만,
+     한 번 더 확실히 막아 둡니다.
+   ========================================================= */
+.fl-page .wst{border-bottom:0 !important;text-decoration:none !important}
+.fl-page .wst::after{content:none !important}
+.fl-page .nb,.fl-page .xn{display:none !important}

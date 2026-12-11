@@ -158,7 +158,7 @@
   }
 
   function headingHtml(t, ctx) {
-    return esc(t).replace(/⟦(\d+)⟧/g, (_, id) => chipHtml(id, ctx.fnTable));
+    return esc(String(t).replace(/⟦N\|[^⟧]*⟧/g, '')).replace(/⟦(\d+)⟧/g, (_, id) => chipHtml(id, ctx.fnTable));
   }
 
   function chapHeadHtml(book, chObj, cn) {
@@ -186,7 +186,7 @@
 
       items.push({ kind: 'chap', ch: cn, sec: null, html: chapHeadHtml(book, chObj, cn) });
 
-      const ctx = global.FLRender.makeCtx(book, chObj, { mode: 'all', strongMode: 'off' });
+      const ctx = global.FLRender.makeCtx(book, chObj, { mode: 'all', strongMode: 'off', showNotes: false });
       let sec = null, secIdx = -1;
 
       (chObj.b || []).forEach((blk) => {
