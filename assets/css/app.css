@@ -616,8 +616,10 @@ html[data-theme="light"] .sec{--rail:var(--ocl,var(--oc,#2b3440))}
 }
 .sec-body{padding-left:26px}
 .sec-norail .sec-body{padding-left:0}
-/* 2단계 중단락 — 1단계 막대 바로 안쪽에 3px 막대 (두 색이 나란히 보임) */
-.sec .sec2 .rail2{left:-21px;width:3px;opacity:.95;background:var(--rail)}
+/* 2단계 중단락 — 1단계 막대 바로 안쪽에 3px 막대 (두 색이 나란히 보임)
+   v1.11.1 — 2단계 막대는 1단계보다 흐리게 그어 두 줄이 한 줄로 뭉쳐 보이지 않게 합니다.
+   불투명도는 --rail2-op 로 두고 테마별로 조금씩 다르게 잡습니다. */
+.sec .sec2 .rail2{left:-21px;width:3px;opacity:var(--rail2-op,.42);background:var(--rail);box-shadow:none}
 .sec .sec2 .sec-body{padding-left:8px}
 
 /* 제목 앞 동그란 색 점 */
@@ -1129,7 +1131,9 @@ html[data-nameemph="0"] .fprev .nm{font-weight:var(--fw,450)}
 
 /* ---------- 화이트 모드 세부 보정 ---------- */
 /* 세로 개요 막대: 흰 바탕에서도 또렷하게 (색은 --ocl 로 바꾸는 규칙이 위에 있습니다) */
-[data-theme="light"] .sec .rail{opacity:1}
+[data-theme="light"] .sec .rail:not(.rail2){opacity:1}
+/* 2단계 막대(v1.11.1) — 밝은 바탕에서도 1단계보다 흐린 두 번째 줄로 남깁니다 */
+[data-theme="light"] .sec .sec2 .rail2{--rail2-op:.5}
 [data-theme="light"] .sec .rail span{opacity:.95}
 /* 인용부호는 배경에 묻히지 않게 조금 더 진하게 */
 [data-theme="light"] .qm{opacity:.45}
