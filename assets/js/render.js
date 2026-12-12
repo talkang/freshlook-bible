@@ -1,6 +1,8 @@
 /* =========================================================
    render.js — 레마 바이블 조판 렌더러
    · 대화: 담화 전체를 하나의 들여쓴 블록으로(여러 절에 걸쳐도 이어짐)
+   · 따옴표 없는 한국어 본문(개역개정·개역한글·국한문·난외주·원어)은
+     발화 도입어(이르시되·가라사대…)와 인용 종결구(…라 하시니)로 대화를 나눔
    · 시: 행 · 연 여백
    · 편지·칙령 박스 / 성경 인용 박스
    · 개요 세로 막대 · 각주 칩
@@ -142,6 +144,237 @@
     return '<button class="fn" data-fn="' + id + '">' + esc(letter) + '</button>';
   }
 
+  /* ---------- 따옴표 없는 한국어 본문의 대화 자동 분리 ----------
+     개역개정·개역한글·개역개정 국한문·개역난외주·개역개정(원어)처럼 본문에
+     큰따옴표가 없는 번역본은, 발화 도입어(이르시되·가라사대…) 뒤에서 대화를
+     열고 인용 종결구(…라 하시니 · …니라 하시고) 앞에서 닫아, 대화를 들여쓴
+     블록(.dq)으로 나눕니다. 원문에 없는 따옴표는 넣지 않고(⟨i.qm⟩ 없음),
+     원어·난외주 토큰(⟦H430⟧) 안은 건드리지 않습니다. */
+  const AUTO_OPEN_SRC = '이르시기를|이르기를|말씀하시기를|묻기를|아뢰기를|대답하시되|말씀하시되|' +
+    '대답하되|고하되|증언하되|선포하되|부르짖되|명령하되|이르시되|가라사대|' +
+    '여짜오되|여쭈오되|묻되|아뢰되|외치되|명하되|전하되|여쭈되|이르되|가로되|말하시되|말하되|물으시되';
+  const AUTO_OPEN_RE = new RegExp(AUTO_OPEN_SRC, 'g');
+  const AUTO_HONOR = /이르시|말씀하시|대답하시|여쭈오|물으시|가라사대/;
+  const AUTO_TERM_SRC = '하시니라|하시니|하시고|하시매|하시며|하시더라|하시도다|하셨느니라|하셨더라|' +
+    '하셨으니|하셨나니|하셨도다|하셨다|하셨더니|하시더니|하였더니|하더니|하신대|하시기로|' +
+    '하였느니라|하였더라|하였으니|하였으나|하였으며|하였고|' +
+    '하였도다|하였노라|하였나이다|하노라|하니라|하더라|하느니라|하는도다|하니|하매|하며|하고|하나';
+  const AUTO_TERM_RE = new RegExp(AUTO_TERM_SRC, 'g');
+  // 인용이 끝난 자리 — 종결구 앞 낱말이 이 꼴로 끝나야 대화가 닫힙니다
+  const AUTO_FINAL = /(라|다|냐|까|세|오|요|죠|자|지|소서|지어다|도다|로다|구나|니다|이다|니까|습니까)$/;
+  // 장소·시간 조사 뒤의 '이르다(도달하다)'는 발화가 아닙니다 (그 곳에 이르되 …)
+  const AUTO_ARRIVE = /(곳|성전|성읍|마을|광야|우물|동산|바다|강|기한|저녁|아침|낮|밤)(에|까지|로|으로)$/;
+  // 새 서사 — 주어 + 발화 동사 (… 여자가 이르되 …)
+  const AUTO_SUBJ = new RegExp('([가-힣]{1,10})(이|가|께서|은|는)[\\s\\u0003]+[^.!?\\n]{0,45}?(?:' +
+    AUTO_OPEN_SRC + ')', 'g');
+  // 이어지는 서사의 접속 표지 — 앞 절의 대화를 여기서 닫습니다
+  const AUTO_NEW = /^(이에|그 때에|이 때부터|그 후에|이 후에|그런데|그 날에|그 무렵)[\s\u0003]/;
+  // 앞 절이 맺은 문장 뒤에 새 서사가 시작되는지 볼 때 쓰는 말
+  const AUTO_CONT = new RegExp('^(내|네|나|너|너희|우리|저|제|그|그들|이|이것|그것|저것|무엇|아무|' +
+    '누구|모든|각|온|당신|자기|스스로|여기|거기|오늘|이제|내일|또|그러나|그러므로|그런즉|' +
+    '이는|이같|이렇|그렇|어떤|어느|만일|오직|진실로|누구든지|무릇|하나님|하느님|여호와|주|' +
+    '예수|그리스도|성령|인자|하늘|땅|아버지|아들)$');
+  const AUTO_CONN = /(요|고|며|니|서|면|야|나|지|데|러|려|아|어|여|매)$/;
+  const AUTO_ADDR = /(너희|너는|너를|너의|네가|네게|네|내가|내게|나를|나의|우리|당신|자네)/;
+  // 계보·명단의 줄 — 대화가 열려 있어도 여기서는 서사로 돌립니다
+  const AUTO_LIST = /(명이요|명이라|명이니|자손이요|아들이요|손자요|이상은|계보|명수는)/;
+
+  /* ⟦…⟧ 토큰을 같은 길이의 자리표로 가린 글자열 (패턴은 원문 위치 그대로 찾습니다) */
+  function maskTokens(text) {
+    let out = '';
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] === '⟦') {
+        const j = text.indexOf('⟧', i);
+        if (j > i) { out += '\u0003'.repeat(j - i + 1); i = j; continue; }
+      }
+      out += text[i];
+    }
+    return out;
+  }
+
+  /* ⟦H430⟧ → \u0001H430\u0002 (parseRuns 와 같은 꼴) */
+  function toTokenText(s) {
+    if (s.indexOf('⟦') < 0) return s;
+    let out = '';
+    for (let i = 0; i < s.length; i++) {
+      if (s[i] === '⟦') {
+        const j = s.indexOf('⟧', i);
+        if (j > i) { out += '\u0001' + s.slice(i + 1, j) + '\u0002'; i = j; continue; }
+      }
+      out += s[i];
+    }
+    return out;
+  }
+
+  /* 이 절에 진짜 대화 따옴표가 있는가 (원어 표기본의 "⟦G1437⟧ 자리표는 빼고) */
+  function hasQuotes(text) {
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (ch !== '"' && ch !== "'" && ch !== '\u201c' && ch !== '\u201d') continue;
+      if (ch === '"' || ch === '\u201c' || ch === '\u201d') {
+        let p = i - 1, n = i + 1;
+        while (p >= 0 && text[p] === ' ') p--;
+        while (n < text.length && text[n] === ' ') n++;
+        if (text[p] === '⟧' || text[n] === '⟦') continue;   // 원어 표기본의 표 어긋난 따옴표
+        return true;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /* 장 전체에 대화 따옴표가 없을 때만 자동 분리를 켭니다 */
+  function chapterHasQuotes(chObj) {
+    if (chObj && chObj.q) return true;      // 파서가 인용 박스를 빼기 전에 센 값
+    for (const blk of (chObj && chObj.b) || []) {
+      for (const v of blk.vs || []) {
+        const raw = v.t !== undefined ? v.t : (v.l || []).join(' ');
+        if (hasQuotes(raw)) return true;
+      }
+    }
+    return false;
+  }
+
+  const isSpaceAt = (s, i) => i < 0 || i >= s.length || s[i] === ' ';
+  const isHangulAt = (s, i) => !!s && i >= 0 && i < s.length && s[i] >= '\uac00' && s[i] <= '\ud7a3';
+  const isWordEdge = (s, i) => !isHangulAt(s, i);
+
+  /* i 위치의 낱말 앞부분(토큰 자리표는 걷어 냄) */
+  function wordBefore(mask, i) {
+    let k = i - 1;
+    while (k >= 0 && mask[k] === ' ') k--;
+    while (k >= 0 && mask[k] === '\u0003') k--;      // 낱말 뒤에 붙은 원어 토큰
+    let j = k;
+    while (j >= 0 && mask[j] !== ' ' && mask[j] !== '\u0003') j--;
+    return mask.slice(j + 1, k + 1);
+  }
+
+  /* 대화를 닫을 자리 — 인용 종결구 앞. {at, closed} */
+  function autoClose(text, mask, from) {
+    let at = text.length, closed = false;
+    AUTO_TERM_RE.lastIndex = from;
+    let m;
+    while ((m = AUTO_TERM_RE.exec(mask))) {
+      if (!isSpaceAt(mask, m.index - 1) && m.index > 0) continue;   // 낱말 중간의 '하고' 등
+      if (!isWordEdge(mask, m.index + m[0].length)) continue;       // '하나' + '님' 같은 낱말 조각
+      if (!AUTO_FINAL.test(wordBefore(mask, m.index))) continue;
+      at = m.index; closed = true; break;
+    }
+    return { at: at, closed: closed };
+  }
+
+  /* from 뒤 첫 발화 도입어 — {start, sp, word} (sp: 대화가 시작하는 자리) */
+  function autoOpener(mask, from) {
+    AUTO_OPEN_RE.lastIndex = from;
+    let m;
+    while ((m = AUTO_OPEN_RE.exec(mask))) {
+      if (!isSpaceAt(mask, m.index - 1)) continue;
+      if (!isWordEdge(mask, m.index + m[0].length)) continue;
+      if (AUTO_ARRIVE.test(wordBefore(mask, m.index))) continue;
+      let k = m.index + m[0].length;
+      while (k < mask.length && (mask[k] === '\u0003' || mask[k] === ' ')) k++;
+      return { start: m.index, sp: k, word: m[0] };
+    }
+    return null;
+  }
+
+  /* 앞 절에서 열린 대화를 이 절에서 닫아야 하는가 */
+  function autoNewTurn(mask, prevEnd) {
+    let i = 0;
+    while (i < mask.length && mask[i] === ' ') i++;
+    if (i >= mask.length) return false;
+    AUTO_OPEN_RE.lastIndex = i;
+    const mo = AUTO_OPEN_RE.exec(mask);
+    if (mo && mo.index === i && !AUTO_ARRIVE.test(wordBefore(mask, i))) return true;
+    AUTO_SUBJ.lastIndex = 0;
+    const ms = AUTO_SUBJ.exec(mask);
+    if (ms && ms.index <= i + 12) return true;
+    if (AUTO_NEW.test(mask.slice(i))) return true;
+    if (AUTO_LIST.test(mask.slice(i))) return true;      // …명이요 / …의 아들이요 같은 명단
+    // 앞 절이 문장을 맺었고(…하시니라 · …하더라) 이 절이 인물 주어로 시작하면서
+    // 듣는 이에게 말하는 꼴(너희·내가)이 없으면 새 서사로 봅니다
+    if (prevEnd && !AUTO_CONN.test(prevEnd)) {
+      let k = i;
+      while (k < mask.length && mask[k] !== ' ') k++;
+      const w = mask.slice(i, k);
+      const w2 = w.replace(/\u0003+$/, '');
+      const mm = /^(.+?)(이|가|께서|은|는)$/.exec(w2);
+      if (mm && mm[1].length >= 2 && !AUTO_CONT.test(mm[1]) && !AUTO_CONT.test(w2) &&
+          !AUTO_ADDR.test(mask)) return true;
+    }
+    return false;
+  }
+
+  /* 절 하나 → 런 목록 (자동 대화: 'a' 열기 · 'a2' 이어짐 · '/' 닫기) */
+  function autoRuns(text, ctx) {
+    const st = ctx.state;
+    if (!text) return [];
+    if (hasQuotes(text)) {                       // 따옴표가 섞인 절은 기존 흐름 그대로
+      const runs = [];
+      if (st.adq) { runs.push({ type: '/' }); st.adq = false; st.adqSpan = false; }
+      const pr = parseRuns(text, st);
+      updateSpeaker(pr.filter(r => r.type === 'n').map(r => r.text).join(' '), st, ctx.bookId);
+      return runs.concat(pr);
+    }
+    const mask = maskTokens(text);
+    const pieces = [];
+    const runs = [];
+    const seen = { c: 1 };
+    let i = 0;
+
+    if (st.adq) {
+      let cont = true;
+      if (st.emptyOpen) st.emptyOpen = false;             // 도입어만 있고 대화는 이 절부터
+      else if (autoNewTurn(mask, st.prevEnd)) {           // 새 서사 — 직전 절 끝에서 닫음
+        pieces.push(seen); st.adq = false; st.adqSpan = false; cont = false;
+      }
+      if (cont) {
+        const stop = autoClose(text, mask, 0);
+        if (stop.at > 0) {
+          pieces.push({ k: 'a', s: 0, e: stop.at, open: !st.adqSpan });
+          st.adqSpan = true;
+        }
+        if (stop.closed) { pieces.push(seen); st.adq = false; st.adqSpan = false; i = stop.at; }
+        else i = text.length;
+      }
+    }
+
+    while (i < text.length) {
+      const op = autoOpener(mask, i);
+      if (!op) { pieces.push({ k: 'n', s: i, e: text.length }); break; }
+      const narr = text.slice(i, op.sp);
+      const stop = autoClose(text, mask, op.sp);
+      // 화자: 도입 문장의 주어 → 없으면 도입어의 높임말
+      if (!updateSpeaker(narr, st, ctx.bookId)) {
+        if (AUTO_HONOR.test(op.word)) st.speaker = isNT(ctx.bookId) ? 'jesus' : 'divine';
+        else st.speaker = 'other';
+      }
+      pieces.push({ k: 'n', s: i, e: op.sp });
+      if (stop.at > op.sp) {
+        pieces.push({ k: 'a', s: op.sp, e: stop.at, open: true });
+        st.adqSpan = true;
+      }
+      if (stop.closed) { pieces.push(seen); i = stop.at; st.adqSpan = false; }
+      else {
+        st.adq = true;
+        st.emptyOpen = !(stop.at > op.sp);      // '입을 열어 … 이르시되'처럼 도입어로 끝난 절
+        i = text.length; break;
+      }
+    }
+
+    for (const p of pieces) {
+      if (p.c) { runs.push({ type: '/' }); continue; }
+      const body = toTokenText(text.slice(p.s, p.e));
+      if (!body) continue;
+      if (p.k === 'n') runs.push({ type: 'n', text: body });
+      else runs.push({ type: p.open ? 'a' : 'a2', text: body, open: !!p.open });
+    }
+    const tail = mask.replace(/\s+$/, '');
+    const cut = tail.lastIndexOf(' ');
+    st.prevEnd = tail.slice(cut + 1).replace(/\u0003/g, '');
+    return runs;
+  }
+
   /* ---------- 텍스트 → 런(따옴표 상태 유지) ----------
      run.type: 'n'(서사) 'q'(큰따옴표) 's'(작은따옴표) '/'(닫힘)          */
   function parseRuns(text, st) {
@@ -194,20 +427,21 @@
     return runs;
   }
 
-  /* ---------- 화자 추적 ---------- */
+  /* ---------- 화자 추적 (주어를 찾았으면 true) ---------- */
   function updateSpeaker(narration, st, bookId) {
-    if (!narration) return;
+    if (!narration) return false;
     SPEECH_RE.lastIndex = 0;
     let m, last = null;
     while ((m = SPEECH_RE.exec(narration))) last = m;
-    if (!last) return;
+    if (!last) return false;
     const subj = last[1];
-    if (/예수|그리스도|메시아|인자/.test(subj)) { st.speaker = 'jesus'; return; }
+    if (/예수|그리스도|메시아|인자/.test(subj)) { st.speaker = 'jesus'; return true; }
     if (DIVINE_SUBJ.test(subj)) {
       st.speaker = (isNT(bookId) && /주님/.test(subj) && !/하나님/.test(subj)) ? 'jesus' : 'divine';
-      return;
+      return true;
     }
     st.speaker = 'other';
+    return true;
   }
 
   function headingHtml(text, ctx) {
@@ -267,8 +501,10 @@
       while (isClose(segs[k])) { skipped++; k--; }
       if (k < 0 || segs[k].t !== 'x') continue;
       const textSeg = k;
-      // 난외주 자리표(\u0005n\u0006)·남은 토큰은 낱말로 치지 않습니다
-      const clean = segs[textSeg].s.replace(/(\u0005\d+\u0006|\u0001[^\u0001\u0002]*\u0002)+$/, '');
+      // 난외주 자리표(\u0005n\u0006)·남은 토큰은 낱말로 치지 않습니다.
+      // 원자료가 '하셨다 ⟦H1961⟧'처럼 토큰을 띄어 붙인 자리는 앞 낱말에 붙입니다
+      const clean = segs[textSeg].s.replace(/(\u0005\d+\u0006|\u0001[^\u0001\u0002]*\u0002)+$/, '')
+        .replace(/\s+$/, '');
       const mm = /(\S+)$/.exec(clean);
       if (!mm || !mm[1]) continue;
       let startSeg = textSeg, off = mm.index, closeAt = i;
@@ -335,6 +571,10 @@
     if (slots.length) {
       html = html.replace(/\u0005(\d+)\u0006/g, (_, k) => noteBtn(slots[Number(k)], ctx.curVerse, ctx));
     }
+    // 낱말 하나에 원어 코드가 둘 붙은 자리(밴⟦G2192⟧⟦G1064⟧)나 이미 버튼이 된
+    // 낱말에 띄어 붙은 코드는 풀리지 않고 남습니다 — 글자는 그대로 두고 표만 걷어 냅니다
+    html = html.replace(/\u0001[^\u0001\u0002]*\u0002/g, '');
+    if (ctx.autoDq) html = html.replace(/[⟦⟧]/g, '');
     return html;
   }
 
@@ -348,15 +588,18 @@
     let first = true;
 
     // 앞 블록에서 열린 담화는 이 블록에서 다시 열어 이어 준다
+    const auto = !!ctx.autoDq && !inline;      // 따옴표 없는 한국어 본문
     if (!ctx.qstack) ctx.qstack = [];
     let emitted = ctx.qstack.length;
     for (const cls of ctx.qstack) html += '<span class="' + cls + '">';
 
     for (const v of vs) {
       ctx.curVerse = v.n;
-      const runs = parseRuns(v.t || '', ctx.state);
-      const narration = runs.filter(r => r.type === 'n').map(r => r.text).join(' ');
-      updateSpeaker(narration, ctx.state, ctx.bookId);
+      const runs = auto ? autoRuns(v.t || '', ctx) : parseRuns(v.t || '', ctx.state);
+      if (!auto) {
+        const narration = runs.filter(r => r.type === 'n').map(r => r.text).join(' ');
+        updateSpeaker(narration, ctx.state, ctx.bookId);
+      }
 
       let pendingVn = (v.n !== prevN) ? '<sup class="vn" data-v="' + v.n + '">' + v.n + '</sup>' +
         xrFor(v.n, ctx) + noteBadge(v.n, ctx) : null;
@@ -375,7 +618,10 @@
         }
         if (r.open) {
           let cls;
-          if (r.type === 'q') {
+          if (r.type === 'a') {
+            cls = 'dq' +
+              (ctx.state.speaker === 'jesus' ? ' jw' : ctx.state.speaker === 'divine' ? ' dw' : '');
+          } else if (r.type === 'q') {
             cls = (r.lvl >= 2 ? 'dq dq2' : 'dq') +
               (ctx.state.speaker === 'jesus' ? ' jw' : ctx.state.speaker === 'divine' ? ' dw' : '');
           } else {
@@ -386,7 +632,7 @@
           ctx.qstack.push(cls); emitted++;
           html += '<span class="' + cls + '">';
           if (pendingVn && !inline) { html += pendingVn; pendingVn = null; }
-          html += '<i class="qm">' + (r.type === 'q' ? '"' : "'") + '</i>';
+          if (r.type !== 'a') html += '<i class="qm">' + (r.type === 'q' ? '"' : "'") + '</i>';
         }
         if (pendingVn) { html += pendingVn; pendingVn = null; }
         html += inner(r, ctx);
@@ -396,6 +642,9 @@
       first = false;
     }
     while (emitted-- > 0) html += '</span>';
+    // 문단 경계에서 대화를 닫습니다. 다만 인쇄처럼 절 하나씩(headless) 그릴 때는
+    // 따옴표 블록과 같이 다음 절로 이어 줍니다
+    if (auto && !headless) { ctx.state.adq = false; ctx.state.adqSpan = false; ctx.qstack.length = 0; }
     ctx.prevVerse = prevN;
     return headless ? html : '<p class="v">' + html + '</p>';
   }
@@ -436,6 +685,7 @@
       prevN = v.n;
     }
     while (emitted-- > 0) html += '</span>';
+    if (ctx.autoDq) { ctx.state.adq = false; ctx.state.adqSpan = false; if (ctx.qstack) ctx.qstack.length = 0; }
     ctx.prevVerse = prevN;
     return html;
   }
@@ -451,7 +701,10 @@
       xmap: null, showXref: opts.showXref !== false,
       strongMode: opts.strongMode || 'dot',
       showNotes: opts.showNotes !== false,
-      noteMap: collectNotes(chObj)
+      noteMap: collectNotes(chObj),
+      // 대화 따옴표가 없는 한국어 본문(개역개정·개역한글·국한문·난외주·원어)은
+      // 발화 도입어와 인용 종결구로 대화를 자동 분리합니다
+      autoDq: opts.autoDq !== false && !chapterHasQuotes(chObj)
     };
     // 장의 구약 연결 주석 → 절 번호별 개수 (배지 표시용)
     if (opts.xref && opts.xref.length) {
@@ -542,6 +795,6 @@
   }
 
   global.FLRender = { renderChapter, makeCtx, renderStream, renderPoemVerses, RAIL_COLORS,
-    xrefChapterHtml, xrefVerseHtml, XR_LEVEL, wrapStrong, ST_TOKEN,
+    xrefChapterHtml, xrefVerseHtml, XR_LEVEL, wrapStrong, ST_TOKEN, autoRuns,
     notesOf, noteList, noteBadge };
 })(window);

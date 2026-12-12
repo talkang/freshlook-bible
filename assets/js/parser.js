@@ -493,6 +493,21 @@
         return [v, body, fns];
       });
 
+      // 이 장 본문에 대화 따옴표가 있는지 (원어 표기본의 "⟦G1437⟧ 자리표는 빼고) —
+      // 편지·조서를 인용 박스로 빼 가기 전에 셉니다
+      const hasQuote = cleaned.some(([, t]) => {
+        for (let i = 0; i < t.length; i++) {
+          const ch = t[i];
+          if (ch !== '"' && ch !== '\u201c' && ch !== '\u201d') continue;
+          let p0 = i - 1, n0 = i + 1;
+          while (p0 >= 0 && t[p0] === ' ') p0--;
+          while (n0 < t.length && t[n0] === ' ') n0++;
+          if (t[p0] === '⟧' || t[n0] === '⟦') continue;
+          return true;
+        }
+        return false;
+      });
+
       const plain = cleaned.map(r => [r[0], r[1]]);
       const docs = EPISTLES[bid] ? {} : findDocuments(plain);
       const pieces = docParts(cleaned, docs);
@@ -570,7 +585,7 @@
       });
 
       for (const bl of blocks) delete bl.lid;
-      outChapters.push({ n: c, b: blocks.filter(bl => (bl.vs && bl.vs.length) || bl.k === 'h'), fn: fnTable });
+      outChapters.push({ n: c, b: blocks.filter(bl => (bl.vs && bl.vs.length) || bl.k === 'h'), fn: fnTable, q: hasQuote ? 1 : 0 });
     }
     return {
       out: { id: bid, name: b.name, abbr: b.abbr, nc: b.nc, outline: outline, ch: outChapters },
