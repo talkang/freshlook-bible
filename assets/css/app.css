@@ -36,7 +36,7 @@
   --ink-2:         #C3C0B7;
   --ink-dim:       #8C929D;
   --ink-faint:     #5F6570;
-  --dot-line:      rgba(233,230,222,.17);   /* 원어 점선 밑줄 (다크) */
+  --dot-line:      rgba(233,230,222,.30);   /* 원어 점선 밑줄 (다크 · v1.11.2 진하게) */
   --danger:        #C4796A;              /* 지우기 같은 되돌리기 어려운 동작 */
   --text-strong:   #F4F1E9;              /* 장 숫자 · 소제목 · 시트 제목 */
   --tx-mark-ink:   #F0DFB8;
@@ -184,7 +184,7 @@ html[data-fw="bold"]{--fw:540;--fw-dq:500;--fw-soft:470;--fw-emph:700;--fw-head:
   --ink-2:         #333944;
   --ink-dim:       #5B6472;
   --ink-faint:     #868E9A;
-  --dot-line:      rgba(42,46,54,.19);      /* 원어 점선 밑줄 (화이트) */
+  --dot-line:      rgba(42,46,54,.32);      /* 원어 점선 밑줄 (화이트 · v1.11.2 진하게) */
   --danger:        #A9503F;
   --text-strong:   #14161B;
   --tx-mark-ink:   #5E4A12;
@@ -596,8 +596,10 @@ html[data-headfont="1"] .h2{font-style:normal;letter-spacing:.01em}
 }
 [data-theme="light"] .era{background:#F3F4F6;border-color:#E6E8EC;color:#7A828E}
 
-/* 소제목 · 개요 막대 (v1.11.0 — 프레시룩 1·2단계 색)
-   1단계는 본문 왼쪽 4px 막대(2배 두께), 2단계는 그 안쪽 3px 막대.
+/* 소제목 · 개요 막대 (v1.11.0 — 프레시룩 1·2단계 색 · v1.11.2 두께)
+   1단계는 본문 왼쪽 4px 막대, 2단계는 그 안쪽 6px 막대(3px→6px, 두 배).
+   왼쪽 여백은 4px + 1px 틈 + 6px = 11px 이고, 세로 이름표(13px)가 그 오른쪽에
+   서도록 본문 들여쓰기를 26px→30px 로 넓혔습니다.
    색은 프레시룩 목차의 #RRGGBB 그대로이고, 어두운 화면·밝은 화면에 맞춘
    두 가지 변형(--ocd / --ocl)을 함께 받습니다. */
 .sec{position:relative;--rail:var(--ocd,var(--oc,#2b3440))}
@@ -608,18 +610,19 @@ html[data-theme="light"] .sec{--rail:var(--ocl,var(--oc,#2b3440))}
   box-shadow:0 0 0 .5px rgba(0,0,0,.22);
 }
 .sec .rail span{
-  position:absolute;left:10px;top:4.6em;
+  position:absolute;left:13px;top:4.6em;
   writing-mode:vertical-rl;text-orientation:mixed;
   font-family:var(--ui);font-size:7.5px;letter-spacing:.2em;
   color:var(--rail,#5a6472);white-space:nowrap;
   padding:2px 0;opacity:.8;
 }
-.sec-body{padding-left:26px}
+.sec-body{padding-left:30px}
 .sec-norail .sec-body{padding-left:0}
-/* 2단계 중단락 — 1단계 막대 바로 안쪽에 3px 막대 (두 색이 나란히 보임)
+/* 2단계 중단락 — 1단계 막대 바로 안쪽에 6px 막대 (두 색이 나란히 보임)
    v1.11.1 — 2단계 막대는 1단계보다 흐리게 그어 두 줄이 한 줄로 뭉쳐 보이지 않게 합니다.
-   불투명도는 --rail2-op 로 두고 테마별로 조금씩 다르게 잡습니다. */
-.sec .sec2 .rail2{left:-21px;width:3px;opacity:var(--rail2-op,.42);background:var(--rail);box-shadow:none}
+   불투명도는 --rail2-op 로 두고 테마별로 조금씩 다르게 잡습니다.
+   v1.11.2 — 두께 3px→6px. sec-body 들여쓰기(30px)에서 5px 를 빼 1단계 줄과 1px 틈을 둡니다. */
+.sec .sec2 .rail2{left:-25px;width:6px;opacity:var(--rail2-op,.42);background:var(--rail);box-shadow:none}
 .sec .sec2 .sec-body{padding-left:8px}
 
 /* 제목 앞 동그란 색 점 */
@@ -1383,12 +1386,21 @@ button.xrc-v{cursor:pointer}
 }
 .wst:active{background:var(--field-on)}
 .wst:focus-visible{outline:1.5px solid var(--accent);outline-offset:1px}
-/* 원어 보기 3단 (v1.10.10) — 점선 밑줄 · 작은 코드 · 표시 숨김 */
+/* 원어 보기 3단 (v1.10.10) — 점선 밑줄 · 작은 코드 · 표시 숨김
+   v1.11.2 — 테두리(border) 대신 글자 장식(text-decoration)으로 그어 밑줄이 글씨
+   바로 아래에 붙게 합니다. 테두리는 인라인 상자의 아래 끝(디센더 아래)에 붙어
+   글씨에서 떨어져 보였습니다. 1.2px 점선 + 1.5px 띄움이 안드로이드 크롬에서
+   가장 바짝 붙는 값입니다(사진 확인 · downloads/v1112-strong-*.png). */
 html[data-strong="dot"] .wst{
-  border-bottom:1px dotted var(--dot-line);
-  padding-bottom:.03em;
+  border-bottom:0;padding-bottom:0;
+  text-decoration-line:underline;
+  text-decoration-style:dotted;
+  text-decoration-color:var(--dot-line);
+  text-decoration-thickness:1.2px;
+  text-underline-offset:1.5px;
+  text-decoration-skip-ink:none;
 }
-html[data-strong="dot"] .wst:active{border-bottom-color:var(--accent)}
+html[data-strong="dot"] .wst:active{text-decoration-color:var(--accent)}
 html[data-strong="code"] .wst::after{
   content:attr(data-strong);
   font-family:var(--ui);font-size:.56em;font-weight:500;font-style:normal;
@@ -1636,7 +1648,7 @@ sup.vn::after{
 body.cmp-on #reader{padding-bottom:14px}
 .cmp-body .sec-body{padding-left:20px}
 .cmp-body .sec .rail span{display:none}   /* 비교 칸에서는 세로 이름표를 뺍니다 (제목이 위에 있습니다) */
-.cmp-body .sec .sec2 .rail2{left:-16px;width:3px}
+.cmp-body .sec .sec2 .rail2{left:-15px;width:6px}   /* v1.11.2 — 3px→6px */
 .cmp-body .sec .sec2 .sec-body{padding-left:6px}
 .cmp-body .empty{padding:18px 0}
 /* 넓은 화면 — 칸 사이 여백을 넉넉히 주고, 글자는 기본 크기에서 조금만 줄입니다 */
@@ -1647,7 +1659,7 @@ body.cmp-on #reader{padding-bottom:14px}
   #chapter .cmp-grid.cols-2{--fs:calc(var(--fs-base,17px) * .96)}
   #chapter .cmp-grid.cols-3{--fs:calc(var(--fs-base,17px) * .9)}
   #chapter .cmp-body .sec-body{padding-left:16px}
-  #chapter .cmp-body .sec .sec2 .rail2{left:-11px;width:2.5px}
+  #chapter .cmp-body .sec .sec2 .rail2{left:-11px;width:5px}   /* v1.11.2 — 2.5px→5px */
   #chapter .cmp-body .sec .sec2 .sec-body{padding-left:7px}
   #chapter .cmp-body .h1{margin-top:1.15em}
   #chapter .cmp-body .h1:first-child{margin-top:.35em}
@@ -1668,8 +1680,8 @@ body.cmp-on #reader{padding-bottom:14px}
   #chapter .cmp-pick i{right:3px;font-size:7px}
   #chapter .cmp-sel{height:22px;padding:0 12px 0 2px;font-size:10px;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #chapter .cmp-btn{height:20px;min-width:18px;padding:0 4px;font-size:9px}
-  #chapter .cmp-body .sec-body{padding-left:12px}
-  #chapter .cmp-body .sec .sec2 .rail2{left:-8px;width:2px}
+  #chapter .cmp-body .sec-body{padding-left:13px}
+  #chapter .cmp-body .sec .sec2 .rail2{left:-8px;width:4px}   /* v1.11.2 — 2px→4px */
   #chapter .cmp-body .sec .sec2 .sec-body{padding-left:5px}
   #chapter .cmp-body .sec .rail span{display:none}   /* 세로 글씨 이름표는 좁은 칸에서 뺍니다 */
   #chapter .cmp-body .h1{margin-top:1.1em}
