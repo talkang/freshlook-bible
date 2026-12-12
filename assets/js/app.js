@@ -264,6 +264,21 @@
     return (S.xref.chapters && S.xref.chapters[String(chap)]) || null;
   }
 
+  /* ---------------- 소제목 연대 (저작권 없는 자체 정리 자료) ----------------
+     책·장·절 범위로 적힌 연대표를 한 번만 받아 두고, 장을 그릴 때 넘깁니다. */
+  async function loadChronology() {
+    if (S.chron) return S.chron;
+    if (S.chronTried) return null;
+    S.chronTried = true;
+    try {
+      const r = await fetch('data/chronology.json');
+      if (!r.ok) return null;
+      const d = await r.json();
+      S.chron = (d && d.books) ? d : null;
+      return S.chron;
+    } catch (e) { return null; }
+  }
+
   /* ---------------- 글꼴 · 글자 굵기 (v1.10.0) ---------------- */
   const FONTS = {
     mixed: { label: '표준(혼합)', desc: '명조 본문 + 고딕 이름' },
@@ -356,6 +371,7 @@
     await loadXref(bookId);
     const xrItems = xrefOf(bookId, chap);
     S.xrefCh = xrItems;
+    const chron = await loadChronology();
 
     // 창세기~신명기: 이 장에서 시작하는 토라포션 배너
     let tpBanners = null;
@@ -372,7 +388,8 @@
           xref: S.opts.xref ? xrItems : null,
           showXref: !!S.opts.xref,
           torahBanners: S.opts.tp ? tpBanners : null,
-          strongMode: strongMode()
+          strongMode: strongMode(),
+          chronology: chron
         })
       : '<p class="empty">본문이 없습니다</p>';
 
@@ -1812,6 +1829,8 @@
     $('#btn-legend').onclick = () => openSheet('sheet-legend');
     $('#btn-overview').onclick = openOverview;
     $('#btn-settings').onclick = () => openSheet('sheet-settings');
+    const sClose = $('#settings-close');
+    if (sClose) sClose.onclick = () => closeSheets();
     $('#btn-theme').onclick = toggleTheme;
     $$('#seg-theme button').forEach(b => b.onclick = () => applyTheme(b.dataset.v, true));
     $('#btn-mode').onclick = () => {
@@ -1987,7 +2006,8 @@
       closeSheets();
       if (!window.FLPrint) { toast('출력 기능을 불러오지 못했습니다'); return; }
       window.FLPrint.open({
-        index: S.index, getBook: getBook, bookId: S.bookId, chap: S.chap, font: fontKind()
+        index: S.index, getBook: getBook, bookId: S.bookId, chap: S.chap, font: fontKind(),
+        chronology: S.chron
       });
     };
 

@@ -449,6 +449,43 @@
       .replace(/⟦(\d+)⟧/g, (_, id) => chip(id, ctx.fnTable));
   }
 
+  /* ---------- 소제목 옆 연대 꼬리표 (v1.10.14) ----------
+     연대 자료(data/chronology.json)는 번역본 소제목 문구가 아니라
+     책·장·절 범위([장, 시작절, 끝절, 표기])로 적혀 있습니다.
+     그 장의 소제목 절이 범위에 들어오면 표기를 붙이고, 같은 범위에
+     소제목이 여럿이면 맨 처음 소제목에만 붙입니다(used).
+     소제목이 없는 번역본·장에서는 아무것도 넣지 않습니다. */
+  function eraListFor(chron, bookId, ch) {
+    if (!chron) return null;
+    const books = chron.books || chron;
+    const rows = books[String(bookId)];
+    if (!rows || !rows.length) return null;
+    const out = [];
+    for (const r of rows) {
+      if (Number(r[0]) !== Number(ch)) continue;
+      out.push({ v0: Number(r[1]), v1: Number(r[2]), era: String(r[3]), used: false });
+    }
+    return out.length ? out : null;
+  }
+
+  function eraOf(blk, ctx) {
+    const list = ctx && ctx.eraList;
+    if (!list || !blk || blk.v === null || blk.v === undefined) return '';
+    const v = Number(blk.v);
+    for (const e of list) {
+      if (e.used) continue;
+      if (v >= e.v0 && v <= e.v1) { e.used = true; return e.era; }
+    }
+    return '';
+  }
+
+  /* 소제목(블록)에 붙일 연대 꼬리표 — 인쇄 조판도 이 함수를 씁니다 */
+  function eraHtml(blk, ctx) {
+    const era = eraOf(blk, ctx);
+    if (!era) return '';
+    return '<span class="era" aria-label="연대 ' + esc(era) + '">' + esc(era) + '</span>';
+  }
+
   /* ---------- 원어 표시(⟦H7225⟧) → 낱말 버튼 ----------
      원자료는 낱말 바로 뒤에 태그가 붙습니다('태초에⟦H7225⟧').
      색 입힌 HTML 에서 태그 앞의 마지막 낱말을 찾아 그 낱말만 감쌉니다.
@@ -704,7 +741,8 @@
       noteMap: collectNotes(chObj),
       // 대화 따옴표가 없는 한국어 본문(개역개정·개역한글·국한문·난외주·원어)은
       // 발화 도입어와 인용 종결구로 대화를 자동 분리합니다
-      autoDq: opts.autoDq !== false && !chapterHasQuotes(chObj)
+      autoDq: opts.autoDq !== false && !chapterHasQuotes(chObj),
+      eraList: eraListFor(opts.chronology, book.id, chObj && chObj.n)
     };
     // 장의 구약 연결 주석 → 절 번호별 개수 (배지 표시용)
     if (opts.xref && opts.xref.length) {
@@ -772,11 +810,12 @@
 
     for (const blk of blocks) {
       if (blk.k === 'h') {
+        const era = eraHtml(blk, ctx);
         if (blk.l === 2) {
-          html += '<p class="h2">' + headingHtml(blk.t, ctx) + '</p>';
+          html += '<p class="h2">' + headingHtml(blk.t, ctx) + era + '</p>';
         } else {
           openSec(blk.t);
-          html += '<h2 class="h1">' + headingHtml(blk.t, ctx) + '</h2>';
+          html += '<h2 class="h1">' + headingHtml(blk.t, ctx) + era + '</h2>';
         }
         continue;
       }
@@ -796,5 +835,5 @@
 
   global.FLRender = { renderChapter, makeCtx, renderStream, renderPoemVerses, RAIL_COLORS,
     xrefChapterHtml, xrefVerseHtml, XR_LEVEL, wrapStrong, ST_TOKEN, autoRuns,
-    notesOf, noteList, noteBadge };
+    notesOf, noteList, noteBadge, eraHtml, eraListFor };
 })(window);

@@ -266,6 +266,13 @@ body.fl-open{overflow:hidden}
   color:#14161B;
 }
 .fl-doc .h1:first-child{margin-top:0}
+/* 소제목 옆 연대 꼬리표 — 인쇄에서는 테두리 없이 작은 글씨로만 */
+.fl-doc .era{
+  display:inline;margin-left:.5em;padding:0;
+  font-family:var(--ui);font-size:.58em;font-weight:400;font-style:normal;
+  letter-spacing:.03em;color:#7E7666;background:none;border:0;
+  vertical-align:.14em;white-space:nowrap;
+}
 .fl-doc .h2{margin:.5em 0 .28em;font-size:.93em;line-height:1.5;color:#5C574C}
 .fl-doc .po .st{gap:1.5mm;margin-bottom:.1em}
 .fl-doc .po .gutter{flex:0 0 3mm;font-size:.5em}

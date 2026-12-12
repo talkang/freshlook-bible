@@ -557,6 +557,18 @@ html[data-headfont="1"] .h2{font-style:normal;letter-spacing:.01em}
   color:var(--ink-dim);letter-spacing:.01em;
 }
 
+/* 소제목 옆 연대 꼬리표 (BC / AD · v1.10.14)
+   소제목 글자보다 작고 은은하게 — 읽기를 방해하지 않는 표시로 둡니다 */
+.era{
+  display:inline-block;margin-left:.5em;padding:.1em .45em .12em;
+  font-family:var(--ui);font-size:.6em;font-style:normal;font-weight:400;
+  letter-spacing:.03em;line-height:1.45;color:var(--ink-faint);
+  background:var(--field);border:1px solid var(--line-soft);border-radius:5px;
+  vertical-align:.16em;white-space:nowrap;word-break:keep-all;
+  user-select:none;-webkit-user-select:none;
+}
+[data-theme="light"] .era{background:#F3F4F6;border-color:#E6E8EC;color:#7A828E}
+
 /* 개요 막대 */
 .sec{position:relative}
 .sec .rail{
@@ -672,7 +684,7 @@ html[data-mode="essential"] .c-name{color:inherit}
 .bottom{
   position:fixed;left:0;right:0;bottom:0;z-index:40;
   display:flex;align-items:center;justify-content:space-around;
-  height:auto;min-height:54px;padding:6px 6px calc(4px + env(safe-area-inset-bottom));
+  height:auto;min-height:54px;padding:6px 6px calc(9px + env(safe-area-inset-bottom));
   background:linear-gradient(0deg, var(--bottom-fade) 60%, transparent);
   backdrop-filter:blur(10px);
 }
@@ -945,13 +957,48 @@ html[data-nameemph="0"] .fprev .nm{font-weight:var(--fw,450)}
 .splashtxt .s{font-size:10px;letter-spacing:.4em;color:var(--accent-dim);margin-top:10px}
 .splash.off{opacity:0;pointer-events:none}
 
-/* 데스크톱 보정 */
+/* ---------- 데스크톱 · 태블릿 보정 ---------- */
 @media (min-width:700px){
   .bar{max-width:720px;margin:0 auto;border-radius:0 0 12px 12px}
   .bottom{max-width:720px;left:50%;transform:translateX(-50%);bottom:12px;border-radius:16px;background:var(--float-bg);border:1px solid var(--line)}
   .sheet{left:50%;transform:translateX(-50%) translateY(102%);max-width:620px;border-radius:18px 18px 0 0}
   .sheet.on{transform:translateX(-50%) translateY(0)}
 }
+
+/* 태블릿 가로처럼 넓은 화면 — 본문이 660px 에 갇혀 좁아 보이지 않도록 기기 폭에 맞춰 넓힙니다 (v1.10.14) */
+@media (min-width:768px){
+  #chapter{max-width:min(88vw,960px);padding:0 clamp(20px,3.2vw,40px)}
+  .bar{max-width:min(92vw,1040px)}
+  .bottom{left:50%;right:auto;transform:translateX(-50%);width:min(92vw,1040px);max-width:min(92vw,1040px);bottom:calc(12px + env(safe-area-inset-bottom))}
+  .h1{margin-top:2.1em}
+}
+@media (min-width:1024px){
+  #chapter{max-width:min(86vw,1040px);padding:0 clamp(24px,3.6vw,56px)}
+}
+
+/* ---------- 읽기 설정 — 바닥 시트가 아니라 화면 가운데 카드로 (v1.10.14) ----------
+   안드로이드 하단 내비게이션 바에 붙어 조작하기 불편하던 문제를 없앱니다. */
+#sheet-settings{
+  left:50%;right:auto;top:50%;bottom:auto;
+  width:min(92vw,560px);max-width:min(92vw,560px);
+  max-height:min(82dvh,720px);
+  border:1px solid var(--line);border-top:1px solid var(--line);border-radius:18px;
+  padding:14px 18px calc(18px + env(safe-area-inset-bottom));
+  transform:translate(-50%,-50%) scale(.965);
+  opacity:0;pointer-events:none;
+  transition:transform .22s cubic-bezier(.22,.9,.25,1), opacity .18s ease;
+}
+#sheet-settings.on{transform:translate(-50%,-50%) scale(1);opacity:1;pointer-events:auto}
+#sheet-settings .grab{display:none}
+#sheet-settings h2{margin-bottom:10px}
+#sheet-settings h2 .h2tx{display:flex;align-items:baseline;gap:8px;min-width:0}
+.sheet-x{
+  flex:0 0 auto;width:30px;height:30px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--ui);font-size:13px;line-height:1;color:var(--ink-dim);
+  background:var(--field);border:1px solid var(--line-soft);
+}
+.sheet-x:active{background:var(--press)}
 
 
 /* ---------- 보조 규칙 ---------- */

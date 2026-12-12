@@ -157,8 +157,10 @@
     return '<button class="fn" type="button" tabindex="-1" data-fn="' + id + '">' + esc(letter) + '</button>';
   }
 
-  function headingHtml(t, ctx) {
-    return esc(String(t).replace(/⟦N\|[^⟧]*⟧/g, '')).replace(/⟦(\d+)⟧/g, (_, id) => chipHtml(id, ctx.fnTable));
+  function headingHtml(blk, ctx) {
+    const t = (blk && blk.t !== undefined) ? blk.t : blk;
+    return esc(String(t).replace(/⟦N\|[^⟧]*⟧/g, '')).replace(/⟦(\d+)⟧/g, (_, id) => chipHtml(id, ctx.fnTable)) +
+      (global.FLRender.eraHtml ? global.FLRender.eraHtml(blk, ctx) : '');
   }
 
   function chapHeadHtml(book, chObj, cn) {
@@ -186,20 +188,21 @@
 
       items.push({ kind: 'chap', ch: cn, sec: null, html: chapHeadHtml(book, chObj, cn) });
 
-      const ctx = global.FLRender.makeCtx(book, chObj, { mode: 'all', strongMode: 'off', showNotes: false });
+      const ctx = global.FLRender.makeCtx(book, chObj, { mode: 'all', strongMode: 'off', showNotes: false,
+        chronology: st.host && st.host.chronology });
       let sec = null, secIdx = -1;
 
       (chObj.b || []).forEach((blk) => {
         if (blk.k === 'h') {
           const t = String(blk.t || '');
           if (blk.l === 2) {
-            items.push({ kind: 'h2', ch: cn, sec: sec, html: '<p class="h2">' + headingHtml(t, ctx) + '</p>' });
+            items.push({ kind: 'h2', ch: cn, sec: sec, html: '<p class="h2">' + headingHtml(blk, ctx) + '</p>' });
           } else {
             secIdx++;
             sec = { i: secIdx, color: RAIL[secIdx % RAIL.length], title: t.replace(/⟦\d+⟧/g, '') };
             items.push({
               kind: 'h1', ch: cn, sec: sec, railTitle: sec.title,
-              html: '<h2 class="h1">' + headingHtml(t, ctx) + '</h2>'
+              html: '<h2 class="h1">' + headingHtml(blk, ctx) + '</h2>'
             });
           }
           return;
