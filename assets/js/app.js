@@ -528,7 +528,8 @@
      · 접히거나 펴져 줄바꿈이 다시 잡히면(resize) 그 절이 같은 높이에 오도록 scrollTo 로 보정합니다
      · 비교 모드에서는 칸마다(.cmp-body) 읽던 절을 따로 기억해 칸 안의 자리도 지킵니다
      · 글자 크기(--fs·--fs-base)는 건드리지 않아 핀치로 키운 크기도 접었다 펴도 그대로입니다 */
-  const FOLD = { win: null, cols: [], timer: 0, lastW: window.innerWidth, lastH: window.innerHeight, adjusting: false, raf: 0 };
+  const FOLD = { win: null, cols: [], timer: 0, lastW: window.innerWidth, lastH: window.innerHeight,
+                 lastWide: window.innerWidth >= 600, adjusting: false, raf: 0 };
 
   function foldTopY() {
     const bar = $('.bar');
@@ -598,8 +599,9 @@
     const w = window.innerWidth, h = window.innerHeight;
     const wide = Math.abs(w - FOLD.lastW) >= 2;
     const tall = Math.abs(h - FOLD.lastH) >= 160;
+    const cross = isWideFs() !== FOLD.lastWide;   // 600px 경계를 넘으면 글자 크기가 바뀝니다(1px 변화라도)
     clearTimeout(FOLD.timer);
-    if (!wide && !tall) {
+    if (!wide && !tall && !cross) {
       FOLD.lastH = h;
       fitCmpBody();
       foldRemember();
@@ -609,6 +611,7 @@
     FOLD.timer = setTimeout(() => {
       FOLD.lastW = window.innerWidth;
       FOLD.lastH = window.innerHeight;
+      FOLD.lastWide = isWideFs();
       foldRestore();
     }, 140);
   }
