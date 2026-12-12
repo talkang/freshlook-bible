@@ -1820,14 +1820,14 @@
         $$('#hySeg button', body).forEach(function (x) { x.classList.toggle('on', x.dataset.mode === m); });
         var pane = $('#hyPane', body);
         var tools = $('#hyTools', body);
+        /* 가사 화면일 때만 머리 오른쪽(교독문 복사와 같은 자리)에 복사 버튼 */
+        setCopyAct(m);
         if (m === 'lyrics') {
           tools.innerHTML = '<button class="apx-ibtn" id="hyFsDown" type="button" aria-label="글자 작게">가−</button>' +
-            '<button class="apx-ibtn" id="hyFsUp" type="button" aria-label="글자 크게">가+</button>' +
-            '<button class="apx-ibtn" id="hyCopy" type="button">복사</button>';
+            '<button class="apx-ibtn" id="hyFsUp" type="button" aria-label="글자 크게">가+</button>';
           pane.innerHTML = hyLyricsHtml(h, st2);
           $('#hyFsDown', body).onclick = function () { st2.fs = Math.max(14, (st2.fs || 18) - 1); hySave(st2); pane.innerHTML = hyLyricsHtml(h, st2); };
           $('#hyFsUp', body).onclick = function () { st2.fs = Math.min(30, (st2.fs || 18) + 1); hySave(st2); pane.innerHTML = hyLyricsHtml(h, st2); };
-          $('#hyCopy', body).onclick = function () { copyText(hyPlainText(h)); };
         } else {
           tools.innerHTML = '<span class="hy-zoom" id="hyZoom">' +
             [1, 1.5, 2].map(function (z) {
@@ -1855,6 +1855,13 @@
           };
         }
       }
+      function setCopyAct(m) {
+        var acts = $('#apxActs');
+        if (!acts) return;
+        var on = (m === 'lyrics') && !!(h && h.lyrics);
+        acts.innerHTML = on ? '<button class="apx-ibtn" id="hyCopy" type="button">복사</button>' : '';
+        if (on) $('#hyCopy').onclick = function () { copyText(hyPlainText(h)); };
+      }
       function applyZoom(z) {
         var sc = $('#hyScore', body);
         if (sc) sc.style.width = (z * 100) + '%';
@@ -1879,7 +1886,11 @@
       var label = '';
       var m = /^\((\d{1,2})\)\s*/.exec(lines[0] || '');
       if (m) { label = m[1] + '절'; lines[0] = lines[0].replace(/^\(\d{1,2}\)\s*/, ''); }
-      else if (/^후렴\s*[:：]?/.test(lines[0] || '')) { label = '후렴'; }
+      else if (/^후렴\s*[:：]?/.test(lines[0] || '')) {
+        /* 「후렴:」 은 위에 붙는 「후렴」 표시가 대신하므로 줄에서 뺍니다 */
+        label = '후렴';
+        lines[0] = lines[0].replace(/^후렴\s*[:：]?\s*/, '');
+      }
       return { label: label, lines: lines.filter(function (x) { return x.trim() !== ''; }) };
     }).filter(function (v) { return v.lines.length; });
   }
@@ -1892,9 +1903,30 @@
           v.lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div>';
       }).join('') + '</div>';
   }
+  /* 복사용 글 — 「찬송가 N장. 제목」 + 절 번호(1. 2. …) · 후렴([후렴]) · 가사 줄바꿈 그대로 */
   function hyPlainText(h) {
-    if (!h) return '';
-    return h.num + '장. ' + (h.title || '') + '\n\n' + (h.lyrics || '');
+    if (!h || !h.lyrics) return '';
+    var vs = hyVerses(h.lyrics);
+    var numbered = vs.some(function (v) { return /^\d+$/.test(v.label); });
+    var verses = vs.filter(function (v) { return v.label !== '후렴'; }).length;
+    var autoNum = !numbered && verses > 1;   /* 번호 없는 여러 절은 1. 2. … 로 매깁니다 */
+    var k = 0;
+    var body = vs.map(function (v) {
+      var lines = v.lines.map(function (l) {
+        /* 절 안에 섞인 「후렴: …」 줄은 [후렴] 머리말로 */
+        var mc = /^\s*후렴\s*[:：]?\s*([\s\S]*)$/.exec(l);
+        if (!mc) return l;
+        return mc[1] ? '[후렴] ' + mc[1] : '[후렴]';
+      });
+      var head = lines.shift() || '';
+      var label = '';
+      if (v.label === '후렴') label = '[후렴]';
+      else if (/^\d+$/.test(v.label)) label = v.label + '.';
+      else if (autoNum) { k += 1; label = k + '.'; }
+      if (label) head = head ? label + ' ' + head : label;
+      return [head].concat(lines).join('\n').replace(/^\n+/, '');
+    }).filter(function (t) { return t.trim() !== ''; }).join('\n\n');
+    return '찬송가 ' + h.num + '장. ' + (h.title || '') + '\n\n' + body;
   }
 
   /* ---------------- 내보내기 ---------------- */
