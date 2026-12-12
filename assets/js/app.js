@@ -321,13 +321,43 @@
     document.head.appendChild(l);
   }
 
+  /* ---------------- 화면 폭에 따른 글자 크기 보정 (v1.10.20) ----------------
+     갤럭시 폴드처럼 접은 화면과 펼친 화면의 화면 배율(DPI)이 다른 기기에서는 같은 CSS px 이
+     펼친 화면에서 더 크게 보입니다. 그래서 폭 600px 이상(펼친 화면·태블릿)에서는 기본 크기의
+     85% 로 그려 두 화면의 체감 크기를 비슷하게 맞춥니다. 17px → 14.5px, 20px → 17px.
+     · S.opts.fs 는 '기본 크기'(접은 화면 기준), S.pinchFs 는 핀치로 키운 크기(같은 기준)
+     · 화면에 실제로 그려지는 값은 늘 effectiveFs() 를 거쳐 --fs · --fs-base 에 들어갑니다 */
+  const WIDE_FS_MIN = 600;        // 이 폭부터 '펼친 화면(넓은 화면)'으로 봅니다
+  const WIDE_FS_SCALE = 0.85;     // 펼친 화면에서 줄여 그리는 비율
+  const FS_MAX = 36;              // 핀치로 키울 수 있는 최대 크기(화면에 보이는 값)
+  function isWideFs() { return window.innerWidth >= WIDE_FS_MIN; }
+  function effectiveFs(rawFs) {
+    const f = Number(rawFs) > 0 ? Number(rawFs) : 17;
+    if (!isWideFs()) return f;
+    return Math.max(12, Math.round(f * WIDE_FS_SCALE * 2) / 2);   // 0.5px 단위
+  }
+  function rawFsNow() { return S.pinchFs !== null ? S.pinchFs : S.opts.fs; }
+  /* 핀치로 기억하는 값의 위·아래 — 화면에 보이는 크기(effectiveFs) 기준입니다
+     · 아래: 지금 화면의 기본 크기(설정값) — 그 밑으로는 내려가지 않습니다
+     · 위: 36px (펼친 화면은 0.85 로 줄어 보이므로 기억값을 그만큼 크게 잡습니다) */
+  function pinchMaxRaw() {
+    return isWideFs() ? Math.round(FS_MAX / WIDE_FS_SCALE * 2) / 2 : FS_MAX;
+  }
+  function applyEffectiveFs() {
+    const px = effectiveFs(rawFsNow());
+    const root = document.documentElement;
+    root.style.setProperty('--fs', px + 'px');
+    root.style.setProperty('--fs-base', px + 'px');   // 비교 칸은 이 값에서 조금 줄여 씁니다
+    root.setAttribute('data-fs-wide', isWideFs() ? '1' : '0');
+    return px;
+  }
+
   /* ---------------- 화면 ---------------- */
   function applyOptions() {
     const o = S.opts;
     const root = document.documentElement;
     S.pinchFs = null;   // 설정에서 크기를 바꾸면 핀치로 키운 글자도 기본 크기로 돌아갑니다
-    root.style.setProperty('--fs', o.fs + 'px');
-    root.style.setProperty('--fs-base', o.fs + 'px');   // 비교 칸은 이 값에서 조금 줄여 씁니다
+    applyEffectiveFs();  // 폭에 맞는 크기로 (펼친 화면이면 85%)
     root.style.setProperty('--lh', String(o.lh));
     // 글꼴·굵기는 CSS 변수 대신 html 속성으로 넘깁니다 (app.css 의 data-* 규칙)
     const kind = fontKind();
@@ -537,6 +567,9 @@
 
   function foldRestore() {
     FOLD.adjusting = true;
+    // 0) 폭에 맞는 글자 크기부터 적용합니다 (펼치면 85% 로 줄어듭니다) —
+    //    줄바꿈·칸 높이가 이 크기로 다시 잡힌 뒤에 앵커를 맞춰야 같은 절이 정확히 같은 자리에 옵니다
+    applyEffectiveFs();
     // 1) 새 폭에 맞춰 비교 칸 높이를 다시 잡습니다 — 칸 높이가 바뀌면 안쪽 위치도 밀립니다
     fitCmpBody();
     // 2) 비교 칸 — 칸마다 읽던 절이 같은 자리에 오도록 그 칸만 스크롤
@@ -2440,42 +2473,39 @@
        · 벌리면 커지고, 오므리면 설정에 지정한 기본 크기까지만 돌아옵니다 (그 아래로는 내려가지 않음)
        · #reader 의 touch-action:pan-y 가 브라우저 기본 핀치 줌을 막고, CSS --fs / --fs-base 만 바꿉니다
        · 읽는 동안에는 핀치한 크기를 유지하고, 앱을 새로 열거나 설정에서 크기를 바꾸면 기본으로 돌아갑니다 */
-    const FS_MAX = 36;
     let pinchDist0 = 0, pinchFs0 = 0, pinchBadgeTimer = 0;
     const pinchBadge = document.createElement('div');
     pinchBadge.className = 'fs-badge';
     pinchBadge.setAttribute('aria-live', 'polite');
     document.body.appendChild(pinchBadge);
-    function pinchCur() { return S.pinchFs !== null ? S.pinchFs : S.opts.fs; }
+    function pinchCur() { return rawFsNow(); }
     function pinchBadgeShow(px, autoHide) {
-      const base = S.opts.fs;
+      const base = effectiveFs(S.opts.fs);   // 지금 화면에서 보이는 기본 크기
       pinchBadge.textContent = px > base + 0.01 ? '글자 ' + px + 'px' : '기본 ' + base + 'px';
       pinchBadge.classList.add('show');
       clearTimeout(pinchBadgeTimer);
       if (autoHide) pinchBadgeTimer = setTimeout(() => pinchBadge.classList.remove('show'), 900);
     }
     function pinchApply(px) {
-      S.pinchFs = px;
-      const root = document.documentElement;
-      root.style.setProperty('--fs', px + 'px');
-      root.style.setProperty('--fs-base', px + 'px');
+      S.pinchFs = px;          // 기기 기본 크기(접은 화면 기준)로 기억합니다
+      return applyEffectiveFs();   // 화면에는 그 폭에 맞는 크기로 그립니다
     }
     function pinchStart(t) {
       pinchDist0 = Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
       pinchFs0 = pinchCur();
-      pinchBadgeShow(pinchFs0, false);
+      pinchBadgeShow(effectiveFs(pinchFs0), false);
     }
     function pinchMove(t) {
       if (!pinchDist0) return;
       const d = Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
       const base = S.opts.fs;
-      const next = Math.min(FS_MAX, Math.max(base, Math.round(pinchFs0 * (d / pinchDist0) * 2) / 2));
-      if (next !== S.pinchFs) pinchApply(next);
-      pinchBadgeShow(next, false);
+      const next = Math.min(pinchMaxRaw(), Math.max(base, Math.round(pinchFs0 * (d / pinchDist0) * 2) / 2));
+      const shown = next !== S.pinchFs ? pinchApply(next) : effectiveFs(S.pinchFs);
+      pinchBadgeShow(shown, false);
     }
     function pinchFinish() {
       pinchDist0 = 0;
-      pinchBadgeShow(pinchCur(), true);
+      pinchBadgeShow(effectiveFs(pinchCur()), true);
       fitCmpBody();   // 글자가 커져도 비교 칸 높이를 화면에 맞춥니다
     }
 
@@ -2584,7 +2614,15 @@
         cols: FOLD.cols.map(a => ({ v: (a.el.textContent || '').trim(), off: a.off }))
       })
     },
-    install: { isStandalone, hint: installHint, refresh: refreshInstallUI, run: doInstall, guide: openInstallGuide }
+    install: { isStandalone, hint: installHint, refresh: refreshInstallUI, run: doInstall, guide: openInstallGuide },
+    /* 화면 폭에 따른 글자 크기 보정 — 검증용 (펼친 화면이면 기본의 85%) */
+    fs: {
+      apply: applyEffectiveFs,
+      effective: effectiveFs,
+      raw: rawFsNow,
+      wide: isWideFs,
+      max: () => pinchMaxRaw()
+    }
   };
 
   document.addEventListener('DOMContentLoaded', init);

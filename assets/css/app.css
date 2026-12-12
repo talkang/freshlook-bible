@@ -263,7 +263,10 @@ html[data-fw="bold"]{--fw:540;--fw-dq:500;--fw-soft:470;--fw-emph:700;--fw-head:
 }
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0}
+/* 안드로이드 크롬·웹뷰의 자동 글자 키움(Font Boosting)을 끕니다 (v1.10.20)
+   — 폴드 접힘·펼침이나 화면 폭이 바뀔 때 브라우저가 글자를 제멋대로 키우지 않도록
+   html·body 양쪽에 100% 를 못박아 둡니다. 글자 크기는 앱이 --fs 로만 정합니다. */
+html,body{margin:0;padding:0;-webkit-text-size-adjust:100%;-moz-text-size-adjust:100%;text-size-adjust:100%}
 html{background:var(--bg-deep)}
 body{
   background:var(--bg);
