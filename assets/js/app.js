@@ -1315,12 +1315,14 @@
 
   /* ---------------- 각주 ---------------- */
   let fnCache = { table: [], chap: 0 };
-  function openFootnotes(id) {
-    const book = S.book;
+  function openFootnotes(id, trId) {
+    const tid = trId || S.trId;
+    const book = colBook(tid) || S.book;
     const ch = book.ch[S.chap - 1];
     const table = (ch && ch.fn) || [];
     fnCache = { table, chap: S.chap };
-    $('#fnSub').textContent = book.name + ' ' + S.chap + '장';
+    $('#fnSub').textContent = book.name + ' ' + S.chap + '장' +
+      (tid !== S.trId ? ' · ' + (trName(tid) || '') : '');
     $('#fnBody').innerHTML = table.length
       ? table.map((f, i) =>
         '<div class="fnitem" id="fni' + i + '"><span class="letter">' + esc(f[0]) + '</span>' +
@@ -2183,7 +2185,10 @@
     // 각주 클릭
     $('#chapter').addEventListener('click', (e) => {
       const chip = e.target.closest('.fn');
-      if (chip) { openFootnotes(Number(chip.dataset.fn)); }
+      if (chip) {
+        const col = chip.closest('.cmp-col');
+        openFootnotes(Number(chip.dataset.fn), col ? col.dataset.cmpTr : S.trId);
+      }
     });
 
     // 구약 연결 배지·절 · 구약 구절 이동 (본문·시트 어디서든)
