@@ -71,8 +71,8 @@
   }
 
   /** 지금 그린 장의 한 절 난외주 (시트에서 씁니다) */
-  function notesOf(bookId, chap, vn) {
-    const map = NOTE_STORE[String(bookId) + '|' + String(chap)];
+  function notesOf(bookId, chap, vn, key) {
+    const map = NOTE_STORE[key || (String(bookId) + '|' + String(chap))];
     return (map && map[Number(vn)]) || [];
   }
 
@@ -782,7 +782,9 @@
   function renderChapter(book, chObj, opts) {
     const ctx = makeCtx(book, chObj, opts);
     // 시트(난외주)가 이 장의 표시를 다시 읽을 수 있게 남겨 둡니다
-    NOTE_STORE[String(book.id) + '|' + String(chObj.n)] = ctx.noteMap;
+    // noteKey — 화면 분할 비교에서는 번역본마다 따로 보관합니다
+    ctx.noteKey = opts.noteKey || (String(book.id) + '|' + String(chObj.n));
+    NOTE_STORE[ctx.noteKey] = ctx.noteMap;
     const blocks = chObj.b || [];
     let banners = opts.torahBanners || null;
     let html = '';

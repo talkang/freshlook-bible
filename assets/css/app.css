@@ -1470,3 +1470,114 @@ sup.vn::after{
 .st-load .bar{height:4px;border-radius:3px;background:var(--field);overflow:hidden}
 .st-load .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8C7546,#C9A96A);transition:width .15s}
 .st-load .n{font-family:var(--ui);font-size:10px;color:var(--ink-faint);margin-top:6px;letter-spacing:.04em}
+
+/* =========================================================
+   화면 분할 비교 (v1.10.16)
+   번역본을 최대 3개까지 나란히 놓고 같은 책·장을 비교합니다.
+   · 768px 이상: 좌우 2단 · 3단, 칸마다 따로 세로 스크롤
+   · 768px 미만: 위아래로 쌓고, 칸마다 일정 높이에서 따로 스크롤
+   ========================================================= */
+.cmp-hint{
+  margin:7px 0 0;font-family:var(--ui);font-size:10px;line-height:1.6;
+  letter-spacing:.02em;color:var(--ink-faint);
+}
+.chap-head .meta .cmp-one{
+  margin-left:8px;height:22px;padding:0 9px;border-radius:7px;vertical-align:middle;
+  font-family:var(--ui);font-size:10px;letter-spacing:.04em;
+  color:var(--accent);background:var(--accent-bg);border:1px solid var(--accent-line);
+}
+.chap-head .meta .cmp-one:active{background:var(--field-on)}
+
+#chapter .cmp-grid{display:grid;align-items:stretch;margin:6px 0 4px}
+#chapter .cmp-grid.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+#chapter .cmp-grid.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+.cmp-col{display:flex;flex-direction:column;min-width:0;padding:0 12px}
+.cmp-col:first-child{padding-left:0}
+.cmp-col:last-child{padding-right:0}
+.cmp-col + .cmp-col{border-left:1px solid var(--line-soft)}
+
+.cmp-head{
+  display:flex;align-items:center;gap:5px;min-width:0;
+  padding:6px 0 7px;margin-bottom:6px;border-bottom:1px solid var(--line-soft);
+}
+.cmp-no{
+  flex:0 0 auto;width:15px;height:15px;border-radius:50%;
+  display:grid;place-items:center;
+  font-family:var(--ui);font-size:9px;line-height:1;
+  color:var(--accent-dim);border:1px solid var(--accent-line);background:var(--accent-bg);
+}
+.cmp-pick{position:relative;flex:1;min-width:0;display:flex;align-items:center}
+.cmp-pick i{
+  position:absolute;right:5px;font-style:normal;font-size:8px;line-height:1;
+  color:var(--accent-dim);pointer-events:none;
+}
+.cmp-sel{
+  flex:1;min-width:0;height:24px;padding:0 16px 0 4px;
+  font-family:var(--ui);font-size:11px;letter-spacing:.02em;
+  color:var(--accent);background:transparent;
+  border:1px solid transparent;border-radius:7px;
+  -webkit-appearance:none;appearance:none;text-overflow:ellipsis;
+  cursor:pointer;
+}
+.cmp-sel:hover{background:var(--field)}
+.cmp-sel:active{background:var(--accent-bg)}
+.cmp-btn{
+  flex:0 0 auto;height:22px;min-width:22px;padding:0 6px;border-radius:7px;
+  font-family:var(--ui);font-size:10px;line-height:1;color:var(--ink-faint);
+  border:1px solid var(--line);background:var(--field);
+}
+.cmp-btn:active{background:var(--press-2);color:var(--ink)}
+.cmp-btn.one{color:var(--accent);border-color:var(--accent-line);background:var(--accent-bg)}
+.cmp-body{
+  overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  max-height:var(--cmp-h,calc(100dvh - 245px));min-height:180px;
+  padding-right:3px;scrollbar-width:thin;
+}
+/* 비교 중에는 페이지 여백을 줄여 칸들이 화면 안에 들어오게 */
+body.cmp-on #reader{padding-bottom:14px}
+.cmp-body .sec-body{padding-left:16px}
+.cmp-body .empty{padding:18px 0}
+
+@media (min-width:768px){
+  #chapter .cmp-grid.cols-2{--fs:calc(var(--fs-base,17px) * .96)}
+  #chapter .cmp-grid.cols-3{--fs:calc(var(--fs-base,17px) * .9)}
+  #chapter .cmp-body .sec-body{padding-left:14px}
+  #chapter .cmp-body .h1{margin-top:1.15em}
+  #chapter .cmp-body .h1:first-child{margin-top:.35em}
+}
+
+/* 폰 — 좁아서 글자가 찌그러지지 않도록 위아래로 쌓습니다 */
+@media (max-width:767px){
+  #chapter .cmp-grid.cols-2,
+  #chapter .cmp-grid.cols-3{grid-template-columns:1fr}
+  .cmp-col{padding:0}
+  .cmp-col + .cmp-col{
+    border-left:0;border-top:1px solid var(--line-soft);
+    margin-top:8px;padding-top:6px;
+  }
+  #chapter .cmp-body{max-height:42dvh;min-height:0}
+  #chapter .cmp-grid.cols-3 .cmp-body{max-height:34dvh}
+}
+
+/* 번역본 시트 — 비교 칸 더하기 */
+.tr-lead .tr-lead-plus{color:var(--accent);font-weight:400}
+.cmp-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  margin:0 0 10px;padding:8px 10px;border-radius:10px;
+  border:1px solid var(--accent-line);background:var(--accent-bg);
+}
+.cmp-bar[hidden]{display:none}
+.cmp-bar-tx{
+  min-width:0;font-size:11px;line-height:1.5;letter-spacing:.02em;color:var(--accent);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.cmp-bar .chipbtn{flex:0 0 auto;height:26px;color:var(--accent);background:transparent}
+.trcmp{
+  flex:0 0 auto;width:36px;display:grid;place-items:center;
+  font-family:var(--ui);font-size:11px;line-height:1;color:var(--ink-dim);
+  border-left:1px solid var(--line);
+}
+.trcmp:active{background:var(--press-2);color:var(--ink)}
+.trcmp.on{color:var(--accent);background:var(--accent-bg)}
+.trtag.cmp{border-color:var(--accent);background:var(--accent-bg);color:var(--accent)}
