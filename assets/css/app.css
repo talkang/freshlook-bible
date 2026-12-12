@@ -464,7 +464,9 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 .themebtn[aria-pressed="true"]{color:var(--ink);border-color:var(--accent-line);background:var(--accent-bg)}
 
 /* ---------- 본문 ---------- */
-#reader{padding:0 0 96px}
+/* touch-action:pan-y — 한 손가락 세로 스크롤은 그대로 두고, 브라우저 기본 핀치 줌만 막습니다
+   (두 손가락 핀치는 app.js 가 글자 크기로 바꿉니다, v1.10.18) */
+#reader{padding:0 0 96px;touch-action:pan-y}
 #chapter{max-width:660px;margin:0 auto;padding:0 16px}
 
 .chap-head{position:relative;padding:10px 0 22px;border-bottom:1px solid var(--line-soft);margin-bottom:6px}
@@ -1551,6 +1553,7 @@ sup.vn::after{
 .cmp-btn.one{color:var(--accent);border-color:var(--accent-line);background:var(--accent-bg)}
 .cmp-body{
   overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  touch-action:pan-y;
   max-height:var(--cmp-h,calc(100dvh - 245px));min-height:180px;
   padding-right:3px;scrollbar-width:thin;
 }
@@ -1601,3 +1604,16 @@ body.cmp-on #reader{padding-bottom:14px}
 .trcmp:active{background:var(--press-2);color:var(--ink)}
 .trcmp.on{color:var(--accent);background:var(--accent-bg)}
 .trtag.cmp{border-color:var(--accent);background:var(--accent-bg);color:var(--accent)}
+
+/* ---------- 본문 핀치 글자 크기 배지 (v1.10.18) ---------- */
+.fs-badge{
+  position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));
+  transform:translate(-50%,8px);z-index:60;pointer-events:none;
+  padding:7px 13px;border-radius:999px;
+  font-family:var(--ui);font-size:12px;line-height:1;letter-spacing:.02em;white-space:nowrap;
+  color:var(--ink);background:var(--float-bg);border:1px solid var(--accent-line);
+  box-shadow:0 8px 22px rgba(0,0,0,.42);
+  opacity:0;transition:opacity .16s ease,transform .16s ease;
+}
+.fs-badge.show{opacity:1;transform:translate(-50%,0)}
+@media print{.fs-badge{display:none}}

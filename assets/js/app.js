@@ -24,6 +24,7 @@
     chap: 1,
     opts: { mode: 'all', fs: 17, font: 'mixed', nameemph: 1, headfont: 1, fw: 'normal',
             lh: 1.95, fn: 1, xref: 1, tp: 1, strong: 'tap' },
+    pinchFs: null,       // 본문 핀치로 키운 글자 크기 (null = 설정의 기본 크기)
     trId: BUILTIN,      // 지금 읽는 번역본
     trList: [],         // [{id,name,books,verses,builtin}]
     cmpAux: [],         // 화면 분할 비교의 2·3번 칸 (주 번역본은 뺀 보조 번역본)
@@ -324,6 +325,7 @@
   function applyOptions() {
     const o = S.opts;
     const root = document.documentElement;
+    S.pinchFs = null;   // 설정에서 크기를 바꾸면 핀치로 키운 글자도 기본 크기로 돌아갑니다
     root.style.setProperty('--fs', o.fs + 'px');
     root.style.setProperty('--fs-base', o.fs + 'px');   // 비교 칸은 이 값에서 조금 줄여 씁니다
     root.style.setProperty('--lh', String(o.lh));
@@ -2344,16 +2346,75 @@
     }, { passive: true });
     window.addEventListener('resize', () => fitCmpBody(), { passive: true });
 
-    // 좌우 스와이프
+    /* ---------- 본문 두 손가락 핀치 — 화면 확대 없이 글자 크기만 (v1.10.18) ----------
+       · 벌리면 커지고, 오므리면 설정에 지정한 기본 크기까지만 돌아옵니다 (그 아래로는 내려가지 않음)
+       · #reader 의 touch-action:pan-y 가 브라우저 기본 핀치 줌을 막고, CSS --fs / --fs-base 만 바꿉니다
+       · 읽는 동안에는 핀치한 크기를 유지하고, 앱을 새로 열거나 설정에서 크기를 바꾸면 기본으로 돌아갑니다 */
+    const FS_MAX = 36;
+    let pinchDist0 = 0, pinchFs0 = 0, pinchBadgeTimer = 0;
+    const pinchBadge = document.createElement('div');
+    pinchBadge.className = 'fs-badge';
+    pinchBadge.setAttribute('aria-live', 'polite');
+    document.body.appendChild(pinchBadge);
+    function pinchCur() { return S.pinchFs !== null ? S.pinchFs : S.opts.fs; }
+    function pinchBadgeShow(px, autoHide) {
+      const base = S.opts.fs;
+      pinchBadge.textContent = px > base + 0.01 ? '글자 ' + px + 'px' : '기본 ' + base + 'px';
+      pinchBadge.classList.add('show');
+      clearTimeout(pinchBadgeTimer);
+      if (autoHide) pinchBadgeTimer = setTimeout(() => pinchBadge.classList.remove('show'), 900);
+    }
+    function pinchApply(px) {
+      S.pinchFs = px;
+      const root = document.documentElement;
+      root.style.setProperty('--fs', px + 'px');
+      root.style.setProperty('--fs-base', px + 'px');
+    }
+    function pinchStart(t) {
+      pinchDist0 = Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
+      pinchFs0 = pinchCur();
+      pinchBadgeShow(pinchFs0, false);
+    }
+    function pinchMove(t) {
+      if (!pinchDist0) return;
+      const d = Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+      const base = S.opts.fs;
+      const next = Math.min(FS_MAX, Math.max(base, Math.round(pinchFs0 * (d / pinchDist0) * 2) / 2));
+      if (next !== S.pinchFs) pinchApply(next);
+      pinchBadgeShow(next, false);
+    }
+    function pinchFinish() {
+      pinchDist0 = 0;
+      pinchBadgeShow(pinchCur(), true);
+      fitCmpBody();   // 글자가 커져도 비교 칸 높이를 화면에 맞춥니다
+    }
+
+    // 좌우 스와이프(한 손가락) · 두 손가락 핀치
     let tx = 0, ty = 0;
+    let wasPinch = false;   // 핀치가 한 번이라도 시작되면 손을 뗄 때 장 이동을 막습니다
     $('#reader').addEventListener('touchstart', e => {
+      if (e.touches.length === 2) { wasPinch = true; pinchStart(e.touches); return; }
+      if (wasPinch) return;
       tx = e.touches[0].clientX; ty = e.touches[0].clientY;
     }, { passive: true });
+    $('#reader').addEventListener('touchmove', e => {
+      if (!wasPinch || e.touches.length !== 2) return;
+      e.preventDefault();          // 브라우저 기본 핀치 줌(화면 확대) 차단
+      pinchMove(e.touches);
+    }, { passive: false });
+    const pinchEnd = e => {
+      if (!wasPinch) return;
+      if (e.touches && e.touches.length > 0) return;   // 아직 손가락이 남아 있으면 기다립니다
+      wasPinch = false;
+      pinchFinish();
+    };
     $('#reader').addEventListener('touchend', e => {
+      if (wasPinch) { pinchEnd(e); return; }           // 핀치였다면 장이 넘어가지 않습니다
       const dx = e.changedTouches[0].clientX - tx;
       const dy = e.changedTouches[0].clientY - ty;
       if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) nextChapter(dx < 0 ? 1 : -1);
     }, { passive: true });
+    $('#reader').addEventListener('touchcancel', pinchEnd, { passive: true });
 
     // 뒤로 가기 → 열린 시트 닫기
     window.addEventListener('popstate', () => {
