@@ -485,12 +485,88 @@
   function fitCmpBody() {
     const grid = $('#chapter .cmp-grid');
     if (!grid) return;
-    if (window.innerWidth < 768) { grid.style.removeProperty('--cmp-h'); return; }
+    if (window.innerWidth < 600) { grid.style.removeProperty('--cmp-h'); return; }
     const top = grid.getBoundingClientRect().top;
     const bar = $('.bottom');
     const bh = bar ? bar.getBoundingClientRect().height : 56;
     const avail = Math.round(window.innerHeight - top - bh - 24);
     grid.style.setProperty('--cmp-h', Math.max(220, avail) + 'px');
+  }
+
+  /* ---------------- 갤럭시 폴드 접힘·펼침 — 폭이 바뀌어도 읽던 절을 그 자리에 (v1.10.19) ----------------
+     · 스크롤할 때마다 화면 위(.bar 아래)에 가장 먼저 보이는 절(또는 소제목)을 가볍게 기억합니다
+     · 접히거나 펴져 줄바꿈이 다시 잡히면(resize) 그 절이 같은 높이에 오도록 scrollTo 로 보정합니다
+     · 비교 모드에서는 칸마다(.cmp-body) 읽던 절을 따로 기억해 칸 안의 자리도 지킵니다
+     · 글자 크기(--fs·--fs-base)는 건드리지 않아 핀치로 키운 크기도 접었다 펴도 그대로입니다 */
+  const FOLD = { win: null, cols: [], timer: 0, lastW: window.innerWidth, adjusting: false, raf: 0 };
+
+  function foldTopY() {
+    const bar = $('.bar');
+    return bar ? Math.max(0, Math.round(bar.getBoundingClientRect().bottom)) : 0;
+  }
+
+  /* topY~bottomY 사이에 처음 걸리는 절·소제목과 topY 로부터의 높이(px) */
+  function foldPickIn(root, topY, bottomY) {
+    if (!root) return null;
+    const els = root.querySelectorAll('[data-v], .h1, .h2');
+    for (let i = 0; i < els.length; i++) {
+      const el = els[i];
+      const r = el.getBoundingClientRect();
+      if (!r.width && !r.height) continue;      // 숨어 있는 곳
+      if (r.bottom <= topY) continue;           // 이미 위로 지나간 것
+      if (r.top >= bottomY) break;              // 아직 아래 — 문서 순서라 더 볼 필요가 없습니다
+      return { el: el, off: Math.round(r.top - topY) };
+    }
+    return null;
+  }
+
+  function foldRemember() {
+    const topY = foldTopY();
+    FOLD.win = foldPickIn($('#chapter'), topY, window.innerHeight);
+    FOLD.cols = $$('#chapter .cmp-body').map(body => {
+      const br = body.getBoundingClientRect();
+      const hit = foldPickIn(body, br.top, br.bottom);
+      return hit ? { body: body, el: hit.el, off: hit.off } : null;
+    }).filter(Boolean);
+  }
+
+  function foldOnScroll() {
+    if (FOLD.adjusting || FOLD.raf) return;
+    FOLD.raf = requestAnimationFrame(() => { FOLD.raf = 0; foldRemember(); });
+  }
+
+  function foldRestore() {
+    FOLD.adjusting = true;
+    // 1) 새 폭에 맞춰 비교 칸 높이를 다시 잡습니다 — 칸 높이가 바뀌면 안쪽 위치도 밀립니다
+    fitCmpBody();
+    // 2) 비교 칸 — 칸마다 읽던 절이 같은 자리에 오도록 그 칸만 스크롤
+    FOLD.cols.forEach(a => {
+      if (!a.el || !a.el.isConnected || !a.body || !a.body.isConnected) return;
+      const br = a.body.getBoundingClientRect();
+      const d = Math.round((a.el.getBoundingClientRect().top - br.top) - a.off);
+      if (d) a.body.scrollTop = Math.max(0, a.body.scrollTop + d);
+    });
+    // 3) 페이지 — 화면 위에 읽던 절이 같은 높이로
+    if (FOLD.win && FOLD.win.el && FOLD.win.el.isConnected) {
+      const d = Math.round((FOLD.win.el.getBoundingClientRect().top - foldTopY()) - FOLD.win.off);
+      if (d) window.scrollTo(0, Math.max(0, window.scrollY + d));
+    }
+    // 4) 폭이 바뀌며 생긴 가로 스크롤을 없앱니다
+    if (window.scrollX) window.scrollTo(0, window.scrollY);
+    foldRemember();   // 보정한 자리를 새 기준으로 다시 기억합니다
+    setTimeout(() => { FOLD.adjusting = false; }, 80);
+  }
+
+  /* 접힘·펼침은 resize 가 짧게 여러 번 옵니다 — 마지막 폭이 잡힌 뒤 한 번만 보정합니다.
+     보정이 끝날 때까지는(resize 로 생긴 스크롤 포함) 앵커를 다시 기억하지 않습니다 —
+     그러지 않으면 바뀐 줄바꿈 뒤의 엉뚱한 절을 기준으로 잡혀 위치가 점점 밀립니다. */
+  function foldOnResize() {
+    FOLD.adjusting = true;
+    clearTimeout(FOLD.timer);
+    FOLD.timer = setTimeout(() => {
+      FOLD.lastW = window.innerWidth;
+      foldRestore();
+    }, 140);
   }
 
   function verseElIn(scope, n) {
@@ -656,6 +732,7 @@
       d.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
     savePos();
+    foldRemember();   // 새로 그린 장에서 읽던 자리를 다시 기억합니다
     prefetchNeighbors();
   }
 
@@ -2343,8 +2420,10 @@
       tickProgress();
       clearTimeout(saveTimer);
       saveTimer = setTimeout(savePos, 400);
+      foldOnScroll();   // 화면 위에 읽던 절을 기억해 둡니다 (접힘·펼침 보정용)
     }, { passive: true });
-    window.addEventListener('resize', () => fitCmpBody(), { passive: true });
+    window.addEventListener('resize', foldOnResize, { passive: true });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', foldOnResize, { passive: true });
 
     /* ---------- 본문 두 손가락 핀치 — 화면 확대 없이 글자 크기만 (v1.10.18) ----------
        · 벌리면 커지고, 오므리면 설정에 지정한 기본 크기까지만 돌아옵니다 (그 아래로는 내려가지 않음)
@@ -2482,6 +2561,18 @@
 
   window.FLApp = {
     go, S, openSheet, closeSheets, toast, applyTheme, readTheme, openXref, openVerseSheet,
+    /* 접힘·펼침 보정 상태 — 검증용으로 현재 기억한 앵커를 읽을 수 있게 열어 둡니다 */
+    fold: {
+      remember: foldRemember,
+      restore: foldRestore,
+      state: () => ({
+        width: window.innerWidth, height: window.innerHeight,
+        scrollY: Math.round(window.scrollY), scrollX: Math.round(window.scrollX),
+        top: foldTopY(),
+        win: FOLD.win ? { v: (FOLD.win.el.textContent || '').trim(), off: FOLD.win.off } : null,
+        cols: FOLD.cols.map(a => ({ v: (a.el.textContent || '').trim(), off: a.off }))
+      })
+    },
     install: { isStandalone, hint: installHint, refresh: refreshInstallUI, run: doInstall, guide: openInstallGuide }
   };
 

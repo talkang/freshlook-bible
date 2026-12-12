@@ -980,11 +980,16 @@ html[data-nameemph="0"] .fprev .nm{font-weight:var(--fw,450)}
 .splash.off{opacity:0;pointer-events:none}
 
 /* ---------- 데스크톱 · 태블릿 보정 ---------- */
-@media (min-width:700px){
-  .bar{max-width:720px;margin:0 auto;border-radius:0 0 12px 12px}
-  .bottom{max-width:720px;left:50%;transform:translateX(-50%);bottom:12px;border-radius:16px;background:var(--float-bg);border:1px solid var(--line)}
+/* ---------- 넓은 화면 보정 — 폴드 펼친 화면(680~880px)부터 화면 폭을 그대로 씁니다 ----------
+   v1.10.19 — 예전에는 768px 부터였는데, 갤럭시 폴드 펼친 화면(680~880px)에서 좌우 여백만
+   남고 본문이 660px 에 갇히지 않도록 600px 부터 유동 폭으로 넓혔습니다. */
+@media (min-width:600px){
+  #chapter{max-width:none;width:100%;margin:0;padding:0 clamp(18px,4vw,56px)}
+  .bar{max-width:none;width:100%;margin:0;border-radius:0;padding:0 clamp(10px,2vw,26px)}
+  .bottom{left:24px;right:24px;transform:none;width:auto;max-width:none;bottom:calc(12px + env(safe-area-inset-bottom))}
   .sheet{left:50%;transform:translateX(-50%) translateY(102%);max-width:620px;border-radius:18px 18px 0 0}
   .sheet.on{transform:translateX(-50%) translateY(0)}
+  .h1{margin-top:2.1em}
 }
 
 /* 태블릿 가로·대화면 — 본문이 660px 에 갇혀 좁아 보이지 않도록 기기 폭에 맞춰 넓힙니다.
@@ -992,9 +997,6 @@ html[data-nameemph="0"] .fprev .nm{font-weight:var(--fw,450)}
    좌우에 텅 빈 여백이 남지 않고 화면 너비를 그대로 채웁니다.
    글자가 화면 끝에 딱 붙지 않도록 좌우 여백만 화면 폭에 비례해 조금 둡니다. */
 @media (min-width:768px){
-  #chapter{max-width:none;width:100%;margin:0;padding:0 clamp(20px,4vw,56px)}
-  .bar{max-width:none;width:100%;margin:0;border-radius:0;padding:0 clamp(10px,2vw,26px)}
-  .bottom{left:24px;right:24px;transform:none;width:auto;max-width:none;bottom:calc(12px + env(safe-area-inset-bottom))}
   .h1{margin-top:2.1em}
 }
 @media (min-width:1024px){
@@ -1510,14 +1512,15 @@ sup.vn::after{
 }
 .chap-head .meta .cmp-one:active{background:var(--field-on)}
 
-#chapter .cmp-grid{display:grid;align-items:stretch;margin:6px 0 4px}
-#chapter .cmp-grid.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
-#chapter .cmp-grid.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* 접힌 화면(약 360~412px) — 글자가 찌그러지지 않도록 위아래로 쌓습니다.
+   폴드 펼친 화면(600px~)에서 2단 좌우, 3단은 900px 부터입니다 (v1.10.19) */
+#chapter .cmp-grid{display:grid;align-items:stretch;margin:6px 0 4px;grid-template-columns:1fr}
 
-.cmp-col{display:flex;flex-direction:column;min-width:0;padding:0 12px}
-.cmp-col:first-child{padding-left:0}
-.cmp-col:last-child{padding-right:0}
-.cmp-col + .cmp-col{border-left:1px solid var(--line-soft)}
+.cmp-col{display:flex;flex-direction:column;min-width:0;padding:0}
+.cmp-col + .cmp-col{
+  border-top:1px solid var(--line-soft);
+  margin-top:8px;padding-top:6px;
+}
 
 .cmp-head{
   display:flex;align-items:center;gap:5px;min-width:0;
@@ -1561,26 +1564,34 @@ sup.vn::after{
 body.cmp-on #reader{padding-bottom:14px}
 .cmp-body .sec-body{padding-left:16px}
 .cmp-body .empty{padding:18px 0}
+/* 접힌 화면(약 360~412px) — 칸마다 화면 절반쯤 보이게 위아래로 쌓습니다.
+   600px~ 2단 좌우, 900px~ 3단은 아래 미디어 규칙이 덮어씁니다 (v1.10.19) */
+#chapter .cmp-body{max-height:42dvh;min-height:0}
+#chapter .cmp-grid.cols-3 .cmp-body{max-height:34dvh}
 
-@media (min-width:768px){
-  #chapter .cmp-grid.cols-2{--fs:calc(var(--fs-base,17px) * .96)}
-  #chapter .cmp-grid.cols-3{--fs:calc(var(--fs-base,17px) * .9)}
+@media (min-width:600px){
+  /* 폴드 펼친 화면 — 2단은 좌우로 나란히, 3단은 900px 부터 */
+  #chapter .cmp-grid.cols-2{grid-template-columns:repeat(2,minmax(0,1fr));--fs:calc(var(--fs-base,17px) * .96)}
+  #chapter .cmp-grid.cols-2 .cmp-col{padding:0 12px}
+  #chapter .cmp-grid.cols-2 .cmp-col:first-child{padding-left:0}
+  #chapter .cmp-grid.cols-2 .cmp-col:last-child{padding-right:0}
+  #chapter .cmp-grid.cols-2 .cmp-col + .cmp-col{
+    border-left:1px solid var(--line-soft);border-top:0;margin-top:0;padding-top:0;
+  }
+  #chapter .cmp-grid.cols-2 .cmp-body{max-height:var(--cmp-h,calc(100dvh - 245px));min-height:180px}
   #chapter .cmp-body .sec-body{padding-left:14px}
   #chapter .cmp-body .h1{margin-top:1.15em}
   #chapter .cmp-body .h1:first-child{margin-top:.35em}
 }
-
-/* 폰 — 좁아서 글자가 찌그러지지 않도록 위아래로 쌓습니다 */
-@media (max-width:767px){
-  #chapter .cmp-grid.cols-2,
-  #chapter .cmp-grid.cols-3{grid-template-columns:1fr}
-  .cmp-col{padding:0}
-  .cmp-col + .cmp-col{
-    border-left:0;border-top:1px solid var(--line-soft);
-    margin-top:8px;padding-top:6px;
+@media (min-width:900px){
+  #chapter .cmp-grid.cols-3{grid-template-columns:repeat(3,minmax(0,1fr));--fs:calc(var(--fs-base,17px) * .9)}
+  #chapter .cmp-grid.cols-3 .cmp-col{padding:0 12px}
+  #chapter .cmp-grid.cols-3 .cmp-col:first-child{padding-left:0}
+  #chapter .cmp-grid.cols-3 .cmp-col:last-child{padding-right:0}
+  #chapter .cmp-grid.cols-3 .cmp-col + .cmp-col{
+    border-left:1px solid var(--line-soft);border-top:0;margin-top:0;padding-top:0;
   }
-  #chapter .cmp-body{max-height:42dvh;min-height:0}
-  #chapter .cmp-grid.cols-3 .cmp-body{max-height:34dvh}
+  #chapter .cmp-grid.cols-3 .cmp-body{max-height:var(--cmp-h,calc(100dvh - 245px));min-height:180px}
 }
 
 /* 번역본 시트 — 비교 칸 더하기 */
