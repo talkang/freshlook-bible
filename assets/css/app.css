@@ -965,15 +965,18 @@ html[data-nameemph="0"] .fprev .nm{font-weight:var(--fw,450)}
   .sheet.on{transform:translateX(-50%) translateY(0)}
 }
 
-/* 태블릿 가로처럼 넓은 화면 — 본문이 660px 에 갇혀 좁아 보이지 않도록 기기 폭에 맞춰 넓힙니다 (v1.10.14) */
+/* 태블릿 가로·대화면 — 본문이 660px 에 갇혀 좁아 보이지 않도록 기기 폭에 맞춰 넓힙니다.
+   v1.10.15 — 1040px 고정 상한을 없애, 14.6인치 갤럭시 탭 S10 울트라(가로 1480px~)에서도
+   좌우에 텅 빈 여백이 남지 않고 화면 너비를 그대로 채웁니다.
+   글자가 화면 끝에 딱 붙지 않도록 좌우 여백만 화면 폭에 비례해 조금 둡니다. */
 @media (min-width:768px){
-  #chapter{max-width:min(88vw,960px);padding:0 clamp(20px,3.2vw,40px)}
-  .bar{max-width:min(92vw,1040px)}
-  .bottom{left:50%;right:auto;transform:translateX(-50%);width:min(92vw,1040px);max-width:min(92vw,1040px);bottom:calc(12px + env(safe-area-inset-bottom))}
+  #chapter{max-width:none;width:100%;margin:0;padding:0 clamp(20px,4vw,56px)}
+  .bar{max-width:none;width:100%;margin:0;border-radius:0;padding:0 clamp(10px,2vw,26px)}
+  .bottom{left:24px;right:24px;transform:none;width:auto;max-width:none;bottom:calc(12px + env(safe-area-inset-bottom))}
   .h1{margin-top:2.1em}
 }
 @media (min-width:1024px){
-  #chapter{max-width:min(86vw,1040px);padding:0 clamp(24px,3.6vw,56px)}
+  #chapter{padding:0 clamp(28px,4.4vw,72px)}
 }
 
 /* ---------- 읽기 설정 — 바닥 시트가 아니라 화면 가운데 카드로 (v1.10.14) ----------
