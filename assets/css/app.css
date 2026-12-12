@@ -282,10 +282,12 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 /* ---------- 상단 바 ---------- */
+/* v1.10.23 — 왼쪽 위 ☰(책 선택)를 없앴습니다. 하단 "목차"와 같은 일을 하던 중복이라
+   그 자리를 비워 번역본 칩과 가운데 책 제목이 말줄임 없이 더 넉넉히 서게 했습니다. */
 .bar{
   position:sticky;top:0;z-index:40;
   display:flex;align-items:center;gap:10px;
-  height:52px;padding:0 10px 0 6px;
+  height:52px;padding:0 10px;
   background:linear-gradient(180deg, var(--bar-fade) 55%, transparent);
   backdrop-filter:blur(8px);
 }
@@ -338,7 +340,7 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 .trtag:active{background:var(--press-2)}
 /* 좌은 폰 — 번역본 칩이 커진 만큼 바 간격·아이콘을 줄여 한 줄을 지킵니다 (v1.10.17) */
 @media (max-width:430px){
-  .bar{gap:6px;padding:0 8px 0 2px}
+  .bar{gap:7px;padding:0 9px}
   .bar .icon{width:34px;height:34px;border-radius:10px;font-size:16px}
   .bar .right{gap:3px}
   .bar .ben{display:none}
@@ -347,7 +349,7 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
   .trtag{max-width:40vw;padding:0 9px;font-size:11.5px;height:29px}
 }
 @media (max-width:360px){
-  .bar{gap:3px;padding:0 5px 0 2px}
+  .bar{gap:5px;padding:0 7px}
   .trtag{max-width:36vw;padding:0 7px;font-size:11px}
   .bar .bname{font-size:14px;letter-spacing:.02em}
   .bar .titlewrap .title{padding:2px 3px}
@@ -706,21 +708,35 @@ html[data-mode="essential"] .c-name{color:inherit}
 .v.cur{background:linear-gradient(90deg,var(--field-hover) 0%,transparent 70%);border-radius:6px}
 
 /* ---------- 하단 바 ---------- */
+/* v1.10.23 — 하단 메뉴(‹ 목차 검색 색상 ›)를 한눈에 읽히게 다듬었습니다.
+   · 글자는 9px → 12.5px, 진한 고딕(var(--ui) · Noto Sans KR)에 700 굵기
+     (안드로이드 크롬은 600을 400으로 그려서 700을 썼습니다)
+   · 아이콘은 글자 대신 굵기 2.3px 의 SVG 선으로 그려 크기·선 굵기를 직접 정합니다
+   · 글자 색은 --ink-dim → --ink-2 로 올려 다크/화이트 모두 대비를 높였습니다
+   · 바 높이는 57px → 63px 로 조금만 키우고, 비교 칸 높이는 fitCmpBody() 가
+     이 바 높이를 그때그때 재서 빼므로 본문을 가리지 않습니다 */
 .bottom{
   position:fixed;left:0;right:0;bottom:0;z-index:40;
   display:flex;align-items:center;justify-content:space-around;
-  height:auto;min-height:54px;padding:6px 6px calc(9px + env(safe-area-inset-bottom));
+  height:auto;min-height:63px;padding:5px 6px calc(8px + env(safe-area-inset-bottom));
   background:linear-gradient(0deg, var(--bottom-fade) 60%, transparent);
   backdrop-filter:blur(10px);
 }
 .bottom button{
-  min-width:52px;height:42px;border-radius:12px;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-  color:var(--ink-dim);font-size:9px;letter-spacing:.1em;line-height:1;
+  min-width:54px;height:50px;border-radius:13px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  color:var(--ink-2);
+  font-family:var(--ui);font-size:12.5px;font-weight:700;letter-spacing:.01em;line-height:1;
 }
 .bottom button:active{background:var(--press)}
-.bottom .nav{font-size:15px}
-.bottom .glyph{font-size:16px;line-height:1}
+.bottom button .lab{display:block;font-weight:700}
+.bottom svg{
+  width:21px;height:21px;flex:0 0 auto;
+  fill:none;stroke:currentColor;stroke-width:2.3;
+  stroke-linecap:round;stroke-linejoin:round;
+}
+.bottom svg .fill{fill:currentColor;stroke:none}
+.bottom .nav svg{width:25px;height:25px;stroke-width:2.6}
 
 /* ---------- 시트 ---------- */
 .veil{
@@ -738,9 +754,15 @@ html[data-mode="essential"] .c-name{color:inherit}
   transform:translateY(102%);
   transition:transform .3s cubic-bezier(.22,.9,.25,1);
   padding:8px 16px calc(24px + env(safe-area-inset-bottom));
+}
+/* v1.10.23 — 그림자(0 -20px 50px)는 여는 시트에만 답니다.
+   화면 밖에 모여 있던 시트 11장이 모두 그림자를 드리우면 하단 바 위로 겹겹이
+   깔려 하단 메뉴가 거의 검게 가렸습니다(닫힌 시트는 화면 밖이라 보이지 않지만
+   그림자는 위로 50px 퍼집니다). */
+.sheet.on{
+  transform:translateY(0);
   box-shadow:var(--sheet-shadow);
 }
-.sheet.on{transform:translateY(0)}
 .sheet .grab{width:36px;height:4px;border-radius:3px;background:var(--grab);margin:6px auto 14px}
 .sheet h2{
   margin:0 0 14px;font-family:var(--fam);font-size:16px;font-weight:500;
@@ -1078,7 +1100,7 @@ html[data-nameemph="0"] .fprev .nm{font-weight:var(--fw,450)}
 [data-theme="light"] .bottom{box-shadow:0 6px 24px rgba(15,20,30,.10)}
 [data-theme="light"] .bar{box-shadow:0 1px 0 rgba(15,20,30,.04)}
 /* 시트 그림자 */
-[data-theme="light"] .sheet{box-shadow:var(--sheet-shadow)}
+[data-theme="light"] .sheet.on{box-shadow:var(--sheet-shadow)}
 
 /* =========================================================
    구약 연결 주석 (요한계시록) — 절 옆 배지 + 장 끝 주석 목록

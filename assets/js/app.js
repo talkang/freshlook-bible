@@ -2226,7 +2226,7 @@
     setTimeout(() => $('#splash').classList.add('off'), 260);
 
     // 이벤트
-    $('#btn-menu').onclick = $('#btn-menu2').onclick = () => {
+    $('#btn-menu2').onclick = () => {
       $$('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.testament === 'ot'));
       hideTorahPanel();
       renderBookGrid('ot'); openSheet('sheet-menu');
