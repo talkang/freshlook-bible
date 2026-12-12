@@ -396,8 +396,7 @@
      지금 읽는 번역본을 1번 칸으로 두고, 2번·3번 칸에 다른 번역본을 더해
      같은 책·장을 나란히 놓습니다(최대 3개). 고른 칸은 localStorage 에 남겨
      다음에 열 때도 이어지고, 지운 번역본은 부를 때 자동으로 정리합니다.
-     · 넓은 화면(768px~): 좌우 2단·3단, 칸마다 따로 세로 스크롤
-     · 좁은 화면(폰): 위아래로 쌓고, 칸마다 일정 높이에서 따로 스크롤
+     · 어떤 화면 폭에서도 좌우 2단·3단 (칸마다 따로 세로 스크롤) — v1.10.22
      · 어느 칸에서든 절 번호를 누르면 다른 칸도 그 절로 맞춰집니다.
        (같은 칸의 같은 절 번호를 0.7초 안에 두 번 누르면 그 절의 관주·원어가 열립니다) */
   function noteKeyOf(trId, bookId, chap) { return trId + '|' + bookId + '|' + chap; }
@@ -511,15 +510,21 @@
     if (S.cmpVerse) setTimeout(() => alignCmp(S.cmpVerse, null, true), 80);
   }
 
-  /* 칸 높이 — 화면에 꽉 차게(넓은 화면에서만). 페이지가 통째로 밀리지 않도록 */
+  /* 칸 높이 — 화면에 꽉 차게. 좁은 화면에서도 좌우 분할이라 같은 기준을 씁니다 (v1.10.22)
+     · 예전에는 600px 미만에서 42dvh 로 줄였는데, 이제 칸이 세로로 쌓이지 않으므로
+       접힌 폰에서도 칸 아래 빈 곳 없이 화면 높이를 꽉 채웁니다 */
   function fitCmpBody() {
     const grid = $('#chapter .cmp-grid');
     if (!grid) return;
-    if (window.innerWidth < 600) { grid.style.removeProperty('--cmp-h'); return; }
-    const top = grid.getBoundingClientRect().top;
+    const gt = grid.getBoundingClientRect();
+    const top = Math.max(0, gt.top);
+    /* 칸 머리(번역본 고르기 줄)가 그리드 위쪽에서 차지하는 높이까지 빼야
+       칸 아래가 하단 바에 가리지 않고 화면 끝에서 정확히 멈춥니다 */
+    const body = grid.querySelector('.cmp-body');
+    const headH = body ? Math.max(0, Math.round(body.getBoundingClientRect().top - gt.top)) : 0;
     const bar = $('.bottom');
     const bh = bar ? bar.getBoundingClientRect().height : 56;
-    const avail = Math.round(window.innerHeight - top - bh - 24);
+    const avail = Math.round(window.innerHeight - top - headH - bh - 14);
     grid.style.setProperty('--cmp-h', Math.max(220, avail) + 'px');
   }
 
