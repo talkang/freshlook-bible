@@ -88,7 +88,7 @@
     for (const s of B.s) {
       const st = active(s, ch);
       if (st === 1) starts.push(s);
-      else if (st === 2) conts.push(s);
+      else if (st === 2 && s[0] <= 2) conts.push(s);   // 3단계는 이어지는 표시가 없습니다
     }
     conts.sort((a, b) => a[0] - b[0]);
     const headAt = {};

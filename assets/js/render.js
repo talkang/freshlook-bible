@@ -840,6 +840,7 @@
         '<div class="rail rail2" aria-hidden="true"></div>' +
         '<div class="sec-body">';
       sec2 = true;
+      if (blk.ct) return out;      // 앞 장에서 이어지는 2단계 — 막대만 잇고 제목은 다시 쓰지 않습니다
       out += '<p class="h2">' + dot(blk) + headingHtml(blk.t, ctx) + eraHtml(blk, ctx) + '</p>';
       return out;
     };
