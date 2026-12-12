@@ -498,7 +498,7 @@
      · 접히거나 펴져 줄바꿈이 다시 잡히면(resize) 그 절이 같은 높이에 오도록 scrollTo 로 보정합니다
      · 비교 모드에서는 칸마다(.cmp-body) 읽던 절을 따로 기억해 칸 안의 자리도 지킵니다
      · 글자 크기(--fs·--fs-base)는 건드리지 않아 핀치로 키운 크기도 접었다 펴도 그대로입니다 */
-  const FOLD = { win: null, cols: [], timer: 0, lastW: window.innerWidth, adjusting: false, raf: 0 };
+  const FOLD = { win: null, cols: [], timer: 0, lastW: window.innerWidth, lastH: window.innerHeight, adjusting: false, raf: 0 };
 
   function foldTopY() {
     const bar = $('.bar');
@@ -559,12 +559,23 @@
 
   /* 접힘·펼침은 resize 가 짧게 여러 번 옵니다 — 마지막 폭이 잡힌 뒤 한 번만 보정합니다.
      보정이 끝날 때까지는(resize 로 생긴 스크롤 포함) 앵커를 다시 기억하지 않습니다 —
-     그러지 않으면 바뀐 줄바꿈 뒤의 엉뚱한 절을 기준으로 잡혀 위치가 점점 밀립니다. */
+     그러지 않으면 바뀐 줄바꿈 뒤의 엉뚱한 절을 기준으로 잡혀 위치가 점점 밀립니다.
+     폭은 그대로고 높이만 살짝 바뀌는 경우(주소창·상태바)는 줄바꿈이 그대로라 자리를 건드리지 않습니다. */
   function foldOnResize() {
-    FOLD.adjusting = true;
+    const w = window.innerWidth, h = window.innerHeight;
+    const wide = Math.abs(w - FOLD.lastW) >= 2;
+    const tall = Math.abs(h - FOLD.lastH) >= 160;
     clearTimeout(FOLD.timer);
+    if (!wide && !tall) {
+      FOLD.lastH = h;
+      fitCmpBody();
+      foldRemember();
+      return;
+    }
+    FOLD.adjusting = true;
     FOLD.timer = setTimeout(() => {
       FOLD.lastW = window.innerWidth;
+      FOLD.lastH = window.innerHeight;
       foldRestore();
     }, 140);
   }
