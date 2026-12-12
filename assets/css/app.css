@@ -338,12 +338,17 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
   .bar{gap:6px;padding:0 8px 0 2px}
   .bar .icon{width:34px;height:34px;border-radius:10px;font-size:16px}
   .bar .right{gap:3px}
+  .bar .ben{display:none}
+  #btn-theme{padding:0 7px}
+  #btn-theme-tx{display:none}
   .trtag{max-width:40vw;padding:0 9px;font-size:11.5px;height:29px}
 }
 @media (max-width:360px){
-  .bar{gap:4px;padding:0 6px 0 2px}
-  .trtag{max-width:36vw;padding:0 8px;font-size:11px}
-  .bar .bname{font-size:14px;letter-spacing:.06em}
+  .bar{gap:3px;padding:0 5px 0 2px}
+  .trtag{max-width:36vw;padding:0 7px;font-size:11px}
+  .bar .bname{font-size:14px;letter-spacing:.02em}
+  .bar .titlewrap .title{padding:2px 3px}
+  #btn-mode{padding:0 8px;font-size:11px}
 }
 /* 번역본 목록 (읽기 설정 · 빠른 전환) */
 /* 읽기 설정의 번역본은 접이식 — 머리 행을 누를 때만 목록이 펼쳐집니다 */
