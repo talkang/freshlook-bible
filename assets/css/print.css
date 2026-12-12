@@ -245,7 +245,7 @@ body.fl-open{overflow:hidden}
 
 /* ---------- 본문 블록 ---------- */
 .fl-blk{display:flow-root;position:relative}
-.fl-blk.flr{border-left:1pt solid var(--oc,#C9A96A);padding-left:4mm}
+.fl-blk.flr{border-left:1.6pt solid var(--oc,#C9A96A);padding-left:4.4mm}
 .fl-rail{
   position:absolute;left:.7mm;top:.2em;width:2.6mm;
   pointer-events:none;
@@ -274,6 +274,14 @@ body.fl-open{overflow:hidden}
   vertical-align:.14em;white-space:nowrap;
 }
 .fl-doc .h2{margin:.5em 0 .28em;font-size:.93em;line-height:1.5;color:#5C574C}
+.fl-doc .h3{margin:.42em 0 .2em;font-size:.87em;line-height:1.45;color:#6B6659}
+.fl-doc .hdot{
+  display:inline-block;width:.42em;height:.42em;border-radius:50%;
+  margin-right:.45em;vertical-align:.1em;background:var(--oc,#8C8578);
+}
+.fl-doc .box.box-ins{background:transparent;border:.5pt dashed #C9C2B0;box-shadow:none}
+.fl-doc .box.box-ins .v{text-align:center}
+.fl-doc .box.box-quo{background:transparent;border:0;border-left:1.4pt solid #C9A96A}
 .fl-doc .po .st{gap:1.5mm;margin-bottom:.1em}
 .fl-doc .po .gutter{flex:0 0 3mm;font-size:.5em}
 .fl-doc .po .st.stanza{margin-top:.7em}

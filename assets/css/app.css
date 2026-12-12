@@ -596,21 +596,54 @@ html[data-headfont="1"] .h2{font-style:normal;letter-spacing:.01em}
 }
 [data-theme="light"] .era{background:#F3F4F6;border-color:#E6E8EC;color:#7A828E}
 
-/* 개요 막대 */
-.sec{position:relative}
+/* 소제목 · 개요 막대 (v1.11.0 — 프레시룩 1·2단계 색)
+   1단계는 본문 왼쪽 4px 막대(2배 두께), 2단계는 그 안쪽 3px 막대.
+   색은 프레시룩 목차의 #RRGGBB 그대로이고, 어두운 화면·밝은 화면에 맞춘
+   두 가지 변형(--ocd / --ocl)을 함께 받습니다. */
+.sec{position:relative;--rail:var(--ocd,var(--oc,#2b3440))}
+html[data-theme="light"] .sec{--rail:var(--ocl,var(--oc,#2b3440))}
 .sec .rail{
-  position:absolute;left:0;top:0;bottom:0;width:2px;
-  background:var(--oc,#2b3440);border-radius:2px;opacity:.55;
+  position:absolute;left:0;top:0;bottom:0;width:4px;
+  background:var(--rail);border-radius:2px;opacity:.92;
+  box-shadow:0 0 0 .5px rgba(0,0,0,.22);
 }
 .sec .rail span{
-  position:absolute;left:5px;top:4.6em;
+  position:absolute;left:10px;top:4.6em;
   writing-mode:vertical-rl;text-orientation:mixed;
   font-family:var(--ui);font-size:7.5px;letter-spacing:.2em;
-  color:var(--oc,#5a6472);white-space:nowrap;
-  padding:2px 0;opacity:.75;
+  color:var(--rail,#5a6472);white-space:nowrap;
+  padding:2px 0;opacity:.8;
 }
-.sec-body{padding-left:20px}
+.sec-body{padding-left:26px}
 .sec-norail .sec-body{padding-left:0}
+/* 2단계 중단락 — 1단계 막대 바로 안쪽에 3px 막대 (두 색이 나란히 보임) */
+.sec .sec2 .rail2{left:-21px;width:3px;opacity:.95;background:var(--rail)}
+.sec .sec2 .sec-body{padding-left:8px}
+
+/* 제목 앞 동그란 색 점 */
+.hdot{
+  display:inline-block;width:.46em;height:.46em;border-radius:50%;
+  margin-right:.5em;vertical-align:.16em;
+  background:var(--ocd,var(--oc,#7A828E));
+  box-shadow:0 0 0 .5px rgba(0,0,0,.28);
+}
+html[data-theme="light"] .hdot{background:var(--ocl,var(--oc,#7A828E))}
+/* 3단계 소단락 */
+.h3{
+  margin:.8em 0 .42em;padding:0;
+  font-family:var(--fam);font-size:.86em;font-style:normal;font-weight:var(--fw-head2,420);
+  color:var(--ink-dim);letter-spacing:.01em;line-height:1.45;
+}
+html[data-headfont="1"] .h3{font-family:var(--fam-gothic)}
+
+/* 비문·각인 상자 */
+.box.box-ins{
+  background:transparent;border:1px dashed var(--box-line);border-radius:3px;
+  padding:14px 13px 13px;box-shadow:none;
+}
+.box.box-ins .v{text-align:center;font-size:calc(var(--fs)*.95)}
+.box.box-ins .box-ttl{color:var(--accent-dim)}
+.box.box-quo{border-left:3px solid var(--accent-dim);box-shadow:none;background:transparent}
 
 /* 편지·인용 박스 */
 .box{
@@ -1087,11 +1120,17 @@ html[data-nameemph="0"] .fprev .nm{font-weight:var(--fw,450)}
   min-width:30px;flex:0 0 30px;
 }
 .outline-list .ot{font-family:var(--fam);font-size:13px;color:var(--ink-2);line-height:1.5}
+/* 프레시룩 소제목 목록 (v1.11.0) — 색 점과 2단계 들여쓰기 */
+.outline-list .odot{
+  display:inline-block;width:6px;height:6px;border-radius:50%;
+  margin-right:6px;vertical-align:.06em;opacity:.9;
+}
+.outline-list button.lv2 .ot{padding-left:13px;font-size:12.5px;color:var(--ink-dim)}
 
 /* ---------- 화이트 모드 세부 보정 ---------- */
-/* 세로 개요 막대: 흰 바탕에서도 또렷하게 */
-[data-theme="light"] .sec .rail{opacity:.8}
-[data-theme="light"] .sec .rail span{opacity:.9}
+/* 세로 개요 막대: 흰 바탕에서도 또렷하게 (색은 --ocl 로 바꾸는 규칙이 위에 있습니다) */
+[data-theme="light"] .sec .rail{opacity:1}
+[data-theme="light"] .sec .rail span{opacity:.95}
 /* 인용부호는 배경에 묻히지 않게 조금 더 진하게 */
 [data-theme="light"] .qm{opacity:.45}
 /* 편지 박스 안쪽 이중 테두리가 종이처럼 보이도록 */
@@ -1591,7 +1630,10 @@ sup.vn::after{
 }
 /* 비교 중에는 페이지 여백을 줄여 칸들이 화면 안에 들어오게 */
 body.cmp-on #reader{padding-bottom:14px}
-.cmp-body .sec-body{padding-left:16px}
+.cmp-body .sec-body{padding-left:20px}
+.cmp-body .sec .rail span{display:none}   /* 비교 칸에서는 세로 이름표를 뺍니다 (제목이 위에 있습니다) */
+.cmp-body .sec .sec2 .rail2{left:-16px;width:3px}
+.cmp-body .sec .sec2 .sec-body{padding-left:6px}
 .cmp-body .empty{padding:18px 0}
 /* 넓은 화면 — 칸 사이 여백을 넉넉히 주고, 글자는 기본 크기에서 조금만 줄입니다 */
 @media (min-width:600px){
@@ -1600,7 +1642,9 @@ body.cmp-on #reader{padding-bottom:14px}
   #chapter .cmp-grid .cmp-col:last-child{padding-right:0}
   #chapter .cmp-grid.cols-2{--fs:calc(var(--fs-base,17px) * .96)}
   #chapter .cmp-grid.cols-3{--fs:calc(var(--fs-base,17px) * .9)}
-  #chapter .cmp-body .sec-body{padding-left:14px}
+  #chapter .cmp-body .sec-body{padding-left:16px}
+  #chapter .cmp-body .sec .sec2 .rail2{left:-11px;width:2.5px}
+  #chapter .cmp-body .sec .sec2 .sec-body{padding-left:7px}
   #chapter .cmp-body .h1{margin-top:1.15em}
   #chapter .cmp-body .h1:first-child{margin-top:.35em}
 }
@@ -1620,7 +1664,9 @@ body.cmp-on #reader{padding-bottom:14px}
   #chapter .cmp-pick i{right:3px;font-size:7px}
   #chapter .cmp-sel{height:22px;padding:0 12px 0 2px;font-size:10px;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #chapter .cmp-btn{height:20px;min-width:18px;padding:0 4px;font-size:9px}
-  #chapter .cmp-body .sec-body{padding-left:11px}
+  #chapter .cmp-body .sec-body{padding-left:12px}
+  #chapter .cmp-body .sec .sec2 .rail2{left:-9px;width:2px}
+  #chapter .cmp-body .sec .sec2 .sec-body{padding-left:5px}
   #chapter .cmp-body .sec .rail span{display:none}   /* 세로 글씨 이름표는 좁은 칸에서 뺍니다 */
   #chapter .cmp-body .h1{margin-top:1.1em}
   #chapter .cmp-body .h1:first-child{margin-top:.3em}

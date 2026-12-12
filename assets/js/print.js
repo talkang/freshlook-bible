@@ -164,7 +164,8 @@
   }
 
   function chapHeadHtml(book, chObj, cn) {
-    const secs = (chObj.b || []).filter((b) => b.k === 'h' && b.l !== 2).length;
+    const secs = (global.FLStruct && global.FLStruct.ready()) ? global.FLStruct.headCount(book.id, cn)
+      : (chObj.b || []).filter((b) => b.k === 'h' && b.l !== 2).length;
     return '<div class="fl-chaphead">' +
       '<h1>' + cn + '</h1>' +
       '<div class="meta">' + esc((st.host && st.host.index && st.host.index.translation) || '표준새번역') +
@@ -183,8 +184,10 @@
     const withFns = !!st.cfg.fns;
 
     for (let cn = from; cn <= to; cn++) {
-      const chObj = (book.ch || [])[cn - 1];
-      if (!chObj) continue;
+      const chObjIn = (book.ch || [])[cn - 1];
+      if (!chObjIn) continue;
+      const chObj = (global.FLStruct && global.FLStruct.ready())
+        ? global.FLStruct.apply(book, chObjIn, {}) : chObjIn;
 
       items.push({ kind: 'chap', ch: cn, sec: null, html: chapHeadHtml(book, chObj, cn) });
 
@@ -195,14 +198,18 @@
       (chObj.b || []).forEach((blk) => {
         if (blk.k === 'h') {
           const t = String(blk.t || '');
+          const col = blk.col && global.FLStruct ? global.FLStruct.colorOf(blk.col) : null;
+          const dot = col ? '<i class="hdot" style="--oc:' + col[2] + ';--ocd:' + col[2] + ';--ocl:' + col[2] + '"></i>' : '';
           if (blk.l === 2) {
-            items.push({ kind: 'h2', ch: cn, sec: sec, html: '<p class="h2">' + headingHtml(blk, ctx) + '</p>' });
+            items.push({ kind: 'h2', ch: cn, sec: sec, html: '<p class="h2">' + dot + headingHtml(blk, ctx) + '</p>' });
+          } else if (blk.l >= 3) {
+            items.push({ kind: 'h3', ch: cn, sec: sec, html: '<p class="h3">' + dot + headingHtml(blk, ctx) + '</p>' });
           } else {
             secIdx++;
-            sec = { i: secIdx, color: RAIL[secIdx % RAIL.length], title: t.replace(/⟦\d+⟧/g, '') };
+            sec = { i: secIdx, color: col ? col[2] : RAIL[secIdx % RAIL.length], title: t.replace(/⟦\d+⟧/g, '') };
             items.push({
-              kind: 'h1', ch: cn, sec: sec, railTitle: sec.title,
-              html: '<h2 class="h1">' + headingHtml(blk, ctx) + '</h2>'
+              kind: 'h1', ch: cn, sec: sec, railTitle: blk.ct ? null : sec.title,
+              html: blk.ct ? '' : '<h2 class="h1">' + dot + headingHtml(blk, ctx) + '</h2>'
             });
           }
           return;
@@ -220,7 +227,7 @@
           });
         } else if (blk.k === 'lt') {
           items.push({
-            kind: 'lt', ch: cn, sec: sec, wrap: 'lt', sep: ' ', ttl: blk.ttl || '문서',
+            kind: 'lt', ch: cn, sec: sec, wrap: 'lt', sep: ' ', ttl: blk.ttl || '문서', bt: blk.bt,
             units: vs.map((v) => global.FLRender.renderStream([v], ctx, { headless: true }))
           });
         }
@@ -242,7 +249,7 @@
     if (it.wrap === 'p') return '<div class="p"><p class="v">' + body + '</p></div>';
     if (it.wrap === 'po') return '<div class="po">' + body + '</div>';
     if (it.wrap === 'lt') {
-      return '<div class="box"><div class="box-ttl">' + esc(it.ttl) +
+      return '<div class="box' + (it.bt === 'ins' ? ' box-ins' : (it.bt === 'quo' ? ' box-quo' : '')) + '"><div class="box-ttl">' + esc(it.ttl) +
         (it.part ? ' · 이어짐' : '') + '</div>' + body + '</div>';
     }
     return body;

@@ -1,5 +1,5 @@
 /* =========================================================
-   app.js — 레마 바이블 PWA (셸 전용 배포판)
+   app.js — 레마 바이블 PWA
    ========================================================= */
 (function () {
   'use strict';
@@ -290,6 +290,23 @@
     } catch (e) { return null; }
   }
 
+  /* ---------------- 프레시룩 구조 (소제목·단락·시가 연·박스) ----------------
+     목차(66권 1,831항목)와 PDF 추출 자료로 만든 공용 구조를 한 번만 받아 둡니다.
+     어떤 번역본을 그리든 이 구조로 소제목·단락·박스를 다시 세웁니다 (v1.11.0). */
+  async function loadStructure() {
+    if (window.FLStruct && FLStruct.ready()) return FLStruct.data();
+    if (S.structTried) return null;
+    S.structTried = true;
+    try {
+      const r = await fetch('data/freshlook-structure.json');
+      if (!r.ok) return null;
+      const d = await r.json();
+      if (!d || !d.books) return null;
+      FLStruct.set(d);
+      return d;
+    } catch (e) { return null; }
+  }
+
   /* ---------------- 글꼴 · 글자 굵기 (v1.10.0) ---------------- */
   const FONTS = {
     mixed: { label: '표준(혼합)', desc: '명조 본문 + 고딕 이름' },
@@ -437,6 +454,7 @@
   }
 
   function secCountOf(book, chap) {
+    if (window.FLStruct && FLStruct.ready() && book) return FLStruct.headCount(book.id, chap);
     const chObj = book && book.ch && book.ch[chap - 1];
     return ((chObj && chObj.b) || []).filter(b => b.k === 'h' && b.l !== 2).length;
   }
@@ -735,6 +753,7 @@
     const xrItems = xrefOf(bookId, chap);
     S.xrefCh = xrItems;
     const chron = await loadChronology();
+    await loadStructure();
 
     // 창세기~신명기: 이 장에서 시작하는 토라포션 배너
     let tpBanners = null;
@@ -769,7 +788,7 @@
           })
         : '<p class="empty">본문이 없습니다</p>';
       $('#chapter').innerHTML =
-        chapterHeadHtml(book, chap, (chObj && chObj.b || []).filter(b => b.k === 'h' && b.l !== 2).length,
+        chapterHeadHtml(book, chap, secCountOf(book, chap),
           xrItems, 1) +
         body + (xrItems ? FLRender.xrefChapterHtml(xrItems) : '');
       stampIds();
@@ -1421,16 +1440,20 @@
     $('#ovName').textContent = meta.name;
     $('#ovGenre').textContent = (meta.g || '') + ' · ' + meta.nc + '장';
     $('#ovText').textContent = meta.ov || '';
+    const ov = (window.FLStruct && FLStruct.ready())
+      ? (FLStruct.outlineOf(S.bookId) || book.outline || []) : (book.outline || []);
     $('#ovStats').innerHTML =
       '<span>장 ' + meta.nc + '</span>' +
       '<span>절 ' + meta.vs.toLocaleString() + '</span>' +
-      '<span>소제목 ' + (book.outline || []).length + '</span>' +
+      '<span>소제목 ' + ov.length + '</span>' +
       '<span>' + (meta.g || '') + '</span>';
-    const ov = (book.outline || []);
     $('#ovOutline').innerHTML = ov.length
-      ? ov.map(o => '<button data-c="' + o.c + '" data-v="' + o.v + '">' +
+      ? ov.map(o => '<button data-c="' + o.c + '" data-v="' + o.v + '"' +
+          (o.l === 2 ? ' class="lv2"' : '') + '>' +
           '<span class="oc">' + o.c + ':' + o.v + '</span>' +
-          '<span class="ot">' + esc(o.t) + '</span></button>').join('')
+          '<span class="ot">' +
+            (o.col ? '<i class="odot" aria-hidden="true" style="background:' + esc(o.col) + '"></i>' : '') +
+            esc(o.t) + '</span></button>').join('')
       : '<div class="empty">이 책에는 소제목이 없습니다</div>';
     $$('#ovOutline button').forEach(btn => {
       btn.onclick = () => {

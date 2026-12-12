@@ -779,7 +779,11 @@
     return segs.map(s => (s.banner ? s.banner.html : '') + wrap(s.vs)).join('');
   }
 
-  function renderChapter(book, chObj, opts) {
+  function renderChapter(book, chObjIn, opts) {
+    /* 프레시룩 구조(data/freshlook-structure.json)가 있으면, 어떤 번역본이든
+       옛 소제목·문단·상자를 걷어내고 프레시룩 소제목·단락·시가 연·상자로 다시 세웁니다 */
+    const chObj = (global.FLStruct && global.FLStruct.ready())
+      ? global.FLStruct.apply(book, chObjIn, opts) : chObjIn;
     const ctx = makeCtx(book, chObj, opts);
     // 시트(난외주)가 이 장의 표시를 다시 읽을 수 있게 남겨 둡니다
     // noteKey — 화면 분할 비교에서는 번역본마다 따로 보관합니다
@@ -788,8 +792,8 @@
     const blocks = chObj.b || [];
     let banners = opts.torahBanners || null;
     let html = '';
-    let sec = null;
-    let secIdx = -1;
+    let sec1 = false, sec2 = false;
+    let secIdx = 0;
 
     // 1절에서 시작하는 포션은 소제목보다 위(장 머리)에 배너를 둡니다
     if (banners && banners[1]) {
@@ -799,25 +803,63 @@
       if (!Object.keys(banners).length) banners = null;
     }
 
-    const openSec = (title) => {
-      if (sec !== null) html += '</div></section>';
-      secIdx++;
-      sec = title;
-      const color = RAIL_COLORS[secIdx % RAIL_COLORS.length];
-      html += '<section class="sec' + (title ? '' : ' sec-norail') + '" style="--oc:' + color + '">' +
-        (title ? '<div class="rail" aria-hidden="true"><span>' + esc(String(title).replace(/⟦\d+⟧/g, '')) + '</span></div>' : '') +
-        '<div class="sec-body">';
+    /* 색 세 가지 — 기본 / 어두운 화면용 / 밝은 화면용 */
+    const cols = (blk) => {
+      const c = (global.FLStruct && global.FLStruct.colorOf && blk && blk.col)
+        ? global.FLStruct.colorOf(blk.col) : null;
+      return c || null;
     };
-    openSec('');
+    const styleOf = (c, i) => c
+      ? ' style="--oc:' + c[0] + ';--ocd:' + c[1] + ';--ocl:' + c[2] + '"' : (i >= 0 ? ' style="--oc:' + RAIL_COLORS[i % RAIL_COLORS.length] + '"' : '');
+
+    const closeSec2 = () => { if (!sec2) return ''; sec2 = false; return '</div></section>'; };
+    const closeSec1 = () => {
+      let out = closeSec2();
+      if (sec1) { sec1 = false; out += '</div></section>'; }
+      return out;
+    };
+    const openSec1 = (blk, cont) => {
+      let out = closeSec1();
+      const c = cols(blk);
+      const st = c ? styleOf(c) : styleOf(null, secIdx++);
+      const title = blk && blk.t ? String(blk.t).replace(/⟦\d+⟧/g, '') : '';
+      out += '<section class="sec' + (title ? '' : ' sec-norail') + '"' + st + '>' +
+        (title ? '<div class="rail" aria-hidden="true"><span>' + esc(title) + '</span></div>' : '') +
+        '<div class="sec-body">';
+      sec1 = true;
+      if (blk && !cont) {
+        out += '<h2 class="h1">' + dot(blk) + headingHtml(blk.t, ctx) + eraHtml(blk, ctx) + '</h2>';
+      }
+      return out;
+    };
+    const openSec2 = (blk) => {
+      if (!sec1) return openSec3(blk);
+      let out = closeSec2();
+      const c = cols(blk);
+      out += '<section class="sec sec2"' + (c ? styleOf(c) : styleOf(null, secIdx++)) + '>' +
+        '<div class="rail rail2" aria-hidden="true"></div>' +
+        '<div class="sec-body">';
+      sec2 = true;
+      out += '<p class="h2">' + dot(blk) + headingHtml(blk.t, ctx) + eraHtml(blk, ctx) + '</p>';
+      return out;
+    };
+    const dot = (blk) => {
+      const c = cols(blk);
+      return '<i class="hdot" aria-hidden="true"' + (c ? styleOf(c) : '') + '></i>';
+    };
+    const head3 = (blk) => '<p class="h3">' + dot(blk) + headingHtml(blk.t, ctx) + eraHtml(blk, ctx) + '</p>';
+    function openSec3(blk) {
+      return '<p class="h3">' + dot(blk) + headingHtml(blk.t, ctx) + eraHtml(blk, ctx) + '</p>';
+    }
 
     for (const blk of blocks) {
       if (blk.k === 'h') {
-        const era = eraHtml(blk, ctx);
-        if (blk.l === 2) {
-          html += '<p class="h2">' + headingHtml(blk.t, ctx) + era + '</p>';
+        if (blk.l === 1) {
+          html += openSec1(blk, blk.ct);
+        } else if (blk.l === 2) {
+          html += openSec2(blk);
         } else {
-          openSec(blk.t);
-          html += '<h2 class="h1">' + headingHtml(blk.t, ctx) + era + '</h2>';
+          html += head3(blk);
         }
         continue;
       }
@@ -827,11 +869,12 @@
         if (banners) {
           for (const v of blk.vs || []) if (banners[v.n]) html += banners[v.n].html;
         }
-        html += '<div class="box"><div class="box-ttl">' + esc(blk.ttl || '문서') + '</div>' +
+        const cls = blk.bt === 'ins' ? 'box box-ins' : (blk.bt === 'quo' ? 'box box-quo' : 'box');
+        html += '<div class="' + cls + '"><div class="box-ttl">' + esc(blk.ttl || '문서') + '</div>' +
           renderStream(blk.vs, ctx, { inline: true }) + '</div>';
       }
     }
-    if (sec !== null) html += '</div></section>';
+    html += closeSec1();
     return html;
   }
 
