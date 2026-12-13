@@ -330,6 +330,7 @@ body.fl-open{overflow:hidden}
 .fl-page.fl-mono{
   --c-place:#3C3C3C;--c-age:#3C3C3C;--c-dur:#3C3C3C;--c-speaker:#3C3C3C;
   --c-listener:#3C3C3C;--c-spirit:#3C3C3C;--c-god:#101010;--c-jesus:#101010;
+  --c-angel:#3C3C3C;--tx-angel:#161616;--angel-rule:transparent;
   --tx-divine:#101010;--tx-dq:#161616;--tx-dq2:#202020;--tx-sq:#202020;
   --tx-sqbox:#202020;--tx-quote:#202020;
 }
@@ -346,6 +347,7 @@ html[data-mode] .fl-page .c-age{color:var(--c-age)}
 html[data-mode] .fl-page .c-dur{color:var(--c-dur)}
 html[data-mode] .fl-page .c-speaker{color:var(--c-speaker)}
 html[data-mode] .fl-page .c-listener{color:var(--c-listener)}
+html[data-mode] .fl-page .c-angel{color:var(--c-angel)}
 html[data-mode] .fl-page .c-name{color:inherit}
 
 /* 인쇄 밖에서 쓰는 측정용 */

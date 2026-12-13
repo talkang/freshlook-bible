@@ -121,6 +121,10 @@
   --c-god:     #BA82FF;
   --c-jesus:   #FF5A60;
   --c-spirit:  #E85D9C;
+  /* 천사 — 프레시룩 천사색(#A19638)을 어두운 화면에서도 읽히게 밝힌 따뜻한 금색 (v1.11.6) */
+  --c-angel:   #D9C069;
+  --tx-angel:  #DCCA92;              /* 천사가 한 말 (담화 본문) */
+  --angel-rule:rgba(217,192,105,.42);
 
   --fs: 17px;
   --lh: 1.95;
@@ -272,6 +276,10 @@ html[data-fw="bold"]{--fw:540;--fw-dq:500;--fw-soft:470;--fw-emph:700;--fw-head:
   --c-god:     #7C3AED;   /* 하나님 — 퍼플 */
   --c-jesus:   #D92D20;   /* 예수님 — 크림슨 */
   --c-spirit:  #B81D65;   /* 성령님 — 마젠타 */
+  /* 천사 — 흰 종이에서 또렷한 진금색 (v1.11.6) */
+  --c-angel:   #8A6A16;
+  --tx-angel:  #6F5510;
+  --angel-rule:rgba(138,106,22,.32);
 }
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -735,9 +743,16 @@ html[data-headfont="1"] .h3{font-family:var(--fam-gothic)}
 .quotebox .sq{color:var(--tx-quote);font-weight:var(--fw-soft,380)}
 .sq-inline{color:var(--tx-quote)}
 
-/* 신적 발언 / 예수 어록 */
+/* 신적 발언 / 예수 어록 / 천사 어록 (v1.11.6) */
 .dw{color:var(--tx-divine)}
 .jw{color:var(--c-jesus)}
+/* 천사가 한 말 — 예수 어록·하나님 말씀과 구분되는 은은한 금색과 왼쪽 금색 실 */
+.dq.aw{color:var(--tx-angel)}
+.dq.aw:not(.inl){
+  border-left:2px solid var(--angel-rule);
+  padding-left:.55em;margin-left:.85em;
+}
+.dq.aw.inl{color:var(--tx-angel)}
 
 /* 각주 칩 */
 .fn{
@@ -761,18 +776,20 @@ html[data-headfont="1"] .h3{font-family:var(--fam-gothic)}
 .c-dur{color:var(--c-dur)}
 .c-speaker{color:var(--c-speaker)}
 .c-listener{color:var(--c-listener)}
+.c-angel{color:var(--c-angel)}
 /* 인명 — 색은 본문색 그대로. 8색 코드의 약속을 건드리지 않고 글꼴·굵기만 도드라집니다. */
 .c-name{color:inherit}
-.c-god,.c-jesus,.c-spirit,.c-place,.c-age,.c-dur,.c-speaker,.c-listener,.c-name{
+.c-god,.c-jesus,.c-spirit,.c-angel,.c-place,.c-age,.c-dur,.c-speaker,.c-listener,.c-name{
   font-weight:var(--fw-emph,600);
 }
-.c-god,.c-jesus,.c-spirit,.c-place,.c-speaker,.c-listener,.c-name{
+.c-god,.c-jesus,.c-spirit,.c-angel,.c-place,.c-speaker,.c-listener,.c-name{
   font-family:var(--fam-name,var(--fam));letter-spacing:0;
 }
 /* 인명·지명 강조를 끄면 사람·땅 이름은 본문 굵기로 돌아갑니다 (고딕은 그대로) */
 html[data-nameemph="0"] .c-god,
 html[data-nameemph="0"] .c-jesus,
 html[data-nameemph="0"] .c-spirit,
+html[data-nameemph="0"] .c-angel,
 html[data-nameemph="0"] .c-place,
 html[data-nameemph="0"] .c-speaker,
 html[data-nameemph="0"] .c-listener,
@@ -784,6 +801,7 @@ html[data-nameemph="0"] .c-name{font-weight:var(--fw,450)}
 html[data-mode="plain"] .c-god,
 html[data-mode="plain"] .c-jesus,
 html[data-mode="plain"] .c-spirit,
+html[data-mode="plain"] .c-angel,
 html[data-mode="plain"] .c-place,
 html[data-mode="plain"] .c-age,
 html[data-mode="plain"] .c-dur,
@@ -796,6 +814,7 @@ html[data-mode="essential"] .c-age,
 html[data-mode="essential"] .c-dur,
 html[data-mode="essential"] .c-speaker,
 html[data-mode="essential"] .c-listener,
+html[data-mode="essential"] .c-angel,
 html[data-mode="essential"] .c-name{color:inherit}
 
 /* 절 링크/탭 */

@@ -183,10 +183,27 @@
   /* 말하기 동사 꼴 — 앞에 (동사 전체가) 낱말 첫머리로 올 때만 봅니다.
      '순전하고'·'온전하게'·'저물어'처럼 다른 낱말 속의 '전하·물어'를 말하기 동사로
      잘못 잡던 것을 막습니다 (v1.10.5). */
-  const VERB = '(?<![가-힣])(말하였|말했|말하|물었|물어|대답하|대답했|이르되|이르렀|이르시|외치|부르짖|여쭈|엄하|명하|명령하|일렀|전하|가르치|대답|말씀하)';
-  const SPEECH = new RegExp('([가-힣]{1,10})(이|가|께서)\\s+([^"\'.!?]{0,45}?)' + VERB, 'g');
+  const VERB = '(?<![가-힣])(말하였|말했|말하|물었|물어|대답하|대답했|이르되|이르렀|이르시|외치|부르짖|여쭈|엄하|명하|명령하|일렀|전하|가르치|대답|말씀하|가로되|가라사대|일러)';
+  const SPEECH = new RegExp('([가-힣\u4e00-\u9fff]{1,10})(이|가|께서)\\s+([^"\'.!?]{0,45}?)' + VERB, 'g');
+  /* '천사는 … 말하였다'처럼 주제 조사(은/는)를 쓴 화자 (v1.11.6) */
+  const SPEECH_TOPIC = new RegExp('([가-힣\u4e00-\u9fff]{2,10})(은|는)\\s+([^"\'.!?]{0,45}?)' + VERB, 'g');
+  const TOPIC_STOP = /^(것|이것|그것|저것|무엇|모든|오직|이에|그러나|그러므로|그런즉|이때|그때|이날|그날|오늘|내일|저녁|아침|말|말씀|이같|누구|어느|만일|진실로|무릇)$/;
   /* '함께'의 '께'는 여격 조사가 아닙니다 — '함'(Ham)이 듣는 대상이 되던 것을 막습니다 (v1.11.4) */
-  const DATIVE = new RegExp('([가-힣]{1,10})(에게서|에게|더러|(?<!함)께(?!서))\\s*[^"\'.!?]{0,30}?' + VERB, 'g');
+  const DATIVE = new RegExp('([가-힣\u4e00-\u9fff]{1,10})(에게서|에게|더러|(?<!함)께(?!서))\\s*[^"\'.!?]{0,30}?' + VERB, 'g');
+
+  /* ---------- 천사 (금색 · v1.11.6) ----------
+     천사·천사 이름·천사 같은 존재(그룹·스랍)와 '여호와의 사자'·'하나님의 사자'·
+     '주의 사자'를 금색으로 칩니다. '사자' 단독은 맹수(유다의 사자)·사신과 글자가
+     같고, '그룹'은 지명(스 2:59)·무리와 같아 뒤 조사를 보고 가려 잡습니다.
+     화자·청자 자리에서도 금색이 파랑·하늘보다 먼저입니다. */
+  const ANGEL = new RegExp('(?<![가-힣])(' +
+    '천사들|천사장|천사|天使들|天使|' +
+    '(?:여호와|하나님|주님|주|耶和華|主)의\\s?(?:천사|天使|사자|使者)|' +
+    '가브리엘|미가엘|그룹들|그룹|스랍' +
+    ')' + TAIL_RE, 'g');
+  const ANGEL_EN = /\b(angel|angels|archangel|archangels|Gabriel|Michael|cherub|cherubs|cherubim|cherubims|seraph|seraphs|seraphim)\b/gi;
+  const ANGEL_ONLY = { '그룹': /^(들|을|이|은|는|의|사이|위|아래|앞|두|하나|둘|날개|얼굴)/ };
+  const ANGEL_SUBJ = /^(천사|천사들|천사장|天使|天使들|使者|가브리엘|미가엘|그룹|스랍)$/;
 
   const DIVINE = /^(하나님|하느님|주님|여호와|예수|그리스도|예수님|성령|성령님|주|만군의 주|나|우리|너|당신|그|그들|그분)$/;
 
@@ -219,9 +236,23 @@
     if (!raw) return '';
 
     const marks = [];
+    let m;
+
+    // 0) 천사 — 화자·청자 자리보다 먼저 잡습니다 (파랑·하늘보다 금색이 먼저, v1.11.6)
+    ANGEL.lastIndex = 0;
+    while ((m = ANGEL.exec(raw))) {
+      const word = m[1];
+      const s = m.index, e = s + word.length;
+      if (ANGEL_ONLY[word] && !ANGEL_ONLY[word].test(raw.slice(e, e + 8))) continue;
+      if (!overlaps(marks, s, e)) marks.push({ s, e, cls: 'c-angel' });
+    }
+    ANGEL_EN.lastIndex = 0;
+    while ((m = ANGEL_EN.exec(raw))) {
+      const s = m.index, e = s + m[0].length;
+      if (!overlaps(marks, s, e)) marks.push({ s, e, cls: 'c-angel' });
+    }
 
     // 1) 화자 · 청자
-    let m;
     DATIVE.lastIndex = 0;
     while ((m = DATIVE.exec(raw))) {
       const name = m[1];
@@ -233,6 +264,17 @@
     while ((m = SPEECH.exec(raw))) {
       const name = m[1];
       if (DIVINE.test(name)) continue;
+      if (ANGEL_SUBJ.test(name)) continue;      // 천사는 금색으로 먼저 칠해 두었습니다
+      const s = m.index, e = m.index + name.length;
+      if (!overlaps(marks, s, e)) marks.push({ s, e, cls: 'c-speaker' });
+    }
+    /* '천사는 … 말하였다' — 주제 조사 화자 */
+    SPEECH_TOPIC.lastIndex = 0;
+    while ((m = SPEECH_TOPIC.exec(raw))) {
+      const name = m[1];
+      if (DIVINE.test(name)) continue;
+      if (TOPIC_STOP.test(name)) continue;
+      if (ANGEL_SUBJ.test(name)) continue;
       const s = m.index, e = m.index + name.length;
       if (!overlaps(marks, s, e)) marks.push({ s, e, cls: 'c-speaker' });
     }
@@ -300,6 +342,7 @@
       { cls: 'c-god', name: '하나님', ex: '하나님, 주님, 여호와', color: 'var(--c-god)' },
       { cls: 'c-jesus', name: '예수님', ex: '예수, 그리스도, 인자 · 신약의 예수 어록 전체', color: 'var(--c-jesus)' },
       { cls: 'c-spirit', name: '성령님', ex: '성령, 하나님의 영', color: 'var(--c-spirit)' },
+      { cls: 'c-angel', name: '천사', ex: '천사, 주의 사자, 가브리엘 · 천사가 한 말', color: 'var(--c-angel)' },
       { cls: 'c-speaker', name: '말하는 사람', ex: '베드로가 … 말하였다', color: 'var(--c-speaker)' },
       { cls: 'c-listener', name: '듣는 대상', ex: '뱀이 여자에게 …', color: 'var(--c-listener)' }
     ]},
