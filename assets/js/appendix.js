@@ -1030,7 +1030,7 @@
         tx.oncomplete = function () { res(); };
         tx.onerror = function () { res(); };
       });
-    });
+    }).catch(function () { return null; });   /* PC(file://) 처럼 저장소가 막혀도 화면은 비웁니다 */
   }
 
   function hyStatus() {
