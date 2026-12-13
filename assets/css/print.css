@@ -392,6 +392,24 @@ html[data-mode] .fl-page .c-name{color:inherit}
 }
 
 /* =========================================================
+   족보 조판 (v1.11.5) — 종이에서도 같은 줄무늬와 들여쓰기
+   · 화면의 두 단 명단은 종이에서 한 단으로 폅니다
+   ========================================================= */
+.fl-doc .gen{margin:.25em 0 .8em;column-width:auto;column-count:auto}
+.fl-doc .gen-u{
+  padding:1px 6px 1px 2.85em;border-radius:4px;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact;
+}
+.fl-doc .gen-l{line-height:calc(var(--lh) * .9)}
+.fl-doc .gen-l.lv1{padding-left:1.5em}
+.fl-doc .gen-l sup.vn{left:-2.3em;width:2em;top:.32em}
+.fl-doc .gen-p{margin:0 0 .7em}
+
+@media print{
+  .gen-u{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
+/* =========================================================
    원어 표시 · 난외주는 종이에 찍지 않습니다 (v1.10.10)
    · 조판은 strongMode 'off' · showNotes false 로 그리지만,
      한 번 더 확실히 막아 둡니다.

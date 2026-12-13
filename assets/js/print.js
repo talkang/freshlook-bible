@@ -216,10 +216,30 @@
         }
         const vs = blk.vs || [];
         if (blk.k === 'p') {
-          items.push({
-            kind: 'p', ch: cn, sec: sec, wrap: 'p', sep: ' ',
-            units: vs.map((v) => global.FLRender.renderStream([v], ctx, { headless: true }))
-          });
+          /* 족보 구간이면 35개 구간 조판으로 나눠 담습니다 (v1.11.5) */
+          const gRuns = global.FLRender.genealogyRuns
+            ? global.FLRender.genealogyRuns(vs, book.id, cn) : [{ cfg: null, vs: vs }];
+          if (gRuns.some((r) => r.cfg)) {
+            for (const r of gRuns) {
+              if (!r.cfg) {
+                items.push({
+                  kind: 'p', ch: cn, sec: sec, wrap: 'p', sep: ' ',
+                  units: r.vs.map((v) => global.FLRender.renderStream([v], ctx, { headless: true }))
+                });
+              } else {
+                const us = global.FLRender.genUnits(r.vs, ctx, r.cfg);
+                items.push({
+                  kind: 'gen', ch: cn, sec: sec, wrap: 'gen', sep: '', gen: r.cfg.m,
+                  units: us.map((u) => u.html)
+                });
+              }
+            }
+          } else {
+            items.push({
+              kind: 'p', ch: cn, sec: sec, wrap: 'p', sep: ' ',
+              units: vs.map((v) => global.FLRender.renderStream([v], ctx, { headless: true }))
+            });
+          }
         } else if (blk.k === 'po') {
           items.push({
             kind: 'po', ch: cn, sec: sec, wrap: 'po', sep: '',
@@ -247,6 +267,7 @@
     if (!it.units) return it.html || '';
     const body = it.units.join(it.sep);
     if (it.wrap === 'p') return '<div class="p"><p class="v">' + body + '</p></div>';
+    if (it.wrap === 'gen') return '<div class="gen" data-gen="' + (it.gen || 'list') + '">' + body + '</div>';
     if (it.wrap === 'po') return '<div class="po">' + body + '</div>';
     if (it.wrap === 'lt') {
       return '<div class="box' + (it.bt === 'ins' ? ' box-ins' : (it.bt === 'quo' ? ' box-quo' : '')) + '"><div class="box-ttl">' + esc(it.ttl) +
@@ -278,7 +299,7 @@
 
   function sliceItem(it, a, b) {
     return {
-      kind: it.kind, ch: it.ch, sec: it.sec, wrap: it.wrap, sep: it.sep, ttl: it.ttl,
+      kind: it.kind, ch: it.ch, sec: it.sec, wrap: it.wrap, sep: it.sep, ttl: it.ttl, gen: it.gen,
       units: it.units.slice(a, b),
       railTitle: a === 0 ? it.railTitle : null,
       part: a > 0

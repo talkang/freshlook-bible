@@ -749,7 +749,7 @@
   function makeCtx(book, chObj, opts) {
     opts = opts || { mode: 'all' };
     const ctx = {
-      bookId: book.id, opts, fnTable: (chObj && chObj.fn) || [],
+      bookId: book.id, chap: chObj && chObj.n, opts, fnTable: (chObj && chObj.fn) || [],
       state: { dq: false, sq: false, lvl: 0, speaker: null }, prevVerse: 0, qstack: [],
       xmap: null, showXref: opts.showXref !== false,
       strongMode: opts.strongMode || 'dot',
@@ -771,6 +771,68 @@
     return ctx;
   }
 
+  /* ---------- 족보 조판 (v1.11.5) ----------
+     구간(data 는 genealogy.js)에 든 절은 세대/가문 단위로 끊어 한 줄씩 놓고,
+     은은한 교차 배경으로 묶습니다. 나머지 절은 지금처럼 문단으로 그립니다. */
+  function hasGenealogy() {
+    return !!(global.FLGenealogy && global.FLGenealogy.ready && global.FLGenealogy.ready());
+  }
+
+  /* 한 블록의 절들을 [보통 문단 | 족보 구간] 으로 이어지는 대로 나눕니다 */
+  function genealogyRuns(vs, bookId, chap) {
+    const out = [];
+    let cur = null;
+    for (const v of vs || []) {
+      const cfg = hasGenealogy() ? global.FLGenealogy.at(bookId, chap, v.n) : null;
+      if (cur && cur.cfg === cfg) { cur.vs.push(v); continue; }
+      cur = { cfg: cfg, vs: [v] };
+      out.push(cur);
+    }
+    return out;
+  }
+
+  function verseText(v) { return v.t !== undefined ? v.t : (v.l || []).join(' '); }
+
+  /* 한 줄 — 절 번호는 그 절이 처음 나오는 줄에만 붙습니다(renderStream 이 판단) */
+  function genLineHtml(line, ctx) {
+    const body = renderStream([{ n: line.n, t: line.t }], ctx, { headless: true });
+    return '<span class="gen-l' + (line.lv ? ' lv1' : '') + '">' + body + '</span>';
+  }
+
+  /* 한 묶음(세대·가문·한 절) = 얼룩말 줄무늬 한 칸 */
+  function genUnitHtml(unit, ctx) {
+    if (unit.plain) {
+      return '<div class="gen-p"><p class="v">' +
+        renderStream([{ n: unit.lines[0].n, t: unit.lines[0].t }], ctx, { headless: true }) + '</p></div>';
+    }
+    let html = '<div class="gen-u">';
+    for (const line of unit.lines) html += genLineHtml(line, ctx);
+    return html + '</div>';
+  }
+
+  /* 족보 구간 하나 → 묶음 목록 */
+  function genUnits(vs, ctx, cfg) {
+    const P = global.FLGenealogy.plan(vs.map(v => ({ n: v.n, t: verseText(v), v: v })), cfg);
+    const out = [];
+    for (const v of P.plain) {
+      out.push({ plain: true, html: '<div class="gen-p"><p class="v">' +
+        renderStream([{ n: v.n, t: v.t }], ctx, { headless: true }) + '</p></div>' });
+    }
+    for (const u of P.units) out.push({ plain: !!u.plain, html: genUnitHtml(u, ctx) });
+    return out;
+  }
+
+  function genHtml(vs, ctx, cfg) {
+    const units = genUnits(vs, ctx, cfg);
+    if (!units.length) return '';
+    // 전부 보통 문단(족보 표 앞뒤의 머리말)이면 표로 감싸지 않습니다
+    if (!units.some(u => !u.plain)) return units.map(u => u.html).join('');
+    let html = '<div class="gen" data-gen="' + cfg.m + '"' +
+      (cfg.m === 'list' ? ' data-cols="1"' : '') + '>';
+    for (const u of units) html += u.html;
+    return html + '</div>';
+  }
+
   /* ---------- 장 ---------- */
   /* 한 블록 안에 토라포션 시작 절이 있으면 그 절 앞에서 블록을 끊고 배너를 넣습니다. */
   function blockHtml(blk, ctx, banners) {
@@ -778,6 +840,20 @@
     const wrap = (vs) => poem
       ? '<div class="po">' + renderPoemVerses(vs, ctx) + '</div>'
       : '<div class="p">' + renderStream(vs, ctx) + '</div>';
+    // 족보 구간 — 절 흐름을 구간별로 끊어 그립니다 (시 블록은 그대로)
+    if (!poem && hasGenealogy() && ctx.bookId && ctx.chap) {
+      const runs = genealogyRuns(blk.vs, ctx.bookId, ctx.chap);
+      if (runs.some(r => r.cfg)) {
+        let html = '';
+        for (const r of runs) {
+          if (!r.cfg) { html += wrap(r.vs); continue; }
+          let pre = '';
+          if (banners) for (const v of r.vs) if (banners[v.n]) pre += banners[v.n].html;
+          html += pre + genHtml(r.vs, ctx, r.cfg);
+        }
+        return html;
+      }
+    }
     if (!banners) return wrap(blk.vs);
 
     const vs = blk.vs || [];
@@ -897,5 +973,6 @@
 
   global.FLRender = { renderChapter, makeCtx, renderStream, renderPoemVerses, RAIL_COLORS,
     xrefChapterHtml, xrefVerseHtml, XR_LEVEL, wrapStrong, ST_TOKEN, autoRuns,
-    notesOf, noteList, noteBadge, eraHtml, eraListFor };
+    notesOf, noteList, noteBadge, eraHtml, eraListFor,
+    genealogyRuns, genHtml, genUnits, verseText };
 })(window);

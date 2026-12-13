@@ -86,6 +86,12 @@
   --fn-hover:      #262d38;
   --grab:          #2C333D;
 
+  /* --- 족보 조판 (v1.11.5) — 8색 코드와 부딪히지 않는 중립 회색 --- */
+  --gen-bg:        rgba(233,230,222,.040);
+  --gen-bg-2:      rgba(233,230,222,.022);
+  --gen-rule:      #232A33;
+  --gen-num:       #6C727D;
+
   --sel-bg:        #3A2F1A;
   --sel-ink:       #F0DFB8;
   --mark-bg:       #3A2F1A;
@@ -230,6 +236,12 @@ html[data-fw="bold"]{--fw:540;--fw-dq:500;--fw-soft:470;--fw-emph:700;--fw-head:
   --fn-line:       #DDE1E6;
   --fn-hover:      #E6EAEF;
   --grab:          #D5D9DF;
+
+  /* --- 족보 조판 (v1.11.5) --- */
+  --gen-bg:        rgba(26,29,36,.040);
+  --gen-bg-2:      rgba(26,29,36,.018);
+  --gen-rule:      #E6E8EC;
+  --gen-num:       #8A919C;
 
   --sel-bg:        #FCEFC5;
   --sel-ink:       #4A3A10;
@@ -527,6 +539,47 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 /* 문단 */
 .p{margin:0 0 1.15em}
 .p .v{margin:0;text-indent:1.05em}
+
+/* =========================================================
+   족보 조판 (v1.11.5) — 세대·가문·명단을 한 줄씩, 은은한 교차 배경으로
+   · .gen-u  한 묶음(족장 한 사람 · 가문 하나 · 절 하나)
+   · .gen-l  한 줄 (lv1 = 하위 항목 들여쓰기)
+   · 절 번호는 왼쪽 여백에 고정해 세로로 가지런히 섭니다
+   ========================================================= */
+.gen{margin:.3em 0 1.1em;position:relative;font-size:var(--fs)}
+.gen-p{margin:0 0 .8em}
+.gen-p .v{text-indent:1.05em}
+.gen-u{
+  position:relative;padding:1px 6px 1px 2.75em;border-radius:4px;
+  transition:background .12s;
+}
+.gen-u:nth-child(odd){background:var(--gen-bg)}
+.gen-u.cur{background:var(--field-hover)}
+.gen-l{display:block;position:relative;font-family:var(--fam);font-size:var(--fs);
+  line-height:calc(var(--lh) * .92);font-weight:var(--fw,450);color:var(--ink);
+  letter-spacing:-.003em;word-break:keep-all;overflow-wrap:anywhere}
+.gen-l.lv1{padding-left:1.15em}
+.gen-l sup.vn{
+  position:absolute;left:-2.2em;top:.34em;width:1.95em;text-align:right;
+  font-size:.56em;line-height:1.25;color:var(--gen-num);
+}
+/* 폰: 한 줄로, 세대/항목 단위 들여쓰기만 */
+@media (min-width:720px){
+  .gen-u{padding-left:3.2em;padding-right:14px}
+  .gen-l{line-height:calc(var(--lh) * .9)}
+  .gen-l.lv1{padding-left:1.55em}
+  /* 넓은 화면의 명단은 신문 지면처럼 두 단으로 — 긴 명단이 한없이 길어지지 않게 */
+  .gen[data-gen="list"]{column-width:24em;column-gap:3.2em}
+  .gen[data-gen="list"] .gen-u{break-inside:avoid;padding-left:2.9em}
+  /* 두 단에서는 절 번호를 줄 앞에 붙입니다 — 단 사이 여백으로 번호가 나가지 않게 */
+  .gen[data-gen="list"] .gen-l sup.vn{
+    position:static;left:auto;width:auto;margin-right:.34em;
+    font-size:.56em;vertical-align:.62em;
+  }
+  .gen[data-gen="list"] .gen-l.lv1{padding-left:1.4em}
+  /* 세대·족장 표는 줄이 길게 늘어지지 않도록 폭을 잡아 줍니다 (프레시룩처럼 한 단으로) */
+  .gen[data-gen="gen"], .gen[data-gen="block"]{max-width:36em}
+}
 
 /* 대화: 담화 전체를 감싸는 들여쓴 블록 — 본문보다 한 단계 가늘게 */
 .dq{display:block;margin:0 0 0 1.1em;font-weight:var(--fw-dq,410);color:var(--tx-dq)}

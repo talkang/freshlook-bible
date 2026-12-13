@@ -825,7 +825,7 @@
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     el.classList.add('hit');
     setTimeout(() => el.classList.remove('hit'), 3200);
-    const blk = el.closest('.p, .st, .box');
+    const blk = el.closest('.p, .st, .box, .gen-u');
     if (blk) { blk.classList.add('cur'); setTimeout(() => blk.classList.remove('cur'), 2600); }
   }
 
