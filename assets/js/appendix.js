@@ -1642,6 +1642,10 @@
   /* ---- 아직 불러오지 않았을 때 ---- */
   function hymnIntro(body, info) {
     var html = '<div class="apx-lead">성경 본문과 마찬가지로 찬송가 파일은 이 기기의 브라우저 저장소에만 저장되고 외부로 전송되지 않습니다.</div>' +
+      (info && (info.lyrics || info.scores || info.audio)
+        ? '<div class="apx-lead">지금 이 기기 — 가사 <b>' + (info.lyrics || 0) + '장</b> · 악보 <b>' +
+          (info.scores || 0) + '장</b> · 음원 <b>' + (info.audio || 0) + '장</b></div>'
+        : '') +
       '<div class="hy-intro"><div class="ico">🎵</div><div class="tt">새찬송가 645장</div>' +
       '<div class="dd">가사·악보·음원을 한 번에 불러오면 장 번호·제목·가사로 찾아, 곡마다 <b>가사</b>와 <b>악보</b>를 바꿔 보고 <b>음원</b>을 바로 들을 수 있습니다.</div></div>' +
       '<button class="hy-load" id="hyLoadFiles" type="button">📂 풀린 파일 여러 개 불러오기</button>' +
