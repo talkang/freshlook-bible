@@ -23,7 +23,9 @@
     bookId: '01',
     chap: 1,
     opts: { mode: 'all', fs: 17, font: 'mixed', nameemph: 1, headfont: 1, fw: 'normal',
-            lh: 1.95, fn: 1, xref: 1, tp: 1, strong: 'tap' },
+            lh: 1.95, fn: 1, xref: 1, tp: 1, strong: 'tap',
+            cont: 1 },      // 한 권 이어 읽기(1) / 한 장씩 보기(0) — v1.11.8
+    contActive: false,   // 지금 화면이 한 권 이어 읽기로 그려졌는가
     pinchFs: null,       // 본문 핀치로 키운 글자 크기 (null = 설정의 기본 크기)
     trId: BUILTIN,      // 지금 읽는 번역본
     trList: [],         // [{id,name,books,verses,builtin}]
@@ -75,7 +77,14 @@
   }
   function savePos() {
     try {
-      localStorage.setItem(LS_POS, JSON.stringify({ b: S.bookId, c: S.chap, y: window.scrollY }));
+      // 한 권 이어 읽기에서는 '지금 보이는 장 안에서의 자리'로 적습니다 —
+      // 다시 열 때 그 장을 맨 위에 두고 같은 자리로 갈 수 있도록 (v1.11.8)
+      let y = window.scrollY;
+      if (S.contActive) {
+        const cur = contVisible();
+        if (cur) y = Math.max(0, Math.round(foldTopY() - cur.getBoundingClientRect().top));
+      }
+      localStorage.setItem(LS_POS, JSON.stringify({ b: S.bookId, c: S.chap, y: y }));
     } catch (e) {}
   }
 
@@ -398,6 +407,7 @@
     $$('#seg-fn button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.fn)));
     $$('#seg-xref button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.xref)));
     $$('#seg-tp button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.tp)));
+    $$('#seg-cont button').forEach(b => b.classList.toggle('on', b.dataset.v === (+o.cont !== 0 ? '1' : '0')));
     $$('#seg-strong button').forEach(b => b.classList.toggle('on', b.dataset.v === strongMode()));
     $$('#fontcards .fcard').forEach(b => b.classList.toggle('on', b.dataset.v === kind));
     $$('#seg-fw button').forEach(b => b.classList.toggle('on', b.dataset.v === fwKind()));
@@ -729,6 +739,317 @@
     toast('1단 보기로 돌아왔습니다');
   }
 
+  /* ---------------- 한 권 이어 읽기 (v1.11.8) ----------------
+     한 권을 한 화면에 죽 이어 놓고 읽습니다. 상·하권으로 나뉜 세 짝
+     (사무엘상·하, 열왕기상·하, 역대상·하)은 프레시룩처럼 한 권으로 묶어,
+     사무엘상 31장 아래로 사무엘하 1장이 그대로 이어집니다.
+       · 목차·검색·처음 열기에서 고른 장이 맨 위에 오고, 아래로 내리면 다음 장,
+         위로 올리면 이전 장이 앞에 붙습니다 (앞에 붙일 때는 스크롤을 그만큼 보정)
+       · 긴 책(시편 150장)은 한꺼번에 올리지 않고 지금 장 앞뒤 다섯 장만 DOM에 둡니다
+       · 스크롤에 따라 상단 책·장 이름, 위치 저장, 하단 < > 가 지금 보이는 장을 따릅니다
+       · 화면 분할 비교는 칸마다 따로 스크롤하므로 장 단위로 맞춰 그립니다 (비교 중에는 이어 읽기를 잠시 멈춥니다) */
+  const VOL_LINK = { '09': '10', '10': '09', '11': '12', '12': '11', '13': '14', '14': '13' };
+  const CONT_KEEP = 5;      // 지금 장 앞뒤로 DOM에 남기는 장 수
+  const CONT_EDGE = 720;    // 아래·위로 이만큼 남으면 다음 장을 붙입니다
+  const CONT = { win: [], token: 0, lock: false, raf: 0, jump: 0, kick: 0, sup: 0, settle: 0, lastY: null };
+
+  function contOn() { return +S.opts.cont !== 0 && !cmpActive(); }
+  function contVerseId(bk, ch, n) { return 'c' + bk + '-' + ch + '-v' + n; }
+  function contSectionId(bk, ch) { return 'cc-' + bk + '-' + ch; }
+
+  /* 상·하권을 한 권으로 묶은 책 차례 — 그 밖의 책은 그 책 하나가 한 권입니다 */
+  function volBooks(bk) {
+    const p = VOL_LINK[bk];
+    if (!p) return [bk];
+    return [+bk < +p ? bk : p, +bk < +p ? p : bk];
+  }
+  function chapCountOf(bk) {
+    const m = bookMeta(bk);
+    return (m && m.nc) || 1;
+  }
+  /* 그 권 안에서 앞뒤 장 — 권의 끝이면 null */
+  function contNeighbor(bk, ch, dir) {
+    const bs = volBooks(bk), i = bs.indexOf(bk);
+    if (i < 0) return null;
+    if (dir > 0) {
+      if (ch < chapCountOf(bk)) return { bk: bk, ch: ch + 1 };
+      const nx = bs[i + 1];
+      if (nx && bookMeta(nx)) return { bk: nx, ch: 1 };
+      return null;
+    }
+    if (ch > 1) return { bk: bk, ch: ch - 1 };
+    const pv = bs[i - 1];
+    if (pv && bookMeta(pv)) return { bk: pv, ch: chapCountOf(pv) };
+    return null;
+  }
+  function contCmp(a, b) {
+    if (a.bk !== b.bk) return +a.bk < +b.bk ? -1 : 1;
+    return a.ch - b.ch;
+  }
+
+  /* 장 하나를 통째로 그려 <section class="cont-chap"> 로 감쌉니다.
+     절 번호 id 에는 책·장을 붙여, 여러 장이 한 화면에 있어도 겹치지 않게 합니다. */
+  async function contSection(bk, ch, chron) {
+    const book = await getBookFor(S.trId, bk);
+    if (!book || !book.ch || !book.ch[ch - 1]) return null;
+    await loadXref(bk);
+    const xrItems = xrefOf(bk, ch);
+    let tp = null;
+    if (Number(bk) <= 5 && window.FLTorah) {
+      try { await FLTorah.load(); tp = FLTorah.bannersFor(bk, ch); } catch (e) { tp = null; }
+    }
+    let inner = FLRender.renderChapter(book, book.ch[ch - 1], {
+      mode: S.opts.mode,
+      xref: S.opts.xref ? xrItems : null,
+      showXref: !!S.opts.xref,
+      torahBanners: S.opts.tp ? tp : null,
+      strongMode: strongMode(),
+      chronology: chron || S.chron,
+      noteKey: noteKeyOf(S.trId, bk, ch)
+    });
+    if (xrItems) {
+      inner += FLRender.xrefChapterHtml(xrItems)
+        .replace(/id="xrChap"/g, 'id="xrChap-' + bk + '-' + ch + '"');
+    }
+    const en = enNameOf(bk, book.name);
+    const el = document.createElement('section');
+    el.className = 'cont-chap';
+    el.id = contSectionId(bk, ch);
+    el.dataset.bk = bk;
+    el.dataset.ch = String(ch);
+    el.innerHTML = '<div class="chap-sep">' +
+      '<span class="cs-bk">' + esc(book.name) + '</span>' +
+      '<span class="cs-n">' + ch + '</span>' +
+      (en ? '<span class="cs-en">' + esc(en) + '</span>' : '') +
+      '</div>' + inner;
+    $$('sup.vn, .po .gutter', el).forEach(v => {
+      const m = (v.textContent || '').match(/^\s*(\d+)/);
+      if (m) v.id = contVerseId(bk, ch, m[1]);
+    });
+    return el;
+  }
+
+  /* 문서 차례를 지켜 끼워 넣고, 지금 올라와 있는 장 목록도 함께 맞춥니다 */
+  function contInsert(bk, ch, el) {
+    const box = $('#chapter');
+    const key = { bk: bk, ch: ch };
+    let i = 0;
+    while (i < CONT.win.length && contCmp(CONT.win[i], key) < 0) i++;
+    box.insertBefore(el, box.children[i] || null);
+    CONT.win.splice(i, 0, key);
+    return i;
+  }
+
+  /* 지금 화면 위(상단 바 바로 아래)에 걸린 장 */
+  function contVisible() {
+    const box = $('#chapter');
+    if (!box) return null;
+    const y = foldTopY() + 12;   // 상단 바에 막 걸친 장까지 그 장으로 봅니다
+    let cur = null;
+    for (const s of box.children) {
+      if (!s.dataset || !s.dataset.bk) continue;
+      if (s.getBoundingClientRect().top <= y) cur = s; else break;
+    }
+    if (cur) return cur;
+    const f = box.firstElementChild;
+    return (f && f.dataset && f.dataset.bk) ? f : null;
+  }
+
+  /* 상단 바의 책·장 이름과 지금 읽는 책을 그 장으로 — 시트·관주·원어도 그 장 기준 */
+  function setContHeader(bk, ch) {
+    S.bookId = bk;
+    S.chap = ch;
+    const b = S.books[S.trId + ':' + bk];
+    if (b) S.book = b;
+    S.xrefCh = xrefOf(bk, ch);
+    const nm = (b && b.name) || ((bookMeta(bk) || {}).name) || '';
+    const tb = $('#topBook');
+    if (tb) tb.textContent = nm;
+    const en = enNameOf(bk, nm);
+    const te = $('#topBookEn');
+    if (te) { te.textContent = en; te.hidden = !en; }
+    const tc = $('#topChap');
+    if (tc) tc.textContent = ch;
+  }
+
+  /* 처음 열기 — 고른 장을 맨 위에 두고, 화면이 짧으면 다음 장을 미리 붙입니다 */
+  async function goCont(bookId, chap, opts, book, xrItems, chron) {
+    const token = ++CONT.token;
+    const first = await contSection(bookId, chap, chron);
+    if (token !== CONT.token) return true;        // 뒤이은 이동이 이미 시작됨
+    if (!first) return false;                     // 이 번역본에 그 책·장이 없음
+    const box = $('#chapter');
+    box.innerHTML = '';
+    box.appendChild(first);
+    CONT.win = [{ bk: bookId, ch: chap }];
+    CONT.jump = 0;
+    CONT.lastY = window.scrollY;
+    S.contActive = true;
+    document.body.classList.add('cont-on');
+    document.body.classList.remove('cmp-on');
+    S.cmpBooks = null;
+    setContHeader(bookId, chap);
+    for (let i = 0; i < 3; i++) {
+      if (document.documentElement.scrollHeight > window.innerHeight + 200) break;
+      if (!(await contAuto(1))) break;
+      if (token !== CONT.token) return true;
+    }
+    if (token !== CONT.token) return true;
+    CONT.jump = Date.now() + 700;   // 첫 화면을 잡는 동안은 스크롤 반응을 잠시 멈춥니다
+    if (!opts.keepScroll) window.scrollTo(0, opts.y || 0);
+    CONT.lastY = window.scrollY;    // 이 자리에서부터 위·아래 움직임을 셉니다
+    if (opts.verse) { jumpToVerse(opts.verse); contJumpStart(); }
+    contKick(820);   // 화면을 잡은 뒤 한 번 더 — 짧은 장이면 다음 장을 붙입니다
+    savePos();
+    foldRemember();   // 새로 그린 장에서 읽던 자리를 다시 기억합니다
+    return true;
+  }
+
+  /* 아래(dir 1)·위(dir -1)로 한 장 더 붙이기 — 위에 붙일 때는 스크롤을 그만큼 보정합니다 */
+  async function contAuto(dir) {
+    if (CONT.lock) return false;
+    CONT.lock = true;
+    const token = CONT.token;
+    try {
+      const edge = dir > 0 ? CONT.win[CONT.win.length - 1] : CONT.win[0];
+      if (!edge) return false;
+      const nb = contNeighbor(edge.bk, edge.ch, dir);
+      if (!nb) return false;
+      const sec = await contSection(nb.bk, nb.ch);
+      if (!sec || token !== CONT.token) return false;
+      const box = $('#chapter');
+      const oldFirst = box.firstElementChild;
+      const a0 = oldFirst ? oldFirst.getBoundingClientRect().top : 0;
+      contInsert(nb.bk, nb.ch, sec);
+      if (oldFirst) {
+        const d = Math.round(oldFirst.getBoundingClientRect().top - a0);
+        if (d) window.scrollBy(0, d);   // prepend — 읽던 자리가 튀지 않게
+      }
+      if (dir < 0) CONT.sup = Date.now() + 450;   // 붙인 직후 또 붙지 않게 잠깐 쉼니다
+      contTrim();
+      // 붙인 뒤에도 화면 끝에 닿아 있으면 한 장 더 — 짧은 장이 이어지는 자리에서 빈 화면이 남지 않게
+      if (dir > 0 &&
+          document.documentElement.scrollHeight - (window.scrollY + window.innerHeight) < CONT_EDGE) {
+        setTimeout(() => { if (CONT.token === token) contAuto(1); }, 60);
+      }
+      return true;
+    } finally {
+      CONT.lock = false;
+    }
+  }
+
+  /* 긴 책에서 DOM이 한없이 길어지지 않도록 — 지금 장 앞뒤 다섯 장만 남깁니다 */
+  function contTrim() {
+    if (CONT.win.length <= CONT_KEEP * 2 + 2) return;
+    const box = $('#chapter');
+    const cur = contVisible();
+    if (!cur) return;
+    let ci = -1;
+    for (let i = 0; i < CONT.win.length; i++) {
+      if (CONT.win[i].bk === cur.dataset.bk && CONT.win[i].ch === +cur.dataset.ch) { ci = i; break; }
+    }
+    if (ci < 0) return;
+    const drop = ci - (CONT_KEEP + 1);
+    if (drop > 0) {
+      const anchor = cur.getBoundingClientRect().top;
+      for (let i = 0; i < drop; i++) {
+        if (box.firstElementChild) box.firstElementChild.remove();
+        CONT.win.shift();
+      }
+      ci -= drop;
+      const d = Math.round(cur.getBoundingClientRect().top - anchor);
+      if (d) window.scrollBy(0, d);
+    }
+    let tail = CONT.win.length - ci - 1 - CONT_KEEP;
+    while (tail-- > 0 && box.lastElementChild) {
+      box.lastElementChild.remove();
+      CONT.win.pop();
+    }
+  }
+
+  /* 스크롤 — 보이는 장으로 제목·위치를 옮기고, 끝에 닿으면 다음 장을 붙입니다 */
+  function contDo() {
+    if (!S.contActive) return;
+    if (Date.now() < CONT.jump) return;      // < > 로 옮기는 동안은 제목을 건드리지 않습니다
+    const cur = contVisible();
+    if (cur && (cur.dataset.bk !== S.bookId || +cur.dataset.ch !== S.chap)) {
+      setContHeader(cur.dataset.bk, +cur.dataset.ch);
+      savePos();
+    }
+    const y = window.scrollY;
+    const dy = CONT.lastY == null ? 0 : y - CONT.lastY;   // 음수면 위로 올리는 중
+    CONT.lastY = y;
+    const room = document.documentElement.scrollHeight - (y + window.innerHeight);
+    if (room < CONT_EDGE) contAuto(1);
+    /* 위로 올릴 때만 이전 장을 붙입니다 — 붙인 뒤 스크롤을 보정하면 dy 가 다시 양수가 되어
+       짧은 장이 줄줄이 붙는 일이 없습니다 (삼하 1 에서 < 를 눌렀을 때 왕상 18 까지 붙던 자리) */
+    if (y < CONT_EDGE && (dy < 0 || y <= 2) && Date.now() > CONT.sup) contAuto(-1);
+  }
+  function contOnScroll() {
+    if (!S.contActive) return;
+    /* < > 나 검색으로 옮기는 중 — 부드러운 스크롤이 멈출 때까지 장을 붙이지 않습니다.
+       (옮기는 도중에 앞 장을 붙이면 목표 위치가 밀려 엉길 장으로 떨어집니다) */
+    if (Date.now() < CONT.jump) {
+      clearTimeout(CONT.settle);
+      CONT.settle = setTimeout(contSettled, 170);
+      return;
+    }
+    if (CONT.raf) return;
+    CONT.raf = requestAnimationFrame(() => { CONT.raf = 0; contDo(); });
+  }
+  function contJumpStart() {
+    CONT.jump = Date.now() + 4000;      // 상한 — 스크롤이 멈추면 contSettled 가 풀어 줍니다
+    clearTimeout(CONT.settle);
+    CONT.settle = setTimeout(contSettled, 1000);
+  }
+  function contSettled() {
+    CONT.jump = 0;
+    CONT.lastY = window.scrollY;
+    contDo();
+  }
+  /* 잠시 뒤 한 번 더 — 스크롤이 멈춘 자리에서 화면이 짧으면 다음 장을 붙입니다 */
+  function contKick(ms) {
+    clearTimeout(CONT.kick);
+    CONT.kick = setTimeout(() => { if (S.contActive) contDo(); }, ms || 900);
+  }
+
+  /* 하단 < > · 스와이프 · 방향키 — 보이는 장의 앞뒤 장으로 (권의 끝이면 다음 책으로) */
+  async function contStep(dir) {
+    const cur = contVisible();
+    const bk = cur ? cur.dataset.bk : S.bookId;
+    const ch = cur ? +cur.dataset.ch : S.chap;
+    const nb = contNeighbor(bk, ch, dir);
+    if (!nb) {
+      const bs = (S.index && S.index.books) || [];
+      const i = bs.findIndex(b => b.id === bk);
+      const t = dir > 0 ? bs[i + 1] : (i > 0 ? bs[i - 1] : null);
+      if (!t) { toast(dir > 0 ? '마지막 장입니다' : '첫 장입니다'); return; }
+      await go(t.id, dir > 0 ? 1 : (t.nc || 1));
+      return;
+    }
+    let el = document.getElementById(contSectionId(nb.bk, nb.ch));
+    if (!el) {
+      const sec = await contSection(nb.bk, nb.ch);
+      if (!sec) { toast('이 번역본에는 그 장이 없습니다'); return; }
+      const oldFirst = $('#chapter').firstElementChild;
+      const a0 = oldFirst ? oldFirst.getBoundingClientRect().top : 0;
+      contInsert(nb.bk, nb.ch, sec);
+      if (oldFirst) {
+        const d = Math.round(oldFirst.getBoundingClientRect().top - a0);
+        if (d) window.scrollBy(0, d);
+      }
+      el = sec;
+      contTrim();
+    }
+    const top = Math.round(el.getBoundingClientRect().top + window.scrollY - foldTopY());
+    contJumpStart();
+    setContHeader(nb.bk, nb.ch);
+    savePos();
+    try { window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); }
+    catch (e) { window.scrollTo(0, Math.max(0, top)); }
+    contKick(1100);
+  }
+
   async function go(bookId, chap, opts) {
     opts = opts || {};
     const samePlace = (S.bookId === bookId && S.chap === chap);
@@ -755,6 +1076,14 @@
     S.xrefCh = xrItems;
     const chron = await loadChronology();
     await loadStructure();
+
+    // 한 권 이어 읽기 — 이어 읽기 모드이고 비교 중이 아니면 여러 장을 한 화면에 그립니다
+    if (contOn()) {
+      const done = await goCont(bookId, chap, opts, book, xrItems, chron);
+      if (done) return;
+    }
+    S.contActive = false;
+    document.body.classList.remove('cont-on');
 
     // 창세기~신명기: 이 장에서 시작하는 토라포션 배너
     let tpBanners = null;
@@ -810,6 +1139,11 @@
 
   /* 절 번호에 id — 검색·목차·구약 구절 링크에서 그 절로 바로 갑니다.
      시·노래는 절 번호가 여백(gutter)에 있어 그것도 함께 붙입니다. */
+  /* 절 번호 요소 — 한 권 이어 읽기에서는 책·장을 붙인 id, 한 장씩 보기에서는 #vN */
+  function verseElBy(bk, ch, n) {
+    return document.getElementById(contVerseId(bk, ch, n)) || document.getElementById('v' + n);
+  }
+
   function stampIdsIn(root) {
     $$('sup.vn, .po .gutter', root).forEach(el => {
       if (el.id) return;
@@ -820,7 +1154,7 @@
   function stampIds() { stampIdsIn($('#chapter')); }
 
   function jumpToVerse(n) {
-    const el = document.getElementById('v' + n);
+    const el = verseElBy(S.bookId, S.chap, n);
     if (!el) return;
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     el.classList.add('hit');
@@ -1189,6 +1523,7 @@
   }
 
   function nextChapter(dir) {
+    if (S.contActive) { contStep(dir); return; }   // 한 권 이어 읽기 — 보이는 장 기준
     const idx = S.index.books.findIndex(b => b.id === S.bookId);
     let bi = idx, c = S.chap + dir;
     const cur = S.index.books[bi];
@@ -1458,11 +1793,10 @@
       : '<div class="empty">이 책에는 소제목이 없습니다</div>';
     $$('#ovOutline button').forEach(btn => {
       btn.onclick = () => {
-        closeSheets();
-        go(S.bookId, +btn.dataset.c).then(() => {
-          const el = $('#v' + btn.dataset.v);
+        closeSheetsThen(() => go(S.bookId, +btn.dataset.c).then(() => {
+          const el = verseElBy(S.bookId, +btn.dataset.c, btn.dataset.v);
           if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        });
+        }));
       };
     });
     openSheet('sheet-overview');
@@ -1627,15 +1961,16 @@
       '<div class="empty">' + hits.length + '곳' + (hits.length >= SEARCH_CAP ? ' (일부만 표시)' : '') + '</div>';
     $$('#searchResults .res').forEach(el => {
       el.onclick = () => {
-        closeSheets();
-        go(el.dataset.bid, +el.dataset.c).then(() => {
-          const v = $('#v' + el.dataset.v);
+        // 시트를 닫은 뒤에 이동 — 뒤로 가기로 브라우저가 되돌리는 스크롤이 끝난 다음에 가야
+        // 그 절이 화면에 남습니다 (v1.11.8 한 권 이어 읽기)
+        closeSheetsThen(() => go(el.dataset.bid, +el.dataset.c).then(() => {
+          const v = verseElBy(el.dataset.bid, +el.dataset.c, el.dataset.v);
           if (v) {
             v.scrollIntoView({ behavior: 'smooth', block: 'center' });
             v.classList.add('cur');
             setTimeout(() => v.classList.remove('cur'), 2600);
           }
-        });
+        }));
       };
     });
   }
@@ -2027,6 +2362,8 @@
   /* ---------------- 시작 화면 (본문 없이 배포된 경우) ---------------- */
   function showWelcome() {
     document.body.classList.add('no-text');
+    S.contActive = false;
+    document.body.classList.remove('cont-on');
     const w = $('#welcome');
     if (w) w.hidden = false;
     const ch = $('#chapter');
@@ -2300,6 +2637,18 @@
       S.opts.tp = +b.dataset.v; saveSettings(); applyOptions();
       if (S.book) go(S.bookId, S.chap, { keepScroll: true });
     });
+    // 읽기 방식 — 한 권 이어 읽기 / 한 장씩 보기 (v1.11.8)
+    $$('#seg-cont button').forEach(b => b.onclick = () => {
+      const on = b.dataset.v !== '0';
+      if ((+S.opts.cont !== 0) === on) return;         // 이미 그 방식입니다
+      const cur = S.contActive ? contVisible() : null;
+      const y = cur ? Math.max(0, Math.round(foldTopY() - cur.getBoundingClientRect().top)) : window.scrollY;
+      S.opts.cont = on ? 1 : 0;
+      saveSettings(); applyOptions();
+      go(S.bookId, S.chap, { y: y });
+      if (on && cmpActive()) toast('이어 읽기 — 비교 칸은 같은 장을 맞춰 보여 줍니다');
+      else toast(on ? '한 권 이어 읽기 — 아래로 내리면 다음 장이 이어집니다' : '한 장씩 보기');
+    });
     $$('#seg-strong button').forEach(b => b.onclick = () => {
       S.opts.strong = b.dataset.v; saveSettings(); applyOptions();
       toast({ dot: '원어가 있는 낱말에 은은한 점선을 그립니다 — 누르면 원어 카드',
@@ -2372,8 +2721,7 @@
       const jump = e.target.closest('[data-jump]');
       if (jump) {
         const p = String(jump.dataset.jump).split('|');
-        closeSheets();
-        go(p[0], +p[1], { verse: +p[2] });
+        closeSheetsThen(() => go(p[0], +p[1], { verse: +p[2] }));
         return;
       }
       const xr = e.target.closest('[data-xr]');
@@ -2385,8 +2733,7 @@
       const ref = e.target.closest('.xr-ref');
       if (ref) {
         const p = String(ref.dataset.ot).split('|');
-        closeSheets();
-        go(p[0], +p[1], { verse: +String(p[2]).split('-')[0] });
+        closeSheetsThen(() => go(p[0], +p[1], { verse: +String(p[2]).split('-')[0] }));
         return;
       }
       const vn = e.target.closest('#chapter sup.vn, #chapter .po .gutter');
@@ -2497,6 +2844,7 @@
       clearTimeout(saveTimer);
       saveTimer = setTimeout(savePos, 400);
       foldOnScroll();   // 화면 위에 읽던 절을 기억해 둡니다 (접힘·펼침 보정용)
+      contOnScroll();   // 한 권 이어 읽기 — 보이는 장과 다음 장 붙이기 (v1.11.8)
     }, { passive: true });
     window.addEventListener('resize', foldOnResize, { passive: true });
     if (window.visualViewport) window.visualViewport.addEventListener('resize', foldOnResize, { passive: true });
@@ -2647,6 +2995,20 @@
       })
     },
     install: { isStandalone, hint: installHint, refresh: refreshInstallUI, run: doInstall, guide: openInstallGuide },
+    /* 한 권 이어 읽기 — 검증용 (지금 올라와 있는 장 목록·보이는 장·한 장 더 붙이기) */
+    cont: {
+      on: contOn,
+      active: () => !!S.contActive,
+      win: () => CONT.win.slice(),
+      visible: () => {
+        const s = contVisible();
+        return s ? { bk: s.dataset.bk, ch: +s.dataset.ch } : null;
+      },
+      more: (dir) => contAuto(dir > 0 ? 1 : -1),
+      step: contStep,
+      vol: volBooks,
+      neighbor: contNeighbor
+    },
     /* 화면 폭에 따른 글자 크기 보정 — 검증용 (펼친 화면이면 기본의 85%) */
     fs: {
       apply: applyEffectiveFs,

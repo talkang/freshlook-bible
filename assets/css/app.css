@@ -516,6 +516,35 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 }
 .chap-head .meta b{color:var(--ink-dim);font-weight:500}
 
+/* ---------- 한 권 이어 읽기 (v1.11.8) ----------
+   장과 장 사이에 서는 구분 머리글 — 책 이름과 장 번호만 남긴 한 줄.
+   여러 장이 한 화면에 이어져도 지금 어느 책 몇 장인지 한눈에 잡힙니다.
+   (사무엘상 31 아래에 사무엘하 1이 이어지면 책 이름이 바뀝니다) */
+#chapter > .cont-chap{position:relative}
+.chap-sep{
+  display:flex;align-items:baseline;gap:9px;
+  padding:14px 0 9px;margin:0 0 12px;
+  border-bottom:1px solid var(--line-soft);
+}
+#chapter > .cont-chap + .cont-chap .chap-sep{margin-top:26px}
+.chap-sep .cs-bk{
+  font-family:var(--ui);font-size:10.5px;font-weight:700;
+  letter-spacing:.26em;color:var(--accent-dim);white-space:nowrap;
+}
+.chap-sep .cs-n{
+  font-family:var(--fam);font-size:19px;line-height:1.1;font-weight:500;
+  letter-spacing:.02em;color:var(--text-strong);
+}
+.chap-sep .cs-n::after{
+  content:'장';margin-left:3px;
+  font-family:var(--ui);font-size:9.5px;font-weight:600;letter-spacing:.16em;color:var(--ink-faint);
+}
+.chap-sep .cs-en{
+  margin-left:auto;font-family:var(--ui);font-size:8.5px;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--ink-faint);
+}
+@media (max-width:420px){ .chap-sep .cs-en{display:none} }
+
 /* 절 공통 */
 .v{
   margin:0;padding:0;
