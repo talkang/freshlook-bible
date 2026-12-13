@@ -208,7 +208,10 @@ body.fl-open{overflow:hidden}
   font-family:var(--fam);
   -webkit-print-color-adjust:exact;print-color-adjust:exact;
 }
-.fl-page{position:relative;overflow:hidden;background:#fff}
+.fl-page{position:relative;overflow:hidden;background:#fff;--dq-rule:#D2D2D2}
+/* 대화 왼쪽 실 (v1.11.7) — 종이에서는 연한 회색 한 줄기로만 */
+.fl-doc .dq:not(.inl){border-left:1.4pt solid var(--dq-rule);padding:.1em 0 .1em .85em;margin:.3em 0 .35em 1.1em}
+.fl-doc .dq2:not(.inl){border-left:1pt solid var(--dq-rule);padding-left:.7em;margin-left:1em}
 .fl-in{position:absolute;bottom:0;display:flex;flex-direction:column}
 .fl-ph{
   flex:0 0 auto;display:flex;align-items:baseline;justify-content:space-between;gap:6mm;
@@ -285,7 +288,7 @@ body.fl-open{overflow:hidden}
 .fl-doc .po .st{gap:1.5mm;margin-bottom:.1em}
 .fl-doc .po .gutter{flex:0 0 3mm;font-size:.5em}
 .fl-doc .po .st.stanza{margin-top:.7em}
-.fl-doc .dq.sqbox{margin:.35em 0 .4em 1em;padding:.2em 0 .2em .7em;border-left-width:1.4pt}
+.fl-doc .dq.sqbox{margin:.35em 0 .4em 1em;padding:.2em 0 .2em .7em;border-left:1.4pt solid var(--dq-rule)}
 .fl-doc .box{
   margin:.7em 0 .9em;padding:3mm 3mm 2.6mm;border-radius:0;
   background:#FBFAF5;border:.5pt solid #D9D3C3;box-shadow:none;
@@ -331,6 +334,7 @@ body.fl-open{overflow:hidden}
   --c-place:#3C3C3C;--c-age:#3C3C3C;--c-dur:#3C3C3C;--c-speaker:#3C3C3C;
   --c-listener:#3C3C3C;--c-spirit:#3C3C3C;--c-god:#101010;--c-jesus:#101010;
   --c-angel:#3C3C3C;--tx-angel:#161616;--angel-rule:transparent;
+  --dq-rule:#C4C4C4;
   --tx-divine:#101010;--tx-dq:#161616;--tx-dq2:#202020;--tx-sq:#202020;
   --tx-sqbox:#202020;--tx-quote:#202020;
 }
