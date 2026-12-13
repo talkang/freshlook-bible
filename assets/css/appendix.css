@@ -466,6 +466,75 @@
   flex:1;text-align:center;font-family:var(--ui);font-size:11px;color:var(--ink-faint);
 }
 
+/* ---- 🎵 음원 플레이어 (v1.11.3) ----
+   가사/악보 전환 바 바로 아래에 한 줄로 놓입니다. 음원이 없는 장은 [hidden] 으로 자리도 차지하지 않습니다. */
+.hy-tools .apx-btn.audio{color:var(--accent);border-color:var(--accent-line)}
+.hy-audio{
+  display:flex;align-items:center;gap:10px;
+  margin:0 0 14px;padding:9px 12px;
+  border:1px solid var(--line);border-radius:14px;
+  background:var(--panel-2);
+}
+.hy-audio[hidden]{display:none}
+.hy-aplay{
+  flex:0 0 34px;width:34px;height:34px;border-radius:50%;
+  display:grid;place-items:center;
+  background:var(--accent-bg);border:1px solid var(--accent-line);color:var(--accent);
+  font-size:11px;line-height:1;
+}
+/* 아이콘은 글자 대신 CSS 로 — 어떤 글꼴에서도 모양이 같습니다 */
+.hy-aplay .ic{display:block}
+.hy-aplay .ic.play{
+  width:0;height:0;margin-left:2px;
+  border-style:solid;border-width:6px 0 6px 9px;
+  border-color:transparent transparent transparent var(--accent);
+}
+.hy-aplay .ic.pause{
+  width:9px;height:11px;box-sizing:border-box;
+  border-left:3px solid var(--accent);border-right:3px solid var(--accent);
+}
+.hy-aplay:active{background:var(--press)}
+.hy-amid{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.hy-aseek{
+  -webkit-appearance:none;appearance:none;display:block;
+  width:100%;height:16px;margin:0;background:transparent;cursor:pointer;
+}
+.hy-aseek::-webkit-slider-runnable-track{
+  height:3px;border-radius:999px;
+  background:linear-gradient(90deg,var(--accent) 0 var(--p,0%),var(--line-strong) var(--p,0%) 100%);
+}
+.hy-aseek::-moz-range-track{height:3px;border-radius:999px;background:var(--line-strong)}
+.hy-aseek::-moz-range-progress{height:3px;border-radius:999px;background:var(--accent)}
+.hy-aseek::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:11px;height:11px;border-radius:50%;
+  background:var(--accent);border:0;margin-top:-4px;
+  box-shadow:0 0 0 3px var(--accent-bg);
+}
+.hy-aseek::-moz-range-thumb{
+  width:11px;height:11px;border:0;border-radius:50%;background:var(--accent);
+}
+.hy-atime{
+  display:flex;align-items:baseline;gap:4px;
+  font-family:var(--ui);font-size:10.5px;letter-spacing:.03em;color:var(--ink-faint);
+}
+.hy-atime #hyACur{color:var(--ink-dim)}
+.hy-atime .sep{opacity:.5}
+.hy-arep{
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;
+  padding:5px 8px;border-radius:999px;
+  border:1px solid var(--border-soft);background:var(--field);color:var(--ink-faint);
+  font-family:var(--ui);font-size:10px;letter-spacing:.02em;line-height:1;
+}
+.hy-arep span{display:inline}
+.hy-arep.on{color:var(--accent);border-color:var(--accent-line);background:var(--accent-bg)}
+.hy-arep:active{background:var(--press)}
+@media (min-width:760px){
+  .hy-audio{padding:10px 14px;gap:12px}
+  .hy-aplay{flex-basis:36px;width:36px;height:36px}
+  .hy-atime{font-size:11px}
+  .hy-arep{font-size:10.5px;padding:6px 10px}
+}
+
 /* =========================================================
    v1.9.8 — 교독문 2단 · 새찬송가 3단 (성경 3단 목차와 같은 결)
    · 세 열(교독문은 두 열)이 각각 따로 스크롤되고, 고른 줄을 왼쪽에 강조합니다.

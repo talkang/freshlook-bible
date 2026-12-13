@@ -11,7 +11,7 @@
   const LS_TR = 'fl.tr.v1';                // { active: 번역본 id, order: [id, ...] }
   const LS_CMP = 'fl.cmp.v1';              // { aux: [번역본 id, ...] } — 화면 분할 비교의 2·3번 칸
   const DB_NAME = 'fl-bible';
-  const DB_VER = 4;   // v4: 관주·원어팩 저장소(xref_book·inter_book·lex_ko·lex_en·lex_index·strong_meta) 추가
+  const DB_VER = 5;   // v5: hymn_audio(찬송가 음원) 저장소 추가 — 기존 저장소·자료는 그대로
   const ST_DOCS = 'docs';                  // 옛 저장소 (마이그레이션용으로만 읽습니다)
   const ST_TR = 'translations';            // 번역본 목록 (id → {id,name,index,…})
   const ST_TRB = 'transbooks';             // 번역본별 책 ("id:책번호" → book)
@@ -137,6 +137,7 @@
         if (!db.objectStoreNames.contains('hymns')) db.createObjectStore('hymns');
         if (!db.objectStoreNames.contains('hymn_scores')) db.createObjectStore('hymn_scores');
         if (!db.objectStoreNames.contains('hymn_meta')) db.createObjectStore('hymn_meta');
+        if (!db.objectStoreNames.contains('hymn_audio')) db.createObjectStore('hymn_audio');
         ['xref_book', 'inter_book', 'lex_ko', 'lex_en', 'lex_index', 'strong_meta']
           .forEach(n => { if (!db.objectStoreNames.contains(n)) db.createObjectStore(n); });
       };

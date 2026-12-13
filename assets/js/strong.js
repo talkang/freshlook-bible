@@ -11,10 +11,10 @@
 (function (global) {
   'use strict';
 
-  var DB = 'fl-bible', VER = 4;
+  var DB = 'fl-bible', VER = 5;   /* v5: hymn_audio(찬송가 음원) — appendix.js 와 같은 판 */
   var ST_XR = 'xref_book', ST_IN = 'inter_book', ST_KO = 'lex_ko', ST_EN = 'lex_en',
       ST_IX = 'lex_index', ST_MT = 'strong_meta';
-  var ALL_ST = ['docs', 'translations', 'transbooks', 'hymns', 'hymn_scores', 'hymn_meta',
+  var ALL_ST = ['docs', 'translations', 'transbooks', 'hymns', 'hymn_scores', 'hymn_meta', 'hymn_audio',
                 ST_XR, ST_IN, ST_KO, ST_EN, ST_IX, ST_MT];
   var FILE = (typeof location !== 'undefined' && location.protocol === 'file:');
   var LS_RECENT = 'fl.lex.recent.v1';
