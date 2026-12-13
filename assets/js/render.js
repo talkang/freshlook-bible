@@ -600,7 +600,23 @@
         return '\u0005' + (slots.length - 1) + '\u0006';
       });
     }
-    let html = colorize(src, ctx.opts);
+    /* 원어 토큰(⟦H430⟧→\u0001H430\u0002)과 각주·난외주 자리표를 색칠 전에 떼어 둡니다.
+       토큰이 글자 사이에 끼면 '옷⟦G2440⟧에서'의 '에서'가 낱말 첫머리처럼 보여
+       인명 '에서'로 칠해지기 때문입니다. 순수 한글 본문만 colorize()에 넘기고,
+       색칠된 HTML 에 토큰을 원래 어절 위치에 되붙입니다(span 경계는 colorize 가 지킵니다). */
+    const toks = [];
+    if (src.indexOf('\u0001') >= 0 || src.indexOf('\u0005') >= 0) {
+      let plain = '', last = 0, mt;
+      const re = /\u0001[^\u0001\u0002]*\u0002|\u0005\d+\u0006/g;
+      while ((mt = re.exec(src))) {
+        plain += src.slice(last, mt.index);
+        toks.push({ at: plain.length, text: mt[0] });
+        last = mt.index + mt[0].length;
+      }
+      plain += src.slice(last);
+      src = plain;
+    }
+    let html = colorize(src, Object.assign({}, ctx.opts, toks.length ? { tokens: toks } : null));
     html = html.replace(/\u0001(\d+)\u0002/g, (_, id) => chip(id, ctx.fnTable));
     const mode = ctx.strongMode || 'dot';
     if (mode === 'off') html = html.replace(ST_TOKEN, '');
