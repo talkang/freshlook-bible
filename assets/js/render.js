@@ -827,10 +827,21 @@
     if (!units.length) return '';
     // 전부 보통 문단(족보 표 앞뒤의 머리말)이면 표로 감싸지 않습니다
     if (!units.some(u => !u.plain)) return units.map(u => u.html).join('');
-    let html = '<div class="gen" data-gen="' + cfg.m + '"' +
-      (cfg.m === 'list' ? ' data-cols="1"' : '') + '>';
+    let html = '<div class="gen" data-gen="' + cfg.m + '">';
     for (const u of units) html += u.html;
     return html + '</div>';
+  }
+
+  /* 문서·명부 상자(box) 안의 본문 — 족보 구간이면 표로 (느 7:6-73 '명부') */
+  function boxBody(vs, ctx) {
+    if (hasGenealogy() && ctx.bookId && ctx.chap) {
+      const runs = genealogyRuns(vs, ctx.bookId, ctx.chap);
+      if (runs.some(r => r.cfg)) {
+        return runs.map(r => r.cfg ? genHtml(r.vs, ctx, r.cfg)
+          : '<div class="p">' + renderStream(r.vs, ctx) + '</div>').join('');
+      }
+    }
+    return renderStream(vs, ctx, { inline: true });
   }
 
   /* ---------- 장 ---------- */
@@ -964,7 +975,7 @@
         }
         const cls = blk.bt === 'ins' ? 'box box-ins' : (blk.bt === 'quo' ? 'box box-quo' : 'box');
         html += '<div class="' + cls + '"><div class="box-ttl">' + esc(blk.ttl || '문서') + '</div>' +
-          renderStream(blk.vs, ctx, { inline: true }) + '</div>';
+          boxBody(blk.vs, ctx) + '</div>';
       }
     }
     html += closeSec1();
@@ -974,5 +985,5 @@
   global.FLRender = { renderChapter, makeCtx, renderStream, renderPoemVerses, RAIL_COLORS,
     xrefChapterHtml, xrefVerseHtml, XR_LEVEL, wrapStrong, ST_TOKEN, autoRuns,
     notesOf, noteList, noteBadge, eraHtml, eraListFor,
-    genealogyRuns, genHtml, genUnits, verseText };
+    genealogyRuns, genHtml, genUnits, verseText, boxBody };
 })(window);

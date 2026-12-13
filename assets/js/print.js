@@ -246,10 +246,30 @@
             units: vs.map((v) => global.FLRender.renderPoemVerses([v], ctx))
           });
         } else if (blk.k === 'lt') {
-          items.push({
-            kind: 'lt', ch: cn, sec: sec, wrap: 'lt', sep: ' ', ttl: blk.ttl || '문서', bt: blk.bt,
-            units: vs.map((v) => global.FLRender.renderStream([v], ctx, { headless: true }))
-          });
+          /* 문서·명부 상자 안에도 족보 구간이 있으면 표로 (느 7:6-73) */
+          const lRuns = global.FLRender.genealogyRuns
+            ? global.FLRender.genealogyRuns(vs, book.id, cn) : [{ cfg: null, vs: vs }];
+          if (lRuns.some((r) => r.cfg)) {
+            for (const r of lRuns) {
+              if (!r.cfg) {
+                items.push({
+                  kind: 'lt', ch: cn, sec: sec, wrap: 'lt', sep: ' ', ttl: blk.ttl || '문서', bt: blk.bt,
+                  units: r.vs.map((v) => global.FLRender.renderStream([v], ctx, { headless: true }))
+                });
+              } else {
+                const us = global.FLRender.genUnits(r.vs, ctx, r.cfg);
+                items.push({
+                  kind: 'gen', ch: cn, sec: sec, wrap: 'genbox', sep: '', gen: r.cfg.m,
+                  ttl: blk.ttl || '문서', bt: blk.bt, units: us.map((u) => u.html)
+                });
+              }
+            }
+          } else {
+            items.push({
+              kind: 'lt', ch: cn, sec: sec, wrap: 'lt', sep: ' ', ttl: blk.ttl || '문서', bt: blk.bt,
+              units: vs.map((v) => global.FLRender.renderStream([v], ctx, { headless: true }))
+            });
+          }
         }
       });
 
@@ -268,6 +288,11 @@
     const body = it.units.join(it.sep);
     if (it.wrap === 'p') return '<div class="p"><p class="v">' + body + '</p></div>';
     if (it.wrap === 'gen') return '<div class="gen" data-gen="' + (it.gen || 'list') + '">' + body + '</div>';
+    if (it.wrap === 'genbox') {
+      return '<div class="box' + (it.bt === 'ins' ? ' box-ins' : (it.bt === 'quo' ? ' box-quo' : '')) +
+        '"><div class="box-ttl">' + esc(it.ttl) + '</div><div class="gen" data-gen="' +
+        (it.gen || 'list') + '">' + body + '</div></div>';
+    }
     if (it.wrap === 'po') return '<div class="po">' + body + '</div>';
     if (it.wrap === 'lt') {
       return '<div class="box' + (it.bt === 'ins' ? ' box-ins' : (it.bt === 'quo' ? ' box-quo' : '')) + '"><div class="box-ttl">' + esc(it.ttl) +

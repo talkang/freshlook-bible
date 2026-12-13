@@ -581,6 +581,9 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
   .gen[data-gen="gen"], .gen[data-gen="block"]{max-width:36em}
 }
 
+/* 넓은 화면에서 상자 안 표는 상자 폭을 그대로 씁니다 */
+.box .gen{max-width:none}
+
 /* 대화: 담화 전체를 감싸는 들여쓴 블록 — 본문보다 한 단계 가늘게 */
 .dq{display:block;margin:0 0 0 1.1em;font-weight:var(--fw-dq,410);color:var(--tx-dq)}
 .dq2{margin-left:2.15em;font-weight:var(--fw-soft,380);color:var(--tx-dq2)}
