@@ -23,6 +23,8 @@
     '말하였|말했|말하|말한다|말합니다|물었|물어|대답하|대답했|이르되|이르시|외치|부르짖|여쭈|' +
     '명하|명령하|일렀|전하|가르치|대답|말씀하|가로되|가라사대)', 'g');
   const TOPIC_STOP = /^(것|이것|그것|저것|무엇|모든|오직|이에|그러나|그러므로|그런즉|이때|그때|이날|그날|오늘|내일|저녁|아침|말|말씀|이같|누구|어느|만일|진실로|무릇)$/;
+  /* '여자에게는'·'남자에게는'처럼 여격·부사격에 주제 조사가 붙은 꼴은 주어가 아닙니다 */
+  const TOPIC_OBJ = /(에게|께|더러|한테|에|로|으로|에서|부터|까지|처럼|보다)$/;
   const DIVINE_SUBJ = /하나님|하느님|주님|여호와|예수|그리스도|성령|주 하나님/;
   /* 천사 — 호칭·이름·모습 (v1.11.6). '사자'·'그룹'은 맹수·무리·지명과
      글자가 같아, 앞말이 여호와·하나님·주일 때만 천사로 봅니다. */
@@ -32,6 +34,8 @@
   /* 영문 화자 — 'the angel said' · 'the LORD God said' · 'Jesus said'처럼
      주어와 말하기 동사가 한 문장 안에서 가까울 때만 봅니다 (v1.11.6) */
   const SPEECH_EN = /\b(angel|angels|archangel|Gabriel|Michael|the LORD God|LORD God|the LORD|LORD|the Lord|God|Jesus|Christ)\b[^.!?]{0,32}?\b(said|say|says|saith|answered|answer|spoke|spake|cried|asked)\b/i;
+  /* 영문에서 사람이 말한 자리 — 'And he said' · 'The woman said' */
+  const EN_OTHER = /\b(he|she|they|the man|the woman|the serpent|the disciples|his disciples|Peter|Paul|Moses)\b[^.!?]{0,32}?\b(said|say|says|answered|spoke|cried|asked)\b/i;
 
   function isNT(bookId) { return Number(bookId) >= NT_FROM; }
 
@@ -536,16 +540,20 @@
     return 'other';
   }
 
-  /* 영문 본문 — 'the angel said' · 'Jesus said' · 'the LORD God said' */
+  /* 영문 화자 — 'the angel said' · 'Jesus said' · 'the LORD God said' */
   function englishSpeaker(narration, bookId) {
     if (!narration || !/[A-Za-z]/.test(narration)) return null;
     const m = SPEECH_EN.exec(narration);
-    if (!m) return null;
-    const nm = m[1];
-    if (/^(angel|angels|archangel|Gabriel|Michael)$/i.test(nm)) return 'angel';
-    if (/^(Jesus|Christ)$/i.test(nm)) return 'jesus';
-    if (/^the Lord$/.test(nm)) return isNT(bookId) ? 'jesus' : 'divine';
-    return 'divine';
+    if (m) {
+      const nm = m[1];
+      if (/^(angel|angels|archangel|Gabriel|Michael)$/i.test(nm)) return 'angel';
+      if (/^(Jesus|Christ)$/i.test(nm)) return 'jesus';
+      if (/^the Lord$/.test(nm)) return isNT(bookId) ? 'jesus' : 'divine';
+      return 'divine';
+    }
+    /* 'And he said' · 'The woman said' — 사람이 말한 자리 (앞 절 화자를 물려받지 않게) */
+    if (EN_OTHER.test(narration)) return 'other';
+    return null;
   }
 
   /* 화자 판정용 글자 — 원어·난외주 토큰을 걷어 냅니다
@@ -573,7 +581,7 @@
     SPEECH_TOPIC_RE.lastIndex = 0;
     let t2 = null;
     while ((m = SPEECH_TOPIC_RE.exec(narration))) {
-      if (TOPIC_STOP.test(m[1])) continue;
+      if (TOPIC_STOP.test(m[1]) || TOPIC_OBJ.test(m[1])) continue;
       t2 = m;
     }
     if (t2) {
@@ -793,9 +801,6 @@
       const runs = auto ? autoRuns(v.t || '', ctx) : parseRuns(v.t || '', ctx.state);
       if (!auto) {
         const narration = runs.filter(r => r.type === 'n').map(r => r.text).join(' ');
-        // 이 절의 서사에 화자가 없으면 앞 절 화자를 물려받지 않습니다
-        // (영문 'And he said' 답변까지 하나님이 말한 것으로 칠해지던 자리, v1.11.6)
-        if (narration) ctx.state.speaker = null;
         updateSpeaker(narration, ctx.state, ctx.bookId);
       }
 
@@ -819,10 +824,11 @@
           if (r.type === 'a') {
             cls = 'dq' + speakerCls(ctx.state);
           } else if (r.type === 'q') {
-            cls = (r.lvl >= 2 ? 'dq dq2' : 'dq') + speakerCls(ctx.state);
+            cls = (r.lvl >= 2 ? 'dq dq2' : 'dq') + (r.lvl >= 2 ? '' : speakerCls(ctx.state));
           } else {
             const long = (r.text || '').replace(/\u0001\d+\u0002/g, '').length >= 30;
-            cls = (r.lvl >= 2 ? 'dq dq2 sq' : 'dq sq') + (long ? ' sqbox' : '') + speakerCls(ctx.state);
+            cls = (r.lvl >= 2 ? 'dq dq2 sq' : 'dq sq') + (long ? ' sqbox' : '') +
+              (r.lvl >= 2 ? '' : speakerCls(ctx.state));
           }
           if (inline) cls += ' inl';
           ctx.qstack.push(cls); emitted++;
@@ -871,7 +877,6 @@
         const runs = auto ? autoRuns(ln, ctx) : parseRuns(ln, ctx.state);
         if (!auto) {
           const narration = runs.filter(r => r.type === 'n').map(r => r.text).join(' ');
-          if (narration) ctx.state.speaker = null;
           updateSpeaker(narration, ctx.state, ctx.bookId);
         }
         let lh = '';
@@ -885,9 +890,10 @@
           }
           if (r.type === 'n') { lh += inner(r, ctx); continue; }
           if (r.open) {
+            const spk = (r.lvl >= 2) ? '' : speakerCls(ctx.state);
             const cls = r.type === 'a'
-              ? ('dq inl' + speakerCls(ctx.state))
-              : ('dq inl' + (r.lvl >= 2 ? ' dq2' : '') + (r.type === 's' ? ' sq' : '') + speakerCls(ctx.state));
+              ? ('dq inl' + spk)
+              : ('dq inl' + (r.lvl >= 2 ? ' dq2' : '') + (r.type === 's' ? ' sq' : '') + spk);
             ctx.qstack.push(cls); local++;
             lh += '<span class="' + cls + '">' +
               (r.type === 'a' ? '' : '<i class="qm">' + (r.type === 'q' ? '"' : "'") + '</i>');

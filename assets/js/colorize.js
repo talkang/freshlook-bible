@@ -188,6 +188,8 @@
   /* '천사는 … 말하였다'처럼 주제 조사(은/는)를 쓴 화자 (v1.11.6) */
   const SPEECH_TOPIC = new RegExp('([가-힣\u4e00-\u9fff]{2,10})(은|는)\\s+([^"\'.!?]{0,45}?)' + VERB, 'g');
   const TOPIC_STOP = /^(것|이것|그것|저것|무엇|모든|오직|이에|그러나|그러므로|그런즉|이때|그때|이날|그날|오늘|내일|저녁|아침|말|말씀|이같|누구|어느|만일|진실로|무릇)$/;
+  /* '여자에게는'·'남자에게는'처럼 여격·부사격에 주제 조사가 붙은 꼴은 주어가 아닙니다 */
+  const TOPIC_OBJ = /(에게|께|더러|한테|에|로|으로|에서|부터|까지|처럼|보다)$/;
   /* '함께'의 '께'는 여격 조사가 아닙니다 — '함'(Ham)이 듣는 대상이 되던 것을 막습니다 (v1.11.4) */
   const DATIVE = new RegExp('([가-힣\u4e00-\u9fff]{1,10})(에게서|에게|더러|(?<!함)께(?!서))\\s*[^"\'.!?]{0,30}?' + VERB, 'g');
 
@@ -274,6 +276,7 @@
       const name = m[1];
       if (DIVINE.test(name)) continue;
       if (TOPIC_STOP.test(name)) continue;
+      if (TOPIC_OBJ.test(name)) continue;
       if (ANGEL_SUBJ.test(name)) continue;
       const s = m.index, e = m.index + name.length;
       if (!overlaps(marks, s, e)) marks.push({ s, e, cls: 'c-speaker' });
