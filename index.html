@@ -2,12 +2,20 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>레마 바이블</title>
+<title>레마 바이블 — 내 TXT로 읽기</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=5">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark light">
+<meta name="application-name" content="레마 바이블">
+<meta name="apple-mobile-web-app-title" content="레마 바이블">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="레마 바이블">
+<meta property="og:title" content="레마 바이블">
+<meta property="og:description" content="레마 바이블 — 내 성경 TXT로 읽는 대화·시·편지 조판과 8색 코드, 다크·화이트, 책별 여백성경 PDF.">
+<meta property="og:url" content="https://talkang.github.io/freshlook-bible/">
+<meta property="og:image" content="https://talkang.github.io/freshlook-bible/assets/icons/icon-512.png">
 <meta name="app-version" content="1.11.3">
-<meta name="description" content="레마 바이블 — 대화·시·편지 조판과 8색 코드, 다크/화이트로 읽는 표준새번역 성경 앱(PWA).">
+<meta name="description" content="가지고 있는 성경 TXT를 불러와 대화·시·편지 조판과 8색 코드, 다크/화이트로 읽는 한국어 성경 앱(PWA). 앱에는 본문이 들어 있지 않으며 불러온 본문은 기기에만 저장됩니다.">
 <script>
 /* 저장된 테마·글꼴을 첫 화면 전에 적용합니다 (저장소가 막히면 무시하고 기본값) */
 (function(){try{
@@ -37,7 +45,7 @@
 <body>
 
 <header class="bar">
-  <button class="trtag" id="btn-tr" type="button" hidden><span id="btn-tr-tx">표준새번역</span><i aria-hidden="true">▾</i></button>
+  <button class="trtag" id="btn-tr" type="button" hidden><span id="btn-tr-tx">내 본문</span><i aria-hidden="true">▾</i></button>
   <div class="titlewrap">
     <button class="title" id="btn-overview" aria-label="책 개요">
       <span class="bname" id="topBook">창세기</span>
@@ -55,6 +63,25 @@
 <div id="progressbar" style="position:fixed;top:0;left:0;height:2px;width:0;background:linear-gradient(90deg,#8C7546,#C9A96A);z-index:45;transition:width .1s"></div>
 
 <main id="reader">
+  <section id="welcome" hidden>
+    <div class="wl">
+      <div class="wl-eyebrow">레마 바이블 · KOREAN BIBLE PWA</div>
+      <h1 class="wl-title">내 성경 TXT로 읽는<br>레마 바이블</h1>
+      <p class="wl-lead">이 앱은 성경 본문을 담고 있지 않습니다. 가지고 있는 성경 TXT 파일을 한 번 불러오면 66권 전체를 대화·시·편지 조판과 8색 색상 코드로 읽고, 검색하고, 인쇄하거나 PDF로 저장할 수 있습니다. 요한계시록에는 구약 연결 주석 293항목이 함께 들어 있습니다.</p>
+      <button class="wl-import" id="btn-import-main">📄 내 성경 TXT 파일 불러오기</button>
+      <p class="wl-note">불러온 본문은 <b>이 기기의 브라우저 저장소</b>에만 저장되고 어디로도 전송되지 않습니다. 한 번 불러오면 인터넷 없이도 열립니다.</p>
+      <ul class="wl-points">
+        <li><span>66권 · 1,189장</span>목차와 장 이동</li>
+        <li><span>전체 검색</span>구절을 찾아 바로 이동</li>
+        <li><span>8색 코드</span>하나님·예수·성령·화자·지명·때</li>
+        <li><span>다크 / 화이트</span>읽기 설정과 기억</li>
+        <li><span>출력 / PDF</span>책별 여백성경 조판</li>
+        <li><span>오프라인</span>홈 화면에 추가해 앱처럼</li>
+        <li><span>구약 연결</span>요한계시록 293항목 주석</li>
+      </ul>
+      <p class="wl-fine">지원하는 파일은 <code>창1:1 태초에…</code> 같은 장·절 형식과, 장·절 머리말이 있는 TXT입니다(<code>창 1:1</code>, <code>Gen 1:1</code>도 됩니다). UTF-8·EUC-KR 모두 읽습니다. 불러온 본문의 저작권은 해당 권리자에게 있으며, 이 앱은 본문 파일을 배포하지 않습니다. 각자 정당하게 가진 파일을 사용하세요.</p>
+    </div>
+  </section>
   <article id="chapter"></article>
 </main>
 
@@ -174,7 +201,7 @@
     <div><div class="lab">토라포션 배너</div><div class="hint">창세기~신명기에서 주간 단락이 시작되는 자리에 구분 배너를 붙입니다</div></div>
     <div class="seg" id="seg-tp"><button data-v="1" class="on">표시</button><button data-v="0">숨김</button></div>
   </div>
-  <div class="row">
+  <div class="row" id="row-print">
     <div><div class="lab">🖨️ 출력 / PDF</div><div class="hint">책별 여백성경으로 조판해 인쇄하거나 PDF로 저장합니다</div></div>
     <button class="chipbtn" id="btn-print">열기</button>
   </div>
@@ -182,7 +209,7 @@
     <button class="trhead" id="trHead" type="button" aria-expanded="false" aria-controls="trBody">
       <span class="trhead-lab">📚 번역본</span>
       <span class="trhead-right">
-        <span class="trnow" id="trNow">표준새번역</span>
+        <span class="trnow" id="trNow">내 본문</span>
         <span class="trchev" aria-hidden="true">▾</span>
       </span>
     </button>
@@ -202,9 +229,19 @@
   </div>
   <div class="row">
     <div class="lab">정보</div>
-    <div class="hint" style="text-align:right">불러온 본문의 저작권은 해당 권리자에게 있습니다<br>레마 바이블 · PWA v1.11.3</div>
+    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.11.3</div>
   </div>
   <input type="file" id="file-input" accept=".txt,text/plain" hidden>
+</section>
+
+<!-- 앱 설치 안내 -->
+<section class="sheet" id="sheet-install">
+  <div class="grab"></div>
+  <h2>📲 앱 설치 <span class="sub" id="installSub">홈 화면에 추가</span></h2>
+  <p class="inst-lead" id="installLead"></p>
+  <ol class="inst-steps" id="installSteps"></ol>
+  <p class="inst-note" id="installNote"></p>
+  <button class="inst-close" id="btn-install-close" type="button">닫기</button>
 </section>
 
 <!-- 번역본 빠른 전환 -->
@@ -233,16 +270,6 @@
     <button class="chipbtn" id="trNameCancel" type="button">취소</button>
     <button class="chipbtn primary" id="trNameOk" type="button">추가하기</button>
   </div>
-</section>
-
-<!-- 앱 설치 안내 -->
-<section class="sheet" id="sheet-install">
-  <div class="grab"></div>
-  <h2>📲 앱 설치 <span class="sub" id="installSub">홈 화면에 추가</span></h2>
-  <p class="inst-lead" id="installLead"></p>
-  <ol class="inst-steps" id="installSteps"></ol>
-  <p class="inst-note" id="installNote"></p>
-  <button class="inst-close" id="btn-install-close" type="button">닫기</button>
 </section>
 
 <!-- 색상 범례 -->
@@ -352,7 +379,7 @@
 <div class="splash" id="splash">
   <div class="splashtxt">
     <div class="t">레마 바이블</div>
-    <div class="s" id="splashSub">표준새번역 · DARK MODE</div>
+    <div class="s" id="splashSub">KOREAN BIBLE · DARK MODE</div>
   </div>
 </div>
 
