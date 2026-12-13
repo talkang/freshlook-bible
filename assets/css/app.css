@@ -516,6 +516,10 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 }
 .chap-head .meta b{color:var(--ink-dim);font-weight:500}
 
+/* 읽기 방식 줄 — 두 단추(이어 읽기·한 장씩)가 좁은 화면에서 잘리지 않게 */
+#row-cont > div:first-child{min-width:0}
+#row-cont .seg{flex:0 0 auto}
+
 /* ---------- 한 권 이어 읽기 (v1.11.8) ----------
    장과 장 사이에 서는 구분 머리글 — 책 이름과 장 번호만 남긴 한 줄.
    여러 장이 한 화면에 이어져도 지금 어느 책 몇 장인지 한눈에 잡힙니다.
