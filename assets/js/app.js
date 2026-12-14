@@ -2438,11 +2438,18 @@
 
   function lpApply(cls) {
     const wIn = $('#lpWord'), rIn = $('#lpRef');
-    if (!LP.scope) { lpSetStep(2); toast('적용 범위를 먼저 골라 주세요'); return; }
     const parsed = dictParseRef(rIn ? rIn.value : '');
     if (parsed && parsed.bad) { toast(parsed.bad); if (rIn) rIn.focus(); lpSetStep(1); return; }
+    /* 2단계에서 고른 범위와 지금 책·장·절이 어긋나면(장절을 지웠거나 절 번호를 뺐거나)
+       저장하지 않고 2단계로 되돌려 범위를 다시 고르게 합니다 */
+    const has = !!(parsed && parsed.b && parsed.ch);
+    if (!LP.scope || (LP.scope !== 'all' && !has) || (LP.scope === 'verse' && !parsed.v)) {
+      lpSetStep(2);
+      toast('적용 범위를 다시 골라 주세요');
+      return;
+    }
     const scope = LP.scope;
-    const ref = parsed ? { b: parsed.b, ch: parsed.ch, v: parsed.v, scope: scope } : { scope: 'all' };
+    const ref = has ? { b: parsed.b, ch: parsed.ch, v: parsed.v, scope: scope } : { scope: 'all' };
     if (!dictSet(wIn ? wIn.value : '', cls, ref)) return;
     closeSheets();
   }
