@@ -309,18 +309,28 @@
     return mask.slice(j + 1, k + 1);
   }
 
-  /* 대화를 닫을 자리 — 인용 종결구 앞. {at, closed} */
-  function autoClose(text, mask, from) {
+  /* 대화를 닫을 자리 — 인용 종결구 앞. {at, closed}
+     honorOnly 이면 높임말 종결구(하시니라·하셨느니라 …)만 닫는 자리로 봅니다 (v1.11.11).
+     예수님·하나님의 대화는 '…라 하였느니라'처럼 안에 든 인용(사 6:9~10 · 마 13:14~15)의
+     끝에서 닫히지 않고, 그 말씀 자체가 끝나는 '…하시니라'에서 닫혀야 합니다. */
+  const AUTO_TERM_HONOR = /^(하시|하셨)/;
+  function autoClose(text, mask, from, honorOnly) {
     let at = text.length, closed = false;
     AUTO_TERM_RE.lastIndex = from;
     let m;
     while ((m = AUTO_TERM_RE.exec(mask))) {
       if (!isSpaceAt(mask, m.index - 1) && m.index > 0) continue;   // 낱말 중간의 '하고' 등
       if (!isWordEdge(mask, m.index + m[0].length)) continue;       // '하나' + '님' 같은 낱말 조각
+      if (honorOnly && !AUTO_TERM_HONOR.test(m[0])) continue;       // 인용 속 낱말의 끝
       if (!AUTO_FINAL.test(wordBefore(mask, m.index))) continue;
       at = m.index; closed = true; break;
     }
     return { at: at, closed: closed };
+  }
+
+  /* 지금 화자가 높임말을 쓰는 이인가 (예수님·하나님) */
+  function honorSpeaker(st) {
+    return !!(st && (st.speaker === 'jesus' || st.speaker === 'divine'));
   }
 
   /* from 뒤 첫 발화 도입어 — {start, sp, word} (sp: 대화가 시작하는 자리) */
@@ -348,7 +358,8 @@
     if (mo && mo.index === i && !AUTO_ARRIVE.test(wordBefore(mask, i))) return true;
     AUTO_SUBJ.lastIndex = 0;
     const ms = AUTO_SUBJ.exec(mask);
-    if (ms && ms.index <= i + 12) return true;
+    /* '내가 … 이르기를' · '너희가 … 이르되'처럼 1·2인칭 주어는 화자 자신의 말 안입니다 (v1.11.11) */
+    if (ms && ms.index <= i + 12 && !AUTO_SPEECH_SUBJ.test(ms[1] + ms[2])) return true;
     if (AUTO_NEW.test(mask.slice(i))) return true;
     if (AUTO_LIST.test(mask.slice(i))) return true;      // …명이요 / …의 아들이요 같은 명단
     // 앞 절이 문장을 맺었고(…하시니라 · …하더라) 이 절이 인물 주어로 시작하면서
@@ -363,6 +374,76 @@
           !AUTO_ADDR.test(mask)) return true;
     }
     return false;
+  }
+
+  /* ---------- 새 화자 차례 — 도입어가 '서술'로 시작하는 자리 (v1.11.11) ----------
+     앞 절에서 열린 대화는 '…하시니라' 같은 인용 종결구를 만나야 닫힙니다. 그런데
+     따옴표 없는 역본(개역개정·개역한글·국한문·난외주·원어)은 종결구 없이 곧바로
+     새 도입어('대답하여 이르시되')로 넘어가는 자리가 많습니다. 그 도입어를 앞 대화
+     안에 넣으면 도입 서술과 새 화자의 발화가 이전 화자 블록에 갇히고(마 13:11의
+     '대답하여 이르시되'가 제자들 블록 안), 그 뒤 화자의 말씀이 블록 밖으로 밀립니다.
+     그래서 도입어 앞의 «서술 한 마디»를 찾아 그 자리에서 앞 대화를 닫고, 서술은
+     대화 밖에 둔 뒤 새 화자의 대화를 엽니다. 대화 내용 속의 '이르되'(인용 속 인용)를
+     잘못 끊지 않도록, 그 한 마디가 서술 꼴일 때만 자르고 주어가 1·2인칭이면 둡니다. */
+  const AUTO_CLAUSE_END = /((까|냐|라|랴|요|죠|지|자|세|오|소서|도다|로다|구나)|(하니|하매|하거늘|한즉))$/;
+  /* '다'로 끝나도 '유다'처럼 받침 없는 두 글자 이름은 문장 끝이 아닙니다
+     ('너는 가서 유다 사람들에게 이르기를'에서 '유다' 뒤를 끊던 자리).
+     '하였나이다'·'이니이다'처럼 긴 꼴은 그대로 문장 끝으로 봅니다. */
+  function clauseEnd(w) {
+    if (AUTO_CLAUSE_END.test(w)) return true;
+    if (!/다$/.test(w)) return false;
+    if (w.length >= 3) return true;
+    const c = w.charCodeAt(0) - 0xAC00;
+    return c >= 0 && c < 11172 && c % 28 !== 0;
+  }
+  const AUTO_NARR_ADV = /^(또|이에|그 때에|그때|그러자|그러나|그런데|그제서야|다시|즉시|곧|이윽고|마침|이튿날|그 날|그 날에|그 후|그 후에|이 후에|그 무렵|저녁에|아침에|그 밤에|그 때부터)$/;
+  const AUTO_NARR_LEAD = /(대답하여|대답하|응답하여|나아와|나아가|이르러|이르매|와서|가서|서서|하여|하여금|불러|보내어|대하여|말하여|외쳐|부르짖어|여쭈어|여짜와|깨달아|명하여|가르쳐|전하여|증언하여|고하여|인도하여|데려|취하여|잡고|열어)/;
+  /* 주어 꼴 — '그가' · '여자가' · '예수께서' … (낱말 하나가 주어로 끝남) */
+  const AUTO_SUBJ_TAIL = /(이|가|께서|은|는)$/;
+  /* 대화 속의 1·2인칭 주어 — 서술이 아니라 화자의 말로 봅니다 */
+  const AUTO_SPEECH_SUBJ = /^(내|나|너|너희|우리|저|제|당신|네|자네|그대)(가|는|를|에게|게|의|도|와|과)?$/;
+
+  /* opStart 앞에서 가장 가까운 문장 끝 뒤 — 새 도입어를 여는 서술 한 마디의 시작.
+     서술 꼴이 아니면 -1 (대화 내용으로 봅니다). */
+  function narrStartOf(mask, from, opStart) {
+    let at = from;
+    let i = from;
+    while (i < opStart) {
+      let j = i;
+      while (j < opStart && mask[j] !== ' ') j++;
+      const w = mask.slice(i, j).replace(/[.,?!;:'"’”)\]}」』】]+$/, '');
+      if (w && clauseEnd(w)) at = Math.min(j + 1, opStart);
+      i = j + 1;
+    }
+    const seg = mask.slice(at, opStart).replace(/\s+/g, ' ').trim();
+    if (!seg) return at;                       // '…하니라 이르되'처럼 도입어만 남은 자리
+    if (seg.length > 26) return -1;            // 서술로 보기엔 깁니다
+    if (/[,.?!;:]/.test(seg)) return -1;       // 문장부호가 끼면 한 마디가 아닙니다
+    const words = seg.split(' ');
+    const head = words[0], last = words[words.length - 1];
+    /* 화자 자신의 말 안 — 1·2인칭 주어(내가·너희가)로 시작하거나 끝나면 서술이 아닙니다 */
+    if (AUTO_SPEECH_SUBJ.test(head) || AUTO_SPEECH_SUBJ.test(last)) return -1;
+    if (AUTO_NARR_ADV.test(head)) return at;   // '또 그에게' · '이에 그들이'
+    if (AUTO_NARR_LEAD.test(seg)) return at;
+    /* 이어진 마디 — '이 말씀을 하시고 베드로에게' · '엎드려 절하고 그에게' */
+    if (words.some(w => /(고|며|와|서|여|러|려)$/.test(w) && w.length >= 2)) return at;
+    if (AUTO_SUBJ_TAIL.test(last) && last.length >= 2) return at;
+    /* 낱말 몇 개짜리 짧은 마디에 주어('안드레가' · '그들이')가 들었으면 서술입니다 */
+    if (words.length <= 6 && words.some(w => w.length >= 2 && AUTO_SUBJ_TAIL.test(w))) return at;
+    if (words.length <= 3) return at;          // '롯을 부르고 그에게' 같은 짧은 서술 마디
+    return -1;
+  }
+
+  /* from 뒤 첫 «새 화자 차례»의 시작 자리 (없으면 -1)
+     높임말 화자(예수님·하나님)가 말하는 중에 낮춤 도입어가 나오면, 그 화자가
+     이야기 속 인물의 말을 옮기는 자리입니다(비유·인용). 그때는 끊지 않습니다 —
+     '이르되'마다 끊으면 예수님이 들려주신 비유의 서술이 빨간 블록 밖으로 나갑니다. */
+  function autoTurnSplit(mask, from, st) {
+    const op = autoOpener(mask, from);
+    if (!op) return -1;
+    if (op.start <= from) return -1;            // 절 머리 도입어는 autoNewTurn 이 봅니다
+    if (st && st.honorOpen && !AUTO_HONOR.test(op.word) && /기를$/.test(op.word)) return -1;
+    return narrStartOf(mask, from, op.start);
   }
 
   /* ⟦…⟧ 토큰을 걷어 낸 글자열 + 원문 위치 지도 (v1.11.6)
@@ -390,7 +471,7 @@
     if (!rawText) return [];
     if (hasQuotes(rawText)) {                    // 따옴표가 섞인 절은 기존 흐름 그대로
       const runs = [];
-      if (st.adq) { runs.push({ type: '/' }); st.adq = false; st.adqSpan = false; }
+      if (st.adq) { runs.push({ type: '/' }); st.adq = false; st.adqSpan = false; st.honorOpen = false; }
       const pr = parseRuns(rawText, st, ctx.qplan);
       updateSpeaker(pr.filter(r => r.type === 'n').map(r => r.text).join(' '), st, ctx.bookId);
       return runs.concat(pr);
@@ -411,12 +492,16 @@
         pieces.push(seen); st.adq = false; st.adqSpan = false; cont = false;
       }
       if (cont) {
-        const stop = autoClose(text, mask, 0);
-        if (stop.at > 0) {
-          pieces.push({ k: 'a', s: 0, e: stop.at, open: !st.adqSpan });
+        const stop = autoClose(text, mask, 0, honorSpeaker(st));
+        const turn = autoTurnSplit(mask, 0, st);      // 이 절에서 새 화자가 시작하는 자리
+        const spl = (turn >= 0 && turn < stop.at) ? turn : -1;
+        const cut = spl >= 0 ? spl : stop.at;
+        if (cut > 0) {
+          pieces.push({ k: 'a', s: 0, e: cut, open: !st.adqSpan });
           st.adqSpan = true;
         }
-        if (stop.closed) { pieces.push(seen); st.adq = false; st.adqSpan = false; i = stop.at; }
+        if (spl >= 0) { pieces.push(seen); st.adq = false; st.adqSpan = false; st.honorOpen = false; i = spl; }
+        else if (stop.closed) { pieces.push(seen); st.adq = false; st.adqSpan = false; st.honorOpen = false; i = stop.at; }
         else i = text.length;
       }
     }
@@ -425,21 +510,26 @@
       const op = autoOpener(mask, i);
       if (!op) { pieces.push({ k: 'n', s: i, e: text.length }); break; }
       const narr = text.slice(i, op.sp);
-      const stop = autoClose(text, mask, op.sp);
       // 화자: 도입 문장의 주어 → 없으면 도입어의 높임말
       if (!updateSpeaker(narr, st, ctx.bookId)) {
         if (AUTO_HONOR.test(op.word)) st.speaker = isNT(ctx.bookId) ? 'jesus' : 'divine';
         else st.speaker = 'other';
       }
+      st.honorOpen = AUTO_HONOR.test(op.word) || honorSpeaker(st);
+      const stop = autoClose(text, mask, op.sp, honorSpeaker(st));
+      const turn = autoTurnSplit(mask, op.sp, st);  // 이 대화 안에서 새 화자가 시작하는 자리
+      const spl = (turn >= op.sp && turn < stop.at) ? turn : -1;
+      const cut = spl > 0 ? spl : stop.at;
       pieces.push({ k: 'n', s: i, e: op.sp });
-      if (stop.at > op.sp) {
-        pieces.push({ k: 'a', s: op.sp, e: stop.at, open: true });
+      if (cut > op.sp) {
+        pieces.push({ k: 'a', s: op.sp, e: cut, open: true });
         st.adqSpan = true;
       }
-      if (stop.closed) { pieces.push(seen); i = stop.at; st.adqSpan = false; }
+      if (spl >= 0) { pieces.push(seen); st.adqSpan = false; st.honorOpen = false; i = spl; }
+      else if (stop.closed) { pieces.push(seen); i = stop.at; st.adqSpan = false; st.honorOpen = false; }
       else {
         st.adq = true;
-        st.emptyOpen = !(stop.at > op.sp);      // '입을 열어 … 이르시되'처럼 도입어로 끝난 절
+        st.emptyOpen = !(cut > op.sp);          // '입을 열어 … 이르시되'처럼 도입어로 끝난 절
         i = text.length; break;
       }
     }
