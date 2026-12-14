@@ -14,7 +14,7 @@
 <meta property="og:description" content="레마 바이블 — 내 성경 TXT로 읽는 대화·시·편지 조판과 8색 코드, 다크·화이트, 책별 여백성경 PDF.">
 <meta property="og:url" content="https://talkang.github.io/rhema-bible/">
 <meta property="og:image" content="https://talkang.github.io/rhema-bible/assets/icons/icon-512.png">
-<meta name="app-version" content="1.11.15">
+<meta name="app-version" content="1.11.16">
 <meta name="description" content="가지고 있는 성경 TXT를 불러와 대화·시·편지 조판과 8색 코드, 다크/화이트로 읽는 한국어 성경 앱(PWA). 앱에는 본문이 들어 있지 않으며 불러온 본문은 기기에만 저장됩니다.">
 <script>
 /* 저장된 테마·글꼴을 첫 화면 전에 적용합니다 (저장소가 막히면 무시하고 기본값) */
@@ -34,10 +34,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..800&family=Noto+Serif+KR:wght@300..800&display=swap">
-<link rel="manifest" href="manifest.webmanifest?v=1.11.15">
-<link rel="icon" href="assets/icons/favicon-32.png?v=1.11.15" sizes="32x32" type="image/png">
-<link rel="icon" href="assets/icons/favicon.svg?v=1.11.15" type="image/svg+xml">
-<link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=1.11.15">
+<link rel="manifest" href="manifest.webmanifest?v=1.11.16">
+<link rel="icon" href="assets/icons/favicon-32.png?v=1.11.16" sizes="32x32" type="image/png">
+<link rel="icon" href="assets/icons/favicon.svg?v=1.11.16" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=1.11.16">
 <link rel="stylesheet" href="assets/css/app.css">
 <link rel="stylesheet" href="assets/css/print.css">
 <link rel="stylesheet" href="assets/css/appendix.css">
@@ -244,7 +244,7 @@
   </div>
   <div class="row">
     <div class="lab">정보</div>
-    <div class="hint" id="appInfoLine" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.11.15</div>
+    <div class="hint" id="appInfoLine" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.11.16</div>
   </div>
   <input type="file" id="file-input" accept=".txt,text/plain" hidden>
 </section>
@@ -391,6 +391,31 @@
     <button class="chipbtn" id="dictShare" type="button" hidden>공유</button>
     <button class="chipbtn" id="dictOff" type="button">관리자 모드 끄기</button>
   </div>
+</section>
+
+<!-- 본문 낱말 길게 누르기 — 사전 팝업 (관리자) -->
+<section class="sheet" id="sheet-lp">
+  <div class="grab"></div>
+  <h2>
+    <span class="h2tx">본문 낱말 색 <span class="sub" id="lpSub">마 4:18 · 이 절만</span></span>
+    <button type="button" class="sheet-x" id="lp-close" aria-label="낱말 색 닫기">✕</button>
+  </h2>
+  <p class="dict-lead">길게 누른 낱말과 책·장·절이 채워졌습니다 · 분류를 누르면 바로 저장되고 본문이 다시 그려집니다</p>
+  <div class="dict-add">
+    <input id="lpWord" type="text" placeholder="단어" autocomplete="off" spellcheck="false" aria-label="단어">
+    <input id="lpRef" type="text" placeholder="책·장·절 (예: 마 4:18)" autocomplete="off" spellcheck="false" aria-label="책·장·절">
+  </div>
+  <div class="dict-add dict-add-ref">
+    <select id="lpScope" aria-label="적용 범위">
+      <option value="verse">이 절만</option>
+      <option value="chap">이 장만</option>
+      <option value="all">성경 전체</option>
+    </select>
+    <button class="chipbtn lp-back" id="lpRawBack" type="button" hidden>「…」 그대로</button>
+  </div>
+  <p class="lp-raw" id="lpRaw"></p>
+  <div class="lp-picks" id="lpPicks"></div>
+  <p class="dict-hint">같은 분류를 다시 누르면 그 자리의 규칙이 빠집니다 · 「색·고딕 해제」는 잘못 칠해진 낱말을 보통 글씨로 되돌립니다</p>
 </section>
 
 <!-- 원어 카드 -->

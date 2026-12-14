@@ -2026,4 +2026,23 @@ body.cmp-on #reader{padding-bottom:14px}
   border:1px solid var(--border);color:var(--ink);font-family:var(--ui);font-size:12px;cursor:pointer}
 .dict-pk.on{background:var(--accent-bg);border-color:var(--accent-line);color:var(--accent)}
 .dict-pk:active{background:var(--press)}
+
+/* 본문 낱말 길게 누르기 팝업 (v1.11.16) — 9개 분류를 3×3 으로 */
+.lp-picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 0}
+.lp-pk{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  min-height:54px;padding:7px 4px;border-radius:12px;background:var(--field);
+  border:1px solid var(--border);font-family:var(--ui);line-height:1.2}
+.lp-pk b{font-family:inherit;font-size:13px;font-weight:600;letter-spacing:.02em}
+.lp-pk em{font-style:normal;font-size:9.5px;color:var(--ink-faint);letter-spacing:.02em}
+.lp-pk.on{background:var(--accent-bg);border-color:var(--accent-line)}
+.lp-pk:active{background:var(--press-2)}
+.lp-raw{margin:6px 2px 0;font-family:var(--ui);font-size:11px;line-height:1.5;
+  color:var(--ink-faint)}
+.lp-back{flex:0 0 auto;height:38px;padding:0 12px;font-size:12px}
+.lp-back[hidden]{display:none}
+/* 길게 누르는 동안 브라우저의 낱말 선택·콜아웃이 끼어들지 않게 */
+html.lp-hold #chapter,
+html[data-admin="1"] #chapter{-webkit-touch-callout:none}
+html.lp-hold #chapter{-webkit-user-select:none;user-select:none}
+@media (max-width:360px){.lp-pk b{font-size:12px}.lp-pk em{font-size:9px}}
 #row-dict[hidden]{display:none}

@@ -2115,6 +2115,269 @@
         renderVerseTab();
       }
     });
+
+    bindLongPress();
+  }
+
+  /* ---------------- 본문 낱말 길게 누르기 → 사전 팝업 (관리자 · v1.11.16) ----------------
+     · 관리자 사전 모드(fl.dict.v1.admin)가 켜져 있을 때만, 본문 낱말을 약 470ms
+       누르고 있으면 그 낱말과 책·장·절이 채워진 팝업이 올라옵니다. 이어서 지금과
+       같은 9개 분류를 눌러 바로 저장합니다.
+     · 기본·친구 모드에서는 손대지 않습니다 — 브라우저의 낱말 선택·복사가 그대로입니다.
+     · 누른 채로 9px 넘게 움직이면(스크롤) 취소합니다. */
+  const LP_HOLD = 470;
+  const LP_SLOP = 9;
+  const LP = { t: 0, x: 0, y: 0, box: null, swallow: 0 };
+
+  /* 낱말로 볼 글자 — 한글·영문·숫자. 문장부호·따옴표에서 끊깁니다 */
+  function lpIsWordCh(c) { return !!c && /[0-9A-Za-z가-힣]/.test(c); }
+
+  /* 길게 누른 자리를 낱말 하나로 늘립니다 — 색 span 으로 나뉜 자리도 이어 붙입니다
+     돌려주는 것: { text, rect } (rect 는 그 낱말의 화면 자리) */
+  function lpWordAt(node, off) {
+    if (!node || node.nodeType !== 3) return null;
+    let sn = node, so = Math.max(0, Math.min(off, node.data.length));
+    let en = node, eo = so;
+    while (so > 0 && lpIsWordCh(sn.data[so - 1])) so--;
+    while (eo < en.data.length && lpIsWordCh(en.data[eo])) eo++;
+    /* 앞뒤로 붙은 글자 span 을 넘어갑니다 (「베드로」 + 「가」) */
+    while (so === 0) {
+      const p = sn.previousSibling;
+      if (!p || p.nodeType !== 3 || !lpIsWordCh(p.data[p.data.length - 1])) break;
+      sn = p; so = p.data.length;
+      while (so > 0 && lpIsWordCh(sn.data[so - 1])) so--;
+    }
+    while (eo === en.data.length) {
+      const n = en.nextSibling;
+      if (!n || n.nodeType !== 3 || !lpIsWordCh(n.data[0])) break;
+      en = n; eo = 0;
+      while (eo < en.data.length && lpIsWordCh(en.data[eo])) eo++;
+    }
+    if (sn === en && so >= eo) return null;
+    try {
+      const r = document.createRange();
+      r.setStart(sn, so); r.setEnd(en, eo);
+      return { text: r.toString(), rect: r.getBoundingClientRect() };
+    } catch (e) { return null; }
+  }
+
+  /* 누른 좌표 → 글자 자리 */
+  function lpCaret(x, y) {
+    let node = null, off = 0;
+    try {
+      if (document.caretRangeFromPoint) {
+        const r = document.caretRangeFromPoint(x, y);
+        if (r) { node = r.startContainer; off = r.startOffset; }
+      } else if (document.caretPositionFromPoint) {
+        const p = document.caretPositionFromPoint(x, y);
+        if (p) { node = p.offsetNode; off = p.offset; }
+      }
+    } catch (e) { return null; }
+    if (!node) return null;
+    /* 요소 자리에 떨어진 경우 — 그 안의 글자 노드로 옮깁니다 */
+    if (node.nodeType === 1) {
+      const kids = node.childNodes;
+      const c = kids[Math.min(off || 0, kids.length - 1)];
+      if (c && c.nodeType === 3) { node = c; off = c.data.length; }
+      else return null;
+    }
+    return node && node.nodeType === 3 ? { node: node, off: off } : null;
+  }
+
+  /* 그 글자 앞에 놓인 마지막 절 번호 — 시의 여백 번호(.gutter)도 함께 봅니다 */
+  function lpVerseOf(node) {
+    const ch = $('#chapter');
+    if (!ch) return 0;
+    const marks = ch.querySelectorAll('sup.vn, .po .gutter');
+    let best = null;
+    for (const m of marks) {
+      if (m.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) best = m;
+      else break;
+    }
+    if (!best) return 0;
+    const n = Number(best.dataset.v || (best.textContent || '').trim().split(/\s/)[0]);
+    return n || 0;
+  }
+
+  /* 그 글자가 속한 책·장·절 — 한 권 이어 읽기에서는 장마다 붙은 data-bk·data-ch 를 씁니다 */
+  function lpRefOf(node) {
+    const el = node.nodeType === 3 ? node.parentNode : node;
+    const sec = el && el.closest ? el.closest('.cont-chap') : null;
+    const b = p2(sec && sec.dataset.bk ? sec.dataset.bk : S.bookId);
+    const ch = sec && sec.dataset.ch ? +sec.dataset.ch : +S.chap;
+    return { b: b, ch: ch || 0, v: lpVerseOf(node) };
+  }
+
+  /* 길게 누르기를 받을 자리 — 본문 낱말(절·시·족보 칸·상자)만. 절 번호·버튼·소제목은 뺍니다 */
+  const LP_SKIP = 'button,a,sup,.gutter,.fn,.xr,.nb,.kb,input,select,textarea,label,.rail,.hdot,.box-ttl,.chap-head,.chap-sep,.xref,h1,h2';
+  function lpBoxOf(t) {
+    if (!t || t.nodeType !== 1) return null;
+    if (t.closest(LP_SKIP)) return null;
+    const box = t.closest('.v, .gen, .gen-u, .gen-l, .po');
+    if (!box || !box.closest('#chapter')) return null;
+    return box;
+  }
+
+  /* 조사 떼기 — 붙어 있으면 떼고, 떼고 나서 한 글자만 남아도 그대로 씁니다
+     (입력칸에서 바로 고칠 수 있고, 팝업의 「… 그대로」 로 한 번에 되돌릴 수 있습니다).
+     「베드로」의 「로」처럼 이름 끝 글자는 JOSA_STRIP 에 넣지 않아 떼지 않습니다.
+     이미 사전에 그 말 그대로 정해 두었으면(「바닷가」 등) 떼지 않습니다 — 같은 분류를
+     다시 눌러 취소할 수 있어야 하기 때문입니다. */
+  function stripJosaLp(w, ref) {
+    const s = String(w || '');
+    if (s.length < 2) return s;
+    if (DICT.map[s] || dictLocalEntry(s, ref)) return s;
+    for (const j of JOSA_STRIP) {
+      if (s.length < j.length + 1) continue;
+      if (s.slice(-j.length) === j) return s.slice(0, -j.length);
+    }
+    return s;
+  }
+
+  function lpCancel() {
+    if (LP.t) { clearTimeout(LP.t); LP.t = 0; }
+  }
+
+  /* 팝업 — 채워진 낱말·책장절 + 9개 분류 */
+  function lpPaintPicks(word, ref) {
+    const box = $('#lpPicks');
+    if (!box) return;
+    const cur = dictClassOf(word, ref);
+    box.innerHTML = DICT_CLS.map(c =>
+      '<button type="button" class="lp-pk' + (cur === c.v ? ' on' : '') + '" data-lp="' + c.v +
+      '" aria-pressed="' + (cur === c.v ? 'true' : 'false') + '"><b class="' + c.v + '">' + c.n +
+      '</b><em>' + c.d + '</em></button>').join('');
+  }
+
+  function openLpSheet(raw, word, ref) {
+    LP.raw = raw; LP.ref = ref;
+    const wIn = $('#lpWord');
+    const rIn = $('#lpRef');
+    const sc = $('#lpScope');
+    if (wIn) wIn.value = word;
+    if (rIn) rIn.value = dictRefLabel(ref);
+    if (sc) { sc.disabled = false; sc.value = ref.v ? 'verse' : 'chap'; }
+    lpPaintPicks(word, ref);
+    const rawEl = $('#lpRaw');
+    if (rawEl) rawEl.textContent = (word !== raw)
+      ? '길게 누른 말 「' + raw + '」 에서 조사를 떼었습니다'
+      : '길게 누른 말 「' + raw + '」 그대로입니다';
+    const back = $('#lpRawBack');
+    if (back) {
+      back.hidden = (word === raw);
+      back.textContent = '「' + raw + '」 그대로';
+    }
+    const wh = $('#lpSub');
+    if (wh) wh.textContent = dictRefLabel(ref) + ' · ' + (ref.v ? '이 절만' : '이 장만');
+    openSheet('sheet-lp');
+  }
+
+  function lpApply(cls) {
+    const wIn = $('#lpWord'), rIn = $('#lpRef'), sc = $('#lpScope');
+    const parsed = dictParseRef(rIn ? rIn.value : '');
+    if (parsed && parsed.bad) { toast(parsed.bad); if (rIn) rIn.focus(); return; }
+    const scope = (sc && !sc.disabled) ? sc.value : 'all';
+    const ref = parsed ? { b: parsed.b, ch: parsed.ch, v: parsed.v, scope: scope } : { scope: 'all' };
+    if (!dictSet(wIn ? wIn.value : '', cls, ref)) return;
+    closeSheets();
+  }
+
+  async function lpFire(x, y, box) {
+    if (!DICT.admin) return;
+    if (!box || !box.isConnected) return;
+    const c = lpCaret(x, y);
+    if (!c || !box.contains(c.node)) return;
+    const at = lpWordAt(c.node, c.off);
+    if (!at || !at.text) return;
+    const raw = at.text;
+    const ref = lpRefOf(c.node);
+    if (!ref.b || !ref.ch) return;
+    const word = stripJosaLp(raw, ref);
+    if (!word) return;
+    /* 브라우저가 함께 만든 낱말 선택과 기본 메뉴를 걷어 냅니다 */
+    try { const s = window.getSelection(); if (!s.isCollapsed) s.removeAllRanges(); } catch (e) {}
+    document.documentElement.classList.add('lp-hold');
+    setTimeout(() => document.documentElement.classList.remove('lp-hold'), 900);
+    LP.swallow = Date.now();
+    /* 팝업이 화면 아래를 덮으므로, 누른 낱말이 위쪽에 보이게 자리를 옮깁니다 */
+    const r = at.rect;
+    if (r && r.top > window.innerHeight * 0.28) {
+      try { window.scrollBy(0, r.top - window.innerHeight * 0.18); } catch (e) {}
+    }
+    openLpSheet(raw, word, ref);
+  }
+
+  function bindLongPress() {
+    const ch = $('#chapter');
+    if (!ch) return;
+
+    ch.addEventListener('pointerdown', (e) => {
+      if (!DICT.admin) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const box = lpBoxOf(e.target);
+      if (!box) return;
+      lpCancel();
+      LP.x = e.clientX; LP.y = e.clientY; LP.box = box;
+      LP.t = setTimeout(() => { LP.t = 0; lpFire(LP.x, LP.y, LP.box); }, LP_HOLD);
+    }, { passive: true });
+
+    /* 스크롤 — 9px 넘게 움직이면 길게 누르기를 거둡니다 */
+    ch.addEventListener('pointermove', (e) => {
+      if (!LP.t) return;
+      if (Math.abs(e.clientX - LP.x) > LP_SLOP || Math.abs(e.clientY - LP.y) > LP_SLOP) lpCancel();
+    }, { passive: true });
+    ['pointerup', 'pointercancel', 'pointerleave', 'dragstart'].forEach(k =>
+      ch.addEventListener(k, lpCancel, { passive: true }));
+    window.addEventListener('scroll', lpCancel, { passive: true, capture: true });
+
+    /* 관리자 모드에서 길게 누르면 모바일 브라우저의 기본 메뉴(contextmenu)가
+       함께 뜨지 않게 막습니다 — 본문 낱말 위에서만입니다 */
+    document.addEventListener('contextmenu', (e) => {
+      if (!DICT.admin) return;
+      if (!lpBoxOf(e.target)) return;
+      e.preventDefault();
+    });
+
+    /* 길게 누른 손을 떼며 생기는 클릭이 팝업을 닫지 않게 한 번만 삼킵니다 */
+    document.addEventListener('click', (e) => {
+      if (!LP.swallow) return;
+      if (e.target.closest && e.target.closest('#sheet-lp')) return;
+      if (Date.now() - LP.swallow > 1200) { LP.swallow = 0; return; }
+      LP.swallow = 0;
+      e.preventDefault(); e.stopPropagation();
+    }, true);
+
+    const picks = $('#lpPicks');
+    if (picks) picks.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-lp]');
+      if (b) lpApply(b.dataset.lp);
+    });
+    const cl = $('#lp-close');
+    if (cl) cl.onclick = () => closeSheets();
+    /* 「… 그대로」 — 조사를 떼지 않은 원래 말로 되돌립니다 */
+    const back = $('#lpRawBack');
+    if (back) back.onclick = () => {
+      const wIn = $('#lpWord');
+      if (wIn && LP.raw) wIn.value = LP.raw;
+      back.hidden = true;
+      const rawEl = $('#lpRaw');
+      if (rawEl) rawEl.textContent = '길게 누른 말 「' + LP.raw + '」 그대로입니다';
+      if (LP.ref) lpPaintPicks(wIn ? wIn.value : '', LP.ref);
+    };
+    /* 입력칸에서 낱말을 고치면 지금 분류 표시도 따라 바뀝니다 */
+    const wIn = $('#lpWord');
+    if (wIn) wIn.addEventListener('input', () => { if (LP.ref) lpPaintPicks(wIn.value, LP.ref); });
+    const rIn = $('#lpRef'), sc = $('#lpScope');
+    if (rIn && sc) rIn.addEventListener('input', () => {
+      const has = !!String(rIn.value || '').trim();
+      if (!has) { sc.value = 'all'; sc.disabled = true; return; }
+      const was = sc.disabled;
+      sc.disabled = false;
+      if (was) {
+        const p = dictParseRef(rIn.value);
+        sc.value = (p && !p.bad && p.v) ? 'verse' : 'chap';
+      }
+    });
   }
 
   /* ---------------- 시트 ---------------- */
