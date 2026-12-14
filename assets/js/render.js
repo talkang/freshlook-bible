@@ -1078,7 +1078,11 @@
       plain += src.slice(last);
       src = plain;
     }
-    let html = colorize(src, Object.assign({}, ctx.opts, toks.length ? { tokens: toks } : null));
+    /* 그 절의 자리(책·장·절)를 함께 넘깁니다 — 사전에 장·절로 정한 단어가
+       이 자리에서만 규칙보다 세게 칠해지도록 (v1.11.15) */
+    let html = colorize(src, Object.assign({}, ctx.opts,
+      { scope: { b: ctx.bookId, ch: ctx.chap, v: ctx.curVerse } },
+      toks.length ? { tokens: toks } : null));
     html = html.replace(/\u0001(\d+)\u0002/g, (_, id) => chip(id, ctx.fnTable));
     const mode = ctx.strongMode || 'dot';
     if (mode === 'off') html = html.replace(ST_TOKEN, '');

@@ -1988,6 +1988,15 @@ body.cmp-on #reader{padding-bottom:14px}
 .dict-add select{flex:1 1 150px;min-width:0;height:40px;padding:0 10px;border-radius:10px;
   background:var(--field);border:1px solid var(--border);color:var(--ink);font-family:var(--ui);font-size:12.5px;outline:none}
 .dict-add .chipbtn{height:40px;padding:0 16px;flex:0 0 auto}
+.dict-add-ref{margin-top:8px}
+.dict-add-ref input{flex:1 1 150px}
+.dict-add-ref select{flex:0 0 auto;min-width:112px}
+.dict-add select:disabled{opacity:.5}
+.dict-hint{margin:6px 2px 0;font-family:var(--ui);font-size:11px;line-height:1.5;color:var(--ink-faint)}
+.dict-here{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;margin:8px 0 0;padding:8px 10px;
+  border-radius:10px;background:var(--field);border:1px solid var(--border)}
+.dict-here b{font-family:var(--ui);font-size:12px;color:var(--accent)}
+.dict-here span{font-family:var(--ui);font-size:10.5px;color:var(--ink-faint)}
 .dict-list{margin:14px 0 6px}
 .dict-grp{margin:0 0 14px}
 .dict-grp-h{display:flex;gap:8px;align-items:baseline;margin:0 0 6px}
@@ -1998,6 +2007,8 @@ body.cmp-on #reader{padding-bottom:14px}
   background:var(--field);border:1px solid var(--border);color:var(--ink);font-family:var(--ui);
   font-size:12.5px;cursor:pointer}
 .dict-chip i{font-style:normal;font-size:10px;color:var(--ink-faint)}
+.dict-chip .dict-cr{font-style:normal;font-family:var(--ui);font-size:10px;color:var(--ink-faint);margin-left:1px}
+.dict-chip.scoped{border-style:dashed}
 .dict-chip:active{background:var(--press-2)}
 .dict-acts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
 .dict-acts .chipbtn{height:38px;padding:0 14px;font-size:12.5px}
@@ -2006,6 +2017,7 @@ body.cmp-on #reader{padding-bottom:14px}
 .dict-w{height:32px;padding:0 11px;border-radius:9px;background:var(--field);
   border:1px solid var(--border);color:var(--ink);font-size:13.5px;cursor:pointer}
 .dict-w.on{background:var(--accent-bg);border-color:var(--accent-line);color:var(--accent)}
+.dict-w.loc{box-shadow:inset 0 -2px 0 var(--accent)}
 .dict-w.c-name{font-family:var(--fam-gothic)}
 .dict-pick{margin:14px 0 0;padding:12px;border-radius:12px;background:var(--field);border:1px solid var(--border)}
 .dict-pick-h{font-family:var(--ui);font-size:12px;color:var(--ink-dim);margin:0 0 8px}

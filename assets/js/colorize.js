@@ -317,29 +317,89 @@
     return true;
   }
 
-  /* ---------- 탈님이 직접 정한 단어 사전 (v1.11.14) ----------
+  /* ---------- 탈님이 직접 정한 단어 사전 (v1.11.14 → v1.11.15) ----------
      관리자 모드에서 넣은 단어는 규칙(사전·색)보다 먼저, 가장 세게 칩니다.
-     'plain' 은 색·고딕을 걷어 내라는 뜻입니다(규칙이 잘못 칠한 자리 되돌리기). */
-  const USER = { map: null, re: null, cls: null };
+     'plain' 은 색·고딕을 걷어 내라는 뜻입니다(규칙이 잘못 칠한 자리 되돌리기).
+     v1.11.15 — 단어마다 장·절(ref)을 붙일 수 있습니다.
+       · map   성경 전체에 적용하는 단어 (v1.11.14 형식 그대로 — 하위 호환)
+       · refs  [{ w, c, b, ch, v? }] 그 책·장(·절)에서만 적용/해제
+     범위가 좁은 것부터 칩니다 — 그 절 → 그 장 → 성경 전체. */
+  const USER = { map: null, refs: null, gsel: null, vers: null, chaps: null, cache: null, allWords: null };
 
-  function setDict(map) {
-    USER.map = (map && typeof map === 'object') ? map : null;
-    USER.re = null;
-    USER.cls = Object.create(null);
-    const words = Object.keys(USER.map || {}).filter(w => w && w.length).sort((a, b) => b.length - a.length);
-    if (!words.length) return;
-    const safe = words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  function escRe(w) { return String(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function pad2(b) { return String(b == null ? '' : b).padStart(2, '0'); }
+  function refKey(b, ch, v) { return pad2(b) + '|' + Number(ch) + '|' + Number(v); }
+  function chapKey(b, ch) { return pad2(b) + '|' + Number(ch); }
+
+  /* 단어 묶음 하나를 정규식 + 분류표로 만듭니다 (긴 단어가 이깁니다)
+     '제자'처럼 복수 접사가 붙는 낱말도 잡히도록 낱말 뒤 '들' 하나까지 같이 봅니다
+     (색은 붙기 전 낱말까지만 칠하고 '들'은 글자 그대로 둠) */
+  function buildSel(list) {
+    const words = list.map(e => e.w).sort((a, b) => b.length - a.length);
+    const sel = { re: null, cls: Object.create(null) };
+    if (!words.length) return sel;
     try {
-      USER.re = new RegExp('(?<![가-힣])(' + safe.join('|') + ')' + TAIL_RE, 'g');
-    } catch (e) { USER.re = null; }
-    for (const w of words) USER.cls[w] = USER.map[w];
+      sel.re = new RegExp('(?<![가-힣])(' + words.map(escRe).join('|') + ')(?:들)?' + TAIL_RE, 'g');
+    } catch (e) { sel.re = null; }
+    for (const e of list) sel.cls[e.w] = e.cls;
+    return sel;
   }
 
-  /* 낱말 하나의 지금 색 분류 (절 정보 시트의 '단어 색' 탭이 씁니다) */
-  function classify(word) {
+  function setDict(map, refs) {
+    USER.map = (map && typeof map === 'object') ? map : null;
+    USER.refs = Array.isArray(refs) ? refs : [];
+    USER.vers = Object.create(null);
+    USER.chaps = Object.create(null);
+    USER.cache = Object.create(null);
+    USER.gsel = null;
+    const glob = [];
+    for (const w of Object.keys(USER.map || {})) {
+      const cls = USER.map[w];
+      if (!w || typeof cls !== 'string' || !cls) continue;
+      glob.push({ w: w, cls: cls });
+    }
+    for (const r of USER.refs) {
+      if (!r || !r.w || !r.c || !r.b || !r.ch) continue;
+      const e = { w: String(r.w), cls: String(r.c) };
+      if (r.a) { glob.push(e); continue; }          // 성경 전체 + 장·절은 참고 기록
+      const box = r.v ? USER.vers : USER.chaps;
+      const k = r.v ? refKey(r.b, r.ch, r.v) : chapKey(r.b, r.ch);
+      (box[k] = box[k] || []).push(e);
+    }
+    USER.gsel = buildSel(glob);
+  }
+
+  /* 그 책·장·절에 정한 묶음 (없으면 빈 묶음 — 한 번 만들어 두고 다시 씁니다) */
+  function scopeSel(kind, key) {
+    const ck = kind + ':' + key;
+    let c = USER.cache[ck];
+    if (c) return c;
+    c = buildSel((kind === 'v' ? USER.vers : USER.chaps)[key] || []);
+    USER.cache[ck] = c;
+    return c;
+  }
+
+  /* 한 범위의 사용자 단어를 칠합니다 — 이미 칠한 자리(더 좁은 범위)는 건드리지 않습니다 */
+  function userMarks(raw, sel, marks) {
+    if (!sel || !sel.re) return;
+    sel.re.lastIndex = 0;
+    let mu;
+    while ((mu = sel.re.exec(raw))) {
+      const w = mu[1];
+      const cls = sel.cls[w];
+      if (!cls) continue;
+      const s = mu.index, e = s + w.length;
+      if (overlaps(marks, s, e)) continue;
+      marks.push({ s, e, cls: cls === 'plain' ? '__plain' : cls });
+    }
+  }
+
+  /* 낱말 하나의 지금 색 분류 (절 정보 시트의 '단어 색' 탭이 씁니다)
+     scope({b, ch, v})를 넘기면 그 자리에서만 정한 규칙까지 반영합니다. */
+  function classify(word, scope) {
     const w = String(word || '');
     if (!w) return '';
-    const html = colorize(w, {});
+    const html = colorize(w, scope ? { scope: scope } : {});
     const m = /<span class="([^"]*)">/.exec(html);
     return m ? m[1] : '';
   }
@@ -368,25 +428,16 @@
     const marks = [];
     let m;
 
-    // 0) 탈님이 정한 단어 — 규칙보다 먼저, 가장 세게 (v1.11.14)
-    if (USER.re) {
-      USER.re.lastIndex = 0;
-      let mu;
-      while ((mu = USER.re.exec(raw))) {
-        const w = mu[1];
-        const s = mu.index, e = s + w.length;
-        const cls = USER.cls[w];
-        if (!cls) continue;
-        marks.push({ s, e, cls: cls === 'plain' ? '__plain' : cls });
+    // 0) 탈님이 정한 단어 — 규칙보다 먼저, 가장 세게. 범위가 좁은 곳부터 (v1.11.15)
+    if (USER.vers || USER.chaps) {
+      const sc = opts.scope;
+      if (sc && sc.b && sc.ch) {
+        const vk = sc.v ? refKey(sc.b, sc.ch, sc.v) : '';
+        const ck = chapKey(sc.b, sc.ch);
+        if (vk && USER.vers[vk]) userMarks(raw, scopeSel('v', vk), marks);
+        if (USER.chaps[ck]) userMarks(raw, scopeSel('c', ck), marks);
       }
-      if (marks.length) {
-        // 긴 단어가 이김 — 앞에서부터 짧은 것이 먼저 잡히면 겹침으로 버려집니다
-        marks.sort((x, y) => x.s - y.s || (y.e - y.s) - (x.e - x.s));
-        const keep = [];
-        for (const mk of marks) if (!overlaps(keep, mk.s, mk.e)) keep.push(mk);
-        marks.length = 0;
-        for (const mk of keep) marks.push(mk);
-      }
+      userMarks(raw, USER.gsel, marks);
     }
 
     // 1) 나이·기간 — 수사+단위는 다른 표시와 겹치지 않으므로 가장 먼저 칩니다 (v1.11.14)

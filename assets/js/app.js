@@ -1592,7 +1592,84 @@
     { v: 'c-listener', n: '청자', d: '하늘' },
     { v: 'plain', n: '색·고딕 해제', d: '보통 글씨' }
   ];
-  const DICT = { admin: 0, map: {}, taps: 0, tapT: 0, sel: '' };
+  const DICT = { admin: 0, map: {}, memo: {}, refs: [], taps: 0, tapT: 0, sel: '', scopeAuto: true };
+
+  /* 장·절 표기 도우미 (v1.11.15) — 사전의 모든 항목에 책·장·절을 붙일 수 있습니다 */
+  function p2(b) { return String(b == null ? '' : b).padStart(2, '0'); }
+
+  let DICT_BOOKIDX = null;
+  /* '창'·'창세기'·'Gen'·'01' → '01' — 파서의 66권 표를 그대로 씁니다 */
+  function dictBookIdx() {
+    if (DICT_BOOKIDX) return DICT_BOOKIDX;
+    const idx = Object.create(null);
+    const table = (window.FLParse && FLParse.BOOK_TABLE) || [];
+    for (const row of table) {
+      const id = row[0];
+      idx[id] = id;
+      idx[String(row[1] || '').replace(/\s+/g, '')] = id;       // 창세기
+      idx[String(row[2] || '').replace(/\s+/g, '')] = id;       // 창
+      for (const a of (row[3] || [])) idx[String(a).replace(/\s+/g, '')] = id;
+      for (const a of (row[4] || [])) idx[String(a).toLowerCase().replace(/[\s.]+/g, '')] = id;
+    }
+    DICT_BOOKIDX = idx;
+    return idx;
+  }
+
+  function dictBookId(part) {
+    const p = String(part || '').replace(/[\s.]+/g, '');
+    if (!p) return S.bookId || '';           // 책 이름이 없으면 지금 보는 책
+    const idx = dictBookIdx();
+    if (idx[p]) return idx[p];
+    const low = p.toLowerCase();
+    if (idx[low]) return idx[low];
+    return '';
+  }
+
+  function dictBookAbbr(bid) {
+    const b = window.FLParse && FLParse.BOOKS && FLParse.BOOKS[p2(bid)];
+    if (b && b.abbr) return b.abbr;
+    const ib = ((S.index && S.index.books) || []).find(x => x.id === p2(bid));
+    return ib ? (ib.abbr || ib.name) : p2(bid);
+  }
+
+  /* {b, ch, v} → '마 4:18' · '창 5장' */
+  function dictRefLabel(r) {
+    if (!r || !r.b || !r.ch) return '';
+    return dictBookAbbr(r.b) + ' ' + r.ch + (r.v ? ':' + r.v : '장');
+  }
+  function dictScopeLabel(r) { return r && r.a ? '성경 전체' : (r && r.v ? '이 절만' : '이 장만'); }
+
+  /* 책 이름 뒤 조사 — '창세기는' / '마태복음은' */
+  function dictJosa(name) {
+    const s = String(name || '');
+    const c = s.charCodeAt(s.length - 1);
+    if (c < 0xAC00 || c > 0xD7A3) return s + '은(는)';
+    return s + ((c - 0xAC00) % 28 === 0 ? '는' : '은');
+  }
+
+  /* '창 5:3' · '창5:3' · '창 5장 3절' · '마 5장' · '5:3'(지금 책) → {b, ch, v} (v=0 이면 그 장)
+     알아보지 못하면 {bad: '안내'} 를 돌려줍니다. */
+  function dictParseRef(raw) {
+    let s = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!s) return null;
+    s = s.replace(/\s*[-–—~]\s*\d+\s*절?$/, '');             // '창 5:3-4' → '창 5:3'
+    s = s.replace(/(\d+)\s*장\s*(\d+)\s*절?$/, '$1:$2');
+    s = s.replace(/(\d+)\s*장$/, '$1');
+    let m = /^(.*?)\s*(\d{1,3})\s*[:：]\s*(\d{1,3})\s*절?$/.exec(s);
+    let book = '', ch = 0, v = 0;
+    if (m) { book = m[1]; ch = +m[2]; v = +m[3]; }
+    else {
+      m = /^(.*?)\s*(\d{1,3})\s*(?:장)?$/.exec(s);
+      if (!m) return { bad: '장·절을 알아보지 못했습니다 — 「창 5:3」처럼 적어 주십시오' };
+      book = m[1]; ch = +m[2];
+    }
+    const bid = dictBookId(book);
+    if (!bid) return { bad: '책 이름을 알아보지 못했습니다 — 「창 5:3」처럼 적어 주십시오' };
+    const ib = ((S.index && S.index.books) || []).find(x => x.id === bid);
+    if (!ib) return { bad: '아직 불러오지 않은 책입니다' };
+    if (ch < 1 || ch > ib.nc) return { bad: dictJosa(ib.name) + ' ' + ib.nc + '장까지 있습니다' };
+    return { b: bid, ch: ch, v: v };
+  }
 
   /* 조사 떼기 — 두 글자 이상 조사와, 이름 끝에 붙기 쉬운 한 글자 조사만 봅니다.
      ('베드로'의 '로', '바울로'의 '로'처럼 이름 끝 글자를 조사로 떼지 않도록 '로'는 넣지 않았습니다) */
@@ -1609,35 +1686,102 @@
   }
 
   function dictLoad() {
+    DICT.admin = 0; DICT.map = {}; DICT.memo = {}; DICT.refs = [];
     try {
-      const d = JSON.parse(localStorage.getItem(LS_DICT) || 'null');
-      if (d) { DICT.admin = d.admin ? 1 : 0; DICT.map = (d.map && typeof d.map === 'object') ? d.map : {}; }
-    } catch (e) { DICT.admin = 0; DICT.map = {}; }
+      const d = JSON.parse(localStorage.getItem(LS_DICT) || 'null') || {};
+      DICT.admin = d.admin ? 1 : 0;
+      const m = (d.map && typeof d.map === 'object') ? d.map : {};
+      for (const w in m) {
+        const v = m[w];
+        if (typeof v === 'string') { if (w && v) DICT.map[w] = v; continue; }
+        /* 중간에 개체({c, r})로 저장된 판이 있어도 읽습니다 — v1.11.14 저장소 호환 */
+        if (v && typeof v === 'object' && typeof v.c === 'string') {
+          if (w && v.c) DICT.map[w] = v.c;
+          const r = v.r || v;
+          if (r && r.b && r.ch) DICT.memo[w] = { b: p2(r.b), ch: +r.ch, v: +r.v || 0 };
+        }
+      }
+      if (Array.isArray(d.refs)) {
+        for (const r of d.refs) {
+          if (!r || !r.w || !r.c || !r.b || !r.ch) continue;
+          const e = { w: String(r.w), c: String(r.c), b: p2(r.b), ch: +r.ch };
+          if (+r.v) e.v = +r.v;
+          if (r.a) e.a = 1;
+          DICT.refs.push(e);
+        }
+      }
+      const mm = (d.memo && typeof d.memo === 'object') ? d.memo : {};
+      for (const w in mm) {
+        const r = mm[w];
+        if (r && r.b && r.ch && DICT.map[w]) DICT.memo[w] = { b: p2(r.b), ch: +r.ch, v: +r.v || 0 };
+      }
+    } catch (e) { DICT.admin = 0; DICT.map = {}; DICT.memo = {}; DICT.refs = []; }
     pushDict();
   }
   function dictSave() {
-    try { localStorage.setItem(LS_DICT, JSON.stringify({ admin: DICT.admin, map: DICT.map })); } catch (e) {}
+    try {
+      localStorage.setItem(LS_DICT, JSON.stringify({ admin: DICT.admin, map: DICT.map,
+        memo: DICT.memo, refs: DICT.refs }));
+    } catch (e) {}
   }
   function pushDict() {
-    if (window.FLColor && FLColor.setDict) FLColor.setDict(DICT.map);
+    if (window.FLColor && FLColor.setDict) FLColor.setDict(DICT.map, DICT.refs);
   }
 
+  /* 분류별로 성경 전체 단어(g)와 장·절 단어(r: refs 의 자리 번호)를 모읍니다 */
   function dictGroups() {
     const g = {};
-    for (const w in DICT.map) (g[DICT.map[w]] = g[DICT.map[w]] || []).push(w);
+    const get = (c) => (g[c] = g[c] || { g: [], r: [] });
+    for (const w in DICT.map) get(DICT.map[w]).g.push(w);
+    DICT.refs.forEach((r, i) => { if (r && r.w && r.c) get(r.c).r.push({ w: r.w, ri: i }); });
     return g;
   }
+  function dictGroupCount(grp) { return grp ? grp.g.length + grp.r.length : 0; }
 
-  /* 단어 넣기·빼기 — 같은 분류를 다시 고르면 취소(빼기)입니다 */
-  function dictSet(word, cls) {
+  /* 단어 넣기·빼기 — 같은 자리(같은 범위·같은 분류)를 다시 고르면 취소(빼기)입니다.
+     ref: { b, ch, v, scope } — scope 는 'verse'(그 절) · 'chap'(그 장) · 'all'(성경 전체).
+     ref 가 없거나 비면 성경 전체입니다. */
+  function dictSet(word, cls, ref) {
     let w = String(word || '').trim();
     w = w.replace(/^[\s,.;:!?'"“”‘’·()\[\]]+/, '').replace(/[\s,.;:!?'"“”‘’·()\[\]]+$/, '');
     if (!w) { toast('단어를 입력해 주십시오'); return false; }
     if (w.length > 14) { toast('14자까지 넣을 수 있습니다'); return false; }
     if (!cls) cls = 'c-name';
+    const scope = (ref && ref.scope) || 'all';
+    const b = (ref && ref.b) ? p2(ref.b) : '';
+    const ch = (ref && ref.ch) ? +ref.ch : 0;
+    const v = (ref && ref.v) ? +ref.v : 0;
     let msg;
-    if (DICT.map[w] === cls) { delete DICT.map[w]; msg = '「' + w + '」 규칙을 뺐습니다'; }
-    else { DICT.map[w] = cls; msg = '「' + w + '」 → ' + dictClsName(cls); }
+    if (scope === 'all' || !b || !ch) {
+      if (DICT.map[w] === cls) {
+        delete DICT.map[w]; delete DICT.memo[w];
+        msg = '「' + w + '」 규칙을 뺐습니다';
+      } else {
+        DICT.map[w] = cls;
+        if (b && ch) DICT.memo[w] = { b: b, ch: ch, v: v }; else delete DICT.memo[w];
+        msg = '「' + w + '」 → ' + dictClsName(cls) +
+          (b && ch ? ' (성경 전체 · ' + dictRefLabel({ b: b, ch: ch, v: v }) + ' 기록)' : '');
+      }
+    } else {
+      const vv = (scope === 'verse' && v) ? v : 0;
+      const label = dictRefLabel({ b: b, ch: ch, v: vv });
+      const where = vv ? '이 절' : '이 장';
+      const idx = DICT.refs.findIndex(r => r.w === w && !r.a && p2(r.b) === b && +r.ch === ch && (+r.v || 0) === vv);
+      if (idx >= 0) {
+        if (DICT.refs[idx].c === cls) {
+          DICT.refs.splice(idx, 1);
+          msg = '「' + w + '」 ' + label + ' 규칙을 뺐습니다';
+        } else {
+          DICT.refs[idx].c = cls;
+          msg = '「' + w + '」 → ' + dictClsName(cls) + ' · ' + label + ' ' + where + '만';
+        }
+      } else {
+        const e = { w: w, c: cls, b: b, ch: ch };
+        if (vv) e.v = vv;
+        DICT.refs.push(e);
+        msg = '「' + w + '」 → ' + dictClsName(cls) + ' · ' + label + ' ' + where + '만';
+      }
+    }
     dictSave(); pushDict(); dictPaintList(); dictRerender();
     toast(msg);
     return true;
@@ -1654,14 +1798,25 @@
     const g = dictGroups();
     let html = '';
     for (const c of DICT_CLS) {
-      const list = g[c.v];
-      if (!list || !list.length) continue;
+      const grp = g[c.v];
+      if (!dictGroupCount(grp)) continue;
       html += '<div class="dict-grp"><div class="dict-grp-h"><b class="' + c.v + '">' + c.n + '</b>' +
-        '<span>' + c.d + ' · ' + list.length + '개</span></div><div class="dict-chips">' +
-        list.map(w => '<button type="button" class="dict-chip" data-dw="' + esc(w) + '" title="눌러서 빼기">' +
-          esc(w) + '<i aria-hidden="true">✕</i></button>').join('') + '</div></div>';
+        '<span>' + c.d + ' · ' + dictGroupCount(grp) + '개</span></div><div class="dict-chips">';
+      html += grp.g.map(w => {
+        const memo = DICT.memo[w];
+        return '<button type="button" class="dict-chip" data-dw="' + esc(w) + '" title="눌러서 빼기">' +
+          esc(w) + (memo ? '<em class="dict-cr">' + esc(dictRefLabel(memo)) + ' · 성경 전체</em>' : '') +
+          '<i aria-hidden="true">✕</i></button>';
+      }).join('');
+      html += grp.r.map(it => {
+        const r = DICT.refs[it.ri];
+        return '<button type="button" class="dict-chip scoped" data-ri="' + it.ri + '" title="눌러서 빼기">' +
+          esc(it.w) + '<em class="dict-cr">' + esc(dictRefLabel(r)) + ' · ' + esc(dictScopeLabel(r)) + '</em>' +
+          '<i aria-hidden="true">✕</i></button>';
+      }).join('');
+      html += '</div></div>';
     }
-    box.innerHTML = html || '<div class="empty">아직 정한 단어가 없습니다 — 위에 단어를 넣고 분류를 골라 「추가」를 누르면 본문에 바로 칠해집니다</div>';
+    box.innerHTML = html || '<div class="empty">아직 정한 단어가 없습니다 — 위에 단어를 넣고 분류와 장·절을 골라 「추가」를 누르면 본문에 바로 칠해집니다</div>';
   }
 
   /* 사전을 바꾸면 지금 화면을 다시 그립니다 (비교 보기 포함) */
@@ -1702,9 +1857,30 @@
   /* 사전 시트 */
   function openDictSheet() {
     dictPaintList();
+    dictSheetContext();
     const share = $('#dictShare');
     if (share) share.hidden = !(navigator.share && navigator.canShare);
     openSheet('sheet-dict');
+  }
+
+  /* 지금 보는 책·장을 입력칸 안내로 보여 줍니다 — 비우면 성경 전체 */
+  function dictSheetContext() {
+    const ref = $('#dictRef');
+    const hint = $('#dictRefHint');
+    const at = (S.book ? (S.book.abbr || S.book.name) : '') + ' ' + S.chap;
+    if (ref) ref.placeholder = '예: ' + (S.book ? (S.book.abbr || S.book.name) : '창') + ' ' + S.chap + ':1';
+    if (hint) hint.textContent = '지금 보는 곳 ' + (at.trim() || '-') + ' · 비우면 성경 전체에 적용됩니다';
+    syncDictScope();
+  }
+
+  /* 장·절을 적지 않았으면 범위는 「성경 전체」로 고정됩니다 */
+  function syncDictScope() {
+    const ref = $('#dictRef'), sc = $('#dictScope');
+    if (!ref || !sc) return;
+    const has = !!String(ref.value || '').trim();
+    if (!has) { DICT.scopeAuto = true; sc.value = 'all'; sc.disabled = true; return; }
+    sc.disabled = false;
+    if (DICT.scopeAuto) { sc.value = 'verse'; DICT.scopeAuto = false; }
   }
 
   function dictCopyText() {
@@ -1716,10 +1892,20 @@
       (trName(S.trId) || '본문') + ')\n';
     let any = false;
     for (const c of DICT_CLS) {
-      const list = g[c.v];
-      if (!list || !list.length) continue;
+      const grp = g[c.v];
+      if (!dictGroupCount(grp)) continue;
+      const items = [];
+      for (const w of grp.g) {
+        const memo = DICT.memo[w];
+        items.push(memo ? w + ' [' + dictRefLabel(memo) + ' · 성경 전체]' : w);
+      }
+      for (const it of grp.r) {
+        const r = DICT.refs[it.ri];
+        items.push(it.w + ' [' + dictRefLabel(r) + ' · ' + dictScopeLabel(r) + ']');
+      }
+      if (!items.length) continue;
       any = true;
-      out += '\n· ' + c.n + '(' + c.d + ', ' + list.length + '): ' + list.join(', ');
+      out += '\n· ' + c.n + '(' + c.d + ', ' + items.length + '): ' + items.join(', ');
     }
     if (!any) out += '\n\n(아직 수정한 단어가 없습니다)';
     return out;
@@ -1768,29 +1954,54 @@
     return out;
   }
 
-  function dictClassOf(w) {
+  /* 그 자리(절·장)에 정한 규칙 → 성경 전체 → 자동 규칙 순서로 지금 분류를 구합니다 */
+  function dictLocalEntry(w, ref) {
+    if (!ref || !ref.b || !ref.ch) return null;
+    const b = p2(ref.b), ch = +ref.ch, v = +ref.v || 0;
+    if (v) {
+      const hit = DICT.refs.find(r => !r.a && r.w === w && p2(r.b) === b && +r.ch === ch && +r.v === v);
+      if (hit) return hit;
+    }
+    return DICT.refs.find(r => !r.a && r.w === w && p2(r.b) === b && +r.ch === ch && !r.v) || null;
+  }
+
+  function dictClassOf(w, ref) {
+    const loc = dictLocalEntry(w, ref);
+    if (loc) return loc.c;
     if (DICT.map[w]) return DICT.map[w];
-    if (window.FLColor && FLColor.classify) return FLColor.classify(w);
+    if (window.FLColor && FLColor.classify) return FLColor.classify(w, ref || null);
     return '';
   }
 
   function renderVerseDict(body) {
     const book = colBook(VS.tr || S.trId) || S.book;
     const words = dictWordsOf(verseTextIn(book, S.chap, VS.vn));
+    const cur = { b: S.bookId, ch: S.chap, v: VS.vn };
     if (!words.length) {
       body.innerHTML = '<div class="empty">이 절에서 고를 낱말이 없습니다</div>';
       return;
     }
     const sel = DICT.sel && words.indexOf(DICT.sel) >= 0 ? DICT.sel : '';
     let html = '<p class="note-hint">낱말을 누르면 그 낱말의 색·고딕을 바로 바꿉니다 — 같은 분류를 다시 고르면 취소됩니다</p>' +
+      '<div class="dict-here"><b>' + esc(dictRefLabel(cur)) + '</b>' +
+      '<span>여기서 정한 색은 이 절에만 적용됩니다 · 성경 전체는 ⚙ 사전에서</span></div>' +
       '<div class="dict-words">' + words.map(w => {
-        const cls = dictClassOf(w);
+        const cls = dictClassOf(w, cur);
+        const loc = !!dictLocalEntry(w, cur);
         return '<button type="button" class="dict-w' + (cls && cls !== 'plain' ? ' ' + cls : '') +
-          (w === sel ? ' on' : '') + '" data-dw2="' + esc(w) + '">' + esc(w) + '</button>';
+          (w === sel ? ' on' : '') + (loc ? ' loc' : '') + '" data-dw2="' + esc(w) +
+          '" title="' + esc(w + (loc ? ' · ' + dictRefLabel(cur) + '에 따로 정함' : '')) + '">' +
+          esc(w) + '</button>';
       }).join('') + '</div>';
     if (sel) {
-      html += '<div class="dict-pick"><div class="dict-pick-h">「' + esc(sel) + '」 은(는)</div><div class="dict-picks">' +
-        DICT_CLS.map(c => '<button type="button" class="dict-pk' + (DICT.map[sel] === c.v ? ' on' : '') +
+      const loc = dictLocalEntry(sel, cur);
+      const gcls = DICT.map[sel] || '';
+      const curCls = loc ? loc.c : gcls;
+      html += '<div class="dict-pick"><div class="dict-pick-h">「' + esc(sel) + '」 은(는) <b>' +
+        esc(dictRefLabel(cur)) + '</b> 에서' +
+        (loc ? ' <em>' + esc(dictScopeLabel(loc)) + '</em>' : (gcls ? ' <em>성경 전체 ' + esc(dictClsName(gcls)) + '</em>' : '')) +
+        '</div><div class="dict-picks">' +
+        DICT_CLS.map(c => '<button type="button" class="dict-pk' + (curCls === c.v ? ' on' : '') +
           '" data-pk="' + c.v + '">' + c.n + '</button>').join('') + '</div></div>';
     }
     body.innerHTML = html;
@@ -1809,19 +2020,48 @@
     const add = $('#dictAdd');
     const input = $('#dictWord');
     const pick = $('#dictCls');
+    const refIn = $('#dictRef');
+    const scopeSel = $('#dictScope');
+    if (refIn) refIn.addEventListener('input', syncDictScope);
+    if (scopeSel) scopeSel.addEventListener('change', () => { DICT.scopeAuto = false; });
     if (add) add.onclick = () => {
-      if (dictSet(input.value, pick.value) && input) { input.value = ''; input.focus(); }
+      const parsed = dictParseRef(refIn ? refIn.value : '');
+      if (parsed && parsed.bad) { toast(parsed.bad); if (refIn) refIn.focus(); return; }
+      const scope = (scopeSel && !scopeSel.disabled) ? scopeSel.value : 'all';
+      const target = parsed
+        ? { b: parsed.b, ch: parsed.ch, v: parsed.v, scope: scope }
+        : { scope: 'all' };
+      if (dictSet(input.value, pick.value, target) && input) {
+        input.value = '';
+        if (refIn) refIn.value = '';
+        syncDictScope();
+        input.focus();
+      }
     };
     if (input) input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); add && add.click(); }
+    });
+    if (refIn) refIn.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); add && add.click(); }
     });
 
     const list = $('#dictList');
     if (list) list.addEventListener('click', (e) => {
       const chip = e.target.closest('[data-dw]');
+      const rchip = e.target.closest('[data-ri]');
+      if (rchip) {
+        const i = +rchip.dataset.ri;
+        const r = DICT.refs[i];
+        if (!r) return;
+        DICT.refs.splice(i, 1);
+        dictSave(); pushDict(); dictPaintList(); dictRerender();
+        toast('「' + r.w + '」 ' + dictRefLabel(r) + ' 규칙을 뺐습니다');
+        return;
+      }
       if (!chip) return;
       const w = chip.dataset.dw;
       delete DICT.map[w];
+      delete DICT.memo[w];
       dictSave(); pushDict(); dictPaintList(); dictRerender();
       toast('「' + w + '」 규칙을 뺐습니다');
     });
@@ -1851,7 +2091,11 @@
       const w = e.target.closest('[data-dw2]');
       if (w) { DICT.sel = (DICT.sel === w.dataset.dw2) ? '' : w.dataset.dw2; renderVerseTab(); return; }
       const pk = e.target.closest('[data-pk]');
-      if (pk && DICT.sel) { dictSet(DICT.sel, pk.dataset.pk); DICT.sel = ''; renderVerseTab(); }
+      if (pk && DICT.sel) {
+        dictSet(DICT.sel, pk.dataset.pk, { b: S.bookId, ch: S.chap, v: VS.vn, scope: 'verse' });
+        DICT.sel = '';
+        renderVerseTab();
+      }
     });
   }
 
