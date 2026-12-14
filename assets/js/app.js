@@ -1657,7 +1657,7 @@
     if (!r || !r.b || !r.ch) return '';
     return dictBookAbbr(r.b) + ' ' + r.ch + (r.v ? ':' + r.v : '장');
   }
-  function dictScopeLabel(r) { return r && r.a ? '성경 전체' : (r && r.v ? '이 절만' : '이 장만'); }
+  function dictScopeLabel(r) { return r && r.a ? '성경 전체' : ((r && r.o !== undefined && r.o !== null) ? '이 단어만' : (r && r.v ? '이 절만' : '이 장만')); }
 
   /* 받침에 맞는 조사 — '창세기는' / '마태복음은' / '청자로' / '예수님으로' */
   function dictHasJong(word) {
@@ -1740,6 +1740,7 @@
           if (+r.v) e.v = +r.v;
           if (r.a) e.a = 1;
           if (r.f === 'gothic' || r.f === 'serif') e.f = r.f;               // v1.11.23 글꼴
+          if (r.o !== undefined && r.o !== null && r.o !== '') e.o = +r.o;   // v1.11.24 이 단어만
           DICT.refs.push(e);
         }
       }
@@ -1822,25 +1823,35 @@
           (b && ch ? ' (성경 전체 · ' + dictRefLabel({ b: b, ch: ch, v: v }) + ' 기록)' : '');
       }
     } else {
-      const vv = (scope === 'verse' && v) ? v : 0;
+      const isWord = scope === 'word';
+      const vv = ((scope === 'verse' || isWord) && v) ? +v : 0;
+      /* 「이 단어만」(v1.11.24) — o 는 그 절 안에서 몇 번째 등장인지(0부터).
+         이 절 전체(이 절만)·이 장 규칙은 o 가 없는 것으로 따로 둡니다. */
+      const oo = isWord ? ((ref && ref.o !== undefined && ref.o !== null) ? +ref.o : -1) : null;
       const label = dictRefLabel({ b: b, ch: ch, v: vv });
-      const where = vv ? '이 절' : '이 장';
-      const idx = DICT.refs.findIndex(r => r.w === w && !r.a && p2(r.b) === b && +r.ch === ch && (+r.v || 0) === vv);
+      const where = isWord ? '이 단어만' : (vv ? '이 절' : '이 장');
+      const idx = DICT.refs.findIndex(r => {
+        if (!r || r.w !== w || r.a) return false;
+        if (p2(r.b) !== b || +r.ch !== ch || (+r.v || 0) !== vv) return false;
+        const ro = (r.o === undefined || r.o === null) ? null : +r.o;
+        return ro === oo;
+      });
       if (idx >= 0) {
         if (DICT.refs[idx].c === cls && (DICT.refs[idx].f || '') === f) {
           DICT.refs.splice(idx, 1);
-          msg = '「' + w + '」 ' + label + ' 규칙을 뺐습니다';
+          msg = '「' + w + '」 ' + label + ' ' + where + ' 규칙을 뺐습니다';
         } else {
           DICT.refs[idx].c = cls;
           if (f) DICT.refs[idx].f = f; else delete DICT.refs[idx].f;
-          msg = '「' + w + '」 → ' + dictClsName(cls) + fontTag + ' (' + label + ' ' + where + '만)';
+          msg = '「' + w + '」 → ' + dictClsName(cls) + fontTag + ' (' + label + ' ' + where + ')';
         }
       } else {
         const e = { w: w, c: cls, b: b, ch: ch };
         if (vv) e.v = vv;
+        if (oo !== null) e.o = oo;
         if (f) e.f = f;
         DICT.refs.push(e);
-        msg = '「' + w + '」 → ' + dictClsName(cls) + fontTag + ' (' + label + ' ' + where + '만)';
+        msg = '「' + w + '」 → ' + dictClsName(cls) + fontTag + ' (' + label + ' ' + where + ')';
       }
     }
     return msg;
@@ -2264,6 +2275,9 @@
   const LP = { t: 0, x: 0, y: 0, box: null, swallow: 0, phrase: false, arm: 0, step: 1, scope: '',
     /* v1.11.23 — 색상 화면에서 고른 색·글꼴. 한 번 누르면 고딕, 한 번 더 누르면 명조. */
     pick: { cls: '', font: 'gothic' },
+    /* v1.11.24 — 「이 단어만」: 길게 누르거나 골라 둔 딱 그 1곳이 그 절 안에서 몇 번째인가.
+       셀 수 없으면(여러 절을 한꺼번에 골랐거나 절 표시를 찾지 못함) null 입니다. */
+    occ: null,
     /* 선택 범위를 조각(대화 블록·절)으로 나눠 둔 것 — 여러 절을 골라도 절마다 적용합니다 */
     pieces: null, selShown: '', selText: '' };
   /* 선택 범위 (v1.11.17) — 본문에서 글자를 골라 둔 채로 길게 누르거나
@@ -2381,6 +2395,57 @@
     if (LP.t) { clearTimeout(LP.t); LP.t = 0; }
   }
 
+  /* ---------------- 「이 단어만」 — 그 절 안에서 몇 번째 그 말인가 (v1.11.24) ----------------
+     길게 누르거나 드라그로 고른 딱 그 1곳만 색·글골을 바꾸려면, 그 자리가 그 절 안에서
+     같은 말의 몇 번째 등장인지 알아야 합니다. 절 번호표(sup.vn·.gutter) 사이의 본문 글자만
+     차례대로 모아 «누른 자리 앞까지»를 만들고, 칠하기(FLColor.countOcc)와 같은 규칙으로 셉니다. */
+  const LP_VSKIP = 'sup.vn,.gutter,.qm,.fn,.xr,.nb,.kb,.tp-banner,.era,.rail,.hdot';
+
+  /* 절 표시 사이 «누른 자리 앞까지»의 본문 글자. 절 밖이면 null */
+  function lpVersePrefix(node, off) {
+    const ch = $('#chapter');
+    if (!ch || !node) return null;
+    if (node.nodeType !== 3) {              // 선택 경계가 요소 위에 떨어졌으면 첫 글자로 옮깁니다
+      const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      const t = w.nextNode();
+      if (!t) return null;
+      node = t; off = 0;
+    }
+    const marks = Array.from(ch.querySelectorAll('sup.vn, .po .gutter'));
+    let start = null;
+    for (const m of marks) {
+      if (m.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) start = m;
+      else break;
+    }
+    if (!start) return null;
+    const i = marks.indexOf(start);
+    const end = (i + 1 < marks.length) ? marks[i + 1] : null;
+    const walk = document.createTreeWalker(ch, NodeFilter.SHOW_TEXT);
+    let tn, text = '';
+    while ((tn = walk.nextNode())) {
+      if (start.compareDocumentPosition(tn) & Node.DOCUMENT_POSITION_PRECEDING) continue;   // 절 앞
+      if (end && (end.compareDocumentPosition(tn) & Node.DOCUMENT_POSITION_FOLLOWING)) break; // 다음 절
+      if (!tn.data) continue;
+      if (tn.parentElement && tn.parentElement.closest(LP_VSKIP)) continue;
+      if (tn === node) {
+        const k = Math.max(0, Math.min(+off || 0, tn.data.length));
+        text += tn.data.slice(0, k);
+        return text;
+      }
+      text += tn.data;
+    }
+    return tn ? text : null;
+  }
+
+  /* 그 말이 그 절 안에서 몇 번째(0부터). 셀 수 없으면 null */
+  function lpOccOf(node, off, word) {
+    const w = String(word || '');
+    if (!w || !window.FLColor || !FLColor.countOcc) return null;
+    const pre = lpVersePrefix(node, off);
+    if (pre === null) return null;
+    return FLColor.countOcc(pre, w);
+  }
+
   /* 팝업 — 채워진 낱말·책장절 + 모든 지정색(12개 분류)
      v1.11.23 — 색을 눌러 고르고(한 번=고딕, 한 번 더=명조) 아래 「적용하기」로 한 번에 저장합니다.
      이미 정해 둔 분류(cur)는 옅게 표시하고, 지금 고른 것(pick)은 금색 테두리와 글꼴 배지로 보입니다. */
@@ -2418,7 +2483,7 @@
 
   /* 범위 값 → 화면 이름 */
   function lpScopeName(v) {
-    return v === 'verse' ? '이 절만' : v === 'chap' ? '이 장만' : v === 'all' ? '성경 전체' : '';
+    return v === 'word' ? '이 단어만' : v === 'verse' ? '이 절만' : v === 'chap' ? '이 장만' : v === 'all' ? '성경 전체' : '';
   }
 
   /* 머리말 — 지금 단어·장절과 고른 범위를 한 줄로 */
@@ -2444,12 +2509,13 @@
     lpPaintSub();
   }
 
-  /* 1단계 — 세 큰 단추. 책·장·절이 없으면 「이 절만」·「이 장만」은 고를 수 없습니다 */
+  /* 1단계 — 네 큰 단추. 책·장·절이 없으면 「이 단어만」·「이 절만」·「이 장만」은 고를 수 없습니다 */
   function lpPaintScopes() {
     const rIn = $('#lpRef');
     const parsed = dictParseRef(rIn ? rIn.value : '');
     const has = !!(parsed && !parsed.bad && parsed.b && parsed.ch);
     const v = has && parsed.v ? parsed.v : 0;
+    const wordBtn = $('#lpScopes [data-lpscope="word"]');
     const verseBtn = $('#lpScopes [data-lpscope="verse"]');
     const chapBtn = $('#lpScopes [data-lpscope="chap"]');
     if (verseBtn) verseBtn.disabled = !v;
@@ -2462,6 +2528,19 @@
     } else {
       if (vs) vs.textContent = '책·장·절이 없습니다';
       if (cs) cs.textContent = '책·장·절이 없습니다';
+    }
+    /* 「이 단어만」 — 길게 누르거나 골라 둔 그 1곳이 몇 번째 등장인지 알 때만 고를 수 있습니다.
+       여러 곳(여러 절·여러 토막)을 한꺼번에 골랐으면 1곳으로 좁힐 수 없어 잠깁니다 (v1.11.24) */
+    const multi = !!(LP.pieces && LP.pieces.length > 1);
+    const canWord = has && !!v && !multi && LP.occ !== null && LP.occ !== undefined;
+    if (wordBtn) wordBtn.disabled = !canWord;
+    const ws = $('#lpScopeWord');
+    if (ws) {
+      const wIn = $('#lpWord');
+      const wl = String(wIn ? wIn.value : LP.selShown || '').trim();
+      ws.textContent = canWord
+        ? '「' + (wl.length > 8 ? wl.slice(0, 8) + '…' : wl) + '」 ' + (+LP.occ + 1) + '번째 1곳'
+        : (multi ? '한 곳을 골라야 합니다' : (LP.occ === null || LP.occ === undefined ? '방금 고른 1곳' : '책·장·절이 없습니다'));
     }
     /* 여러 절을 골라 왔으면(조각 여러 개) 「이 절만」이 「고른 N개 절마다」가 됩니다 (v1.11.23) */
     if (LP.pieces && LP.pieces.length > 1) {
@@ -2478,6 +2557,7 @@
     LP.raw = raw; LP.ref = ref; LP.phrase = !!opts.phrase;
     LP.scope = '';                       // 범위는 언제나 사용자가 직접 고릅니다 (기본값 없음)
     LP.pick = { cls: '', font: 'gothic' };   // 색·글꼴은 새로 고릅니다 (v1.11.23)
+    LP.occ = (opts.occ === undefined || opts.occ === null) ? null : +opts.occ;   // 이 단어만 (v1.11.24)
     LP.pieces = (opts.pieces && opts.pieces.length) ? opts.pieces.slice() : null;
     LP.selText = opts.selText || String(word || '');
     LP.selShown = String(word || '');
@@ -2521,7 +2601,8 @@
   function lpPickScope(scope) {
     const btn = $('#lpScopes [data-lpscope="' + scope + '"]');
     if (!btn || btn.disabled) {
-      toast('책·장·절을 먼저 확인해 주세요');
+      toast(scope === 'word' ? '한 자리(한 절 안의 한 곳)만 골랐을 때 「이 단어만」을 쓸 수 있습니다'
+        : '책·장·절을 먼저 확인해 주세요');
       return;
     }
     if (!lpCheckFields()) return;
@@ -2539,13 +2620,21 @@
     /* 1단계에서 고른 범위와 지금 책·장·절이 어긋나면(장절을 지웠거나 절 번호를 뺐거나)
        저장하지 않고 1단계로 되돌려 범위를 다시 고르게 합니다 */
     const has = !!(parsed && parsed.b && parsed.ch);
-    if (!LP.scope || (LP.scope !== 'all' && !has) || (LP.scope === 'verse' && !parsed.v)) {
+    if (!LP.scope || (LP.scope !== 'all' && !has) ||
+        ((LP.scope === 'verse' || LP.scope === 'word') && !parsed.v)) {
       lpSetStep(1);
       toast('적용 범위를 다시 골라 주세요');
       return;
     }
     const scope = LP.scope;
     const typed = String(wIn ? wIn.value : '').replace(/\s+/g, ' ').trim();
+    /* 「이 단어만」(v1.11.24) — 길게 누르거나 골라 둔 딱 그 1곳에만 넣습니다 (o = 몇 번째) */
+    if (scope === 'word') {
+      if (LP.occ === null || LP.occ === undefined) { lpSetStep(1); toast('「이 단어만」으로 쓸 자리를 다시 골라 주세요'); return; }
+      if (!dictSet(typed, cls, { b: parsed.b, ch: parsed.ch, v: parsed.v, scope: 'word', o: +LP.occ }, font)) return;
+      closeSheets();
+      return;
+    }
     /* 여러 조각(여러 절·서사+대화)을 골라 왔고 입력칸을 손대지 않았으면 — 조각마다 그 절에 적용합니다.
        한 구절로는 어느 절의 본문과도 맞지 않아 아무 데도 칠해지지 않던 자리입니다 (v1.11.23) */
     const same = typed === String(LP.selShown || '').replace(/\s+/g, ' ').trim();
@@ -2599,7 +2688,8 @@
     if (r && r.top > window.innerHeight * 0.28) {
       try { window.scrollBy(0, r.top - window.innerHeight * 0.18); } catch (e) {}
     }
-    openLpSheet(raw, word, ref);
+    /* 이 자리가 그 절 안에서 같은 말의 몇 번째인가 — 「이 단어만」이 씁니다 (v1.11.24) */
+    openLpSheet(raw, word, ref, { occ: lpOccOf(c.node, c.off, word) });
   }
 
   function bindLongPress() {
@@ -2847,7 +2937,9 @@
     return { text: pick.text.slice(0, LP_SEL_MAX), pieces: pieces,
              selText: selText, selField: (pieces.length > 1) ? selText : pick.text.slice(0, LP_SEL_MAX),
              trunc: groups.map(g => g.text).join(' ').length > LP_SEL_MAX,
-             narrowed: pieces.length > 1, ref: ref, rect: rect, first: first, last: last, multi: !ref.v };
+             narrowed: pieces.length > 1, ref: ref, rect: rect, first: first, last: last, multi: !ref.v,
+             /* 「이 단어만」— 고른 자리가 그 절 안에서 몇 번째인지 셀 때 씁니다 (v1.11.24) */
+             startNode: r.startContainer, startOff: r.startOffset };
   }
 
   function lpSelBtnHide() {
@@ -2885,8 +2977,10 @@
     lpSelBtnHide();
     const ref = { b: info.ref.b, ch: info.ref.ch, v: info.pieces.length > 1 ? info.pieces[0].v : info.ref.v };
     const field = info.selField || info.text;
+    /* 한 곳만 골랐으면 그 자리의 등장 번호도 함께 — 「이 단어만」(v1.11.24) */
+    const occ = (info.pieces.length > 1) ? null : lpOccOf(info.startNode, info.startOff, field);
     openLpSheet(field, field, ref, { phrase: true, trunc: !!info.trunc, narrowed: !!info.narrowed,
-      pieces: info.pieces, selText: info.selText });
+      pieces: info.pieces, selText: info.selText, occ: occ });
   }
 
   function bindSelRange() {

@@ -215,6 +215,11 @@
   const AUTO_ADDR = /(너희|너는|너를|너의|네가|네게|네|내가|내게|나를|나의|우리|당신|자네)/;
   // 계보·명단의 줄 — 대화가 열려 있어도 여기서는 서사로 돌립니다
   const AUTO_LIST = /(명이요|명이라|명이니|자손이요|아들이요|손자요|이상은|계보|명수는)/;
+  /* 말씀을 마치신 서사 — 「여호와께서 아브라함과 말씀을 마치시고 가시니」(창 18:33).
+     여호와·하나님이 주어라도 «말씀을 마치시고·가시니»가 이어지면 그 절부터는 서사입니다.
+     여호와·하나님은 화자의 말 안에서도 자주 주어로 나와(AUTO_CONT) 주어 규칙만으로는
+     새 서사를 가릴 수 없어, «말씀을 마치»라는 맺음말을 따로 봅니다 (v1.11.24). */
+  const AUTO_DISC_END2 = /(여호와|하나님|주|예수)[^.!?]{0,40}?(?:말씀|말|이야기|비유|명령)[^.!?]{0,10}?(?:마치|끝내)(?:시|셨|신)/;
   /* 말씀의 끝 — '예수께서 이 말씀을 마치시매'(마 7:28) · '명하기를 마치시고'(마 11:1)
      · '이 모든 비유를 마치신 후에'(마 13:53)처럼 예수님이 말씀을 마치셨다는 서술이
      나오면 그 자리에서 대화를 닫습니다 (v1.11.14). '마치시매'는 앞말 '마치'에 붙어
@@ -364,6 +369,15 @@
       if (!isSpaceAt(mask, m.index - 1) && m.index > 0) continue;   // 낱말 중간의 '하고' 등
       if (!isWordEdge(mask, m.index + m[0].length)) continue;       // '하나' + '님' 같은 낱말 조각
       if (honorOnly && !AUTO_TERM_HONOR.test(m[0])) continue;       // 인용 속 낱말의 끝
+      /* '…할까 하노라' — 하노라는 인용을 맺는 말 자체입니다 (창 19:15 천사의 말
+         「이 성의 죄악 중에 함께 멸망할까 하노라」). 앞 낱말이 까·랴로 끝나면 «하노라 뒤»에서
+         닫습니다 — 잘라 내면 하노라가 대화 밖으로 나가고, 건너뛰면 뒤 서사가 대화 안으로
+         빨려 들어갑니다 (v1.11.24).
+         창 3:3 「죽을까 하노라 하셨느니라」는 위의 AUTO_SPEECH_NEXT 에서 먼저 걸러
+         뒤의 하셨느니라 자리에서 닫히므로 그대로입니다. */
+      if (m[0] === '하노라' && /(까|랴)$/.test(wordBefore(mask, m.index))) {
+        at = m.index + m[0].length; closed = true; break;
+      }
       if (!AUTO_FINAL.test(wordBefore(mask, m.index))) continue;
       // '…하노라 하셨느니라' — 뒤에 말을 전하는 동사가 이어지면 인용 속 인용의 끝입니다
       if (AUTO_SPEECH_NEXT.test(wordAfter(mask, m.index + m[0].length))) continue;
@@ -422,6 +436,7 @@
     }
     if (AUTO_NEW.test(mask.slice(i))) return true;
     if (AUTO_LIST.test(mask.slice(i))) return true;      // …명이요 / …의 아들이요 같은 명단
+    if (AUTO_DISC_END2.test(mask.slice(i, i + 70))) return true;   // 말씀을 마치시고 가시니 (창 18:33)
     // 앞 절이 문장을 맺었고(…하시니라 · …하더라) 이 절이 인물 주어로 시작하면서
     // 듣는 이에게 말하는 꼴(너희·내가)이 없으면 새 서사로 봅니다.
     // 첫 낱말만 보면 '이스라엘 자손의 온 회중이 …'(민 25:6) 같은 서사를 놓쳐
@@ -589,7 +604,9 @@
         const spl = (turn >= 0 && turn < closeAt) ? turn : -1;
         const cut = spl >= 0 ? spl : closeAt;
         if (cut > 0) {
-          pieces.push({ k: 'a', s: 0, e: cut, open: !st.adqSpan });
+          /* 앞 절에서 이어 온 대화 — 앞 절이 「이르시되」 같은 높임말 도입어로 끝났으면
+             (st.honorOpen) 이 토막도 그 높임말 화자의 말입니다 (렘 2:2 · 겔 30:2 · 학 2:2). */
+          pieces.push({ k: 'a', s: 0, e: cut, open: !st.adqSpan, spk: st.speaker, hon: !!st.honorOpen });
           st.adqSpan = true;
         }
         if (spl >= 0) { pieces.push(seen); st.adq = false; st.adqSpan = false; st.honorOpen = false; i = spl; }
@@ -614,7 +631,16 @@
       const cut = spl > 0 ? spl : stop.at;
       pieces.push({ k: 'n', s: i, e: op.sp });
       if (cut > op.sp) {
-        pieces.push({ k: 'a', s: op.sp, e: cut, open: true });
+        /* dh — 서술에 하늘·성령·음성이 있으면 사람의 말로 보지 않습니다 (계 14:13).
+           nm — 서술에 «사람 이름 + 이/가/께서»가 드러난 토막인가 (창 18:29 「아브라함이 또
+           아뢰어 이르되」). 이름이 드러난 사람의 말과 높임말 화자의 말이 한 절에 섞였을 때만
+           토막별 화자를 따지도록, 범위를 좁게 잡는 표지입니다. */
+        pieces.push({ k: 'a', s: op.sp, e: cut, open: true, spk: st.speaker,
+                      hon: AUTO_HONOR.test(op.word), dh: /하늘|성령|음성/.test(narr),
+                      nm: (() => {
+                        const mm = /([가-힣]{2,6})(이|가|께서)\s/.exec(narr || '');
+                        return !!(mm && window.FLColor && FLColor.isName && FLColor.isName(mm[1]));
+                      })() });
         st.adqSpan = true;
       }
       if (spl >= 0) { pieces.push(seen); st.adqSpan = false; st.honorOpen = false; i = spl; }
@@ -626,11 +652,38 @@
       }
     }
 
+    /* 한 절 안에서 «사람의 말»과 «높임말 화자(하나님·예수님·천사)의 말»이 번갈아 나오는가
+       (아브라함과 여호와가 문답하는 창 18:29~32). 그럴 때만 사람이 한 토막에서 보라·빨강을
+       걷어 냅니다 — 절 끝 화자 하나로 모든 토막을 칠하면 아브라함의 말까지 보라(.dq.dw)로
+       들어갑니다. 높임말 화자의 토막은 지금까지처럼 절 끝 화자를 따르고(예언자가 전하는
+       「여호와께서 이같이 말씀하시되」가 보라로 남도록), 화자가 하나뿐인 절은 건드리지
+       않습니다 (v1.11.24). */
+    const isHumanSpk = (v) => !!v && v !== 'divine' && v !== 'jesus' && v !== 'angel';
+    let hon = false, human = false;
+    for (const p of pieces) {
+      if (p.k === 'n') continue;
+      if (p.hon) hon = true;
+      /* 사람 이름이 드러난 사람의 토막이 있어야 «섞였다»고 봅니다 — 이름 없이 「이르되」만
+         있는 토막은 화자를 잘못 잡을 수 있어 건드리지 않습니다. */
+      if (p.nm) human = true;
+    }
+    const mixed = hon && human;
+    /* 높임말 도입어(이르시되·말씀하시되)로 열린 토막은 그 높임말의 화자 색을 그대로 —
+       『예수께서 … 이르시되』처럼 서술에 주어가 섞여 엉뚱한 주어(그들이)가 잡혀도
+       예수님 말씀의 빨강이 풀리지 않게 합니다. */
+    const honCls = isNT(ctx.bookId) ? 'jesus' : 'divine';
+    const spkOf = (p) => p.hon ? honCls : (p.nm ? 'other' : null);
     for (const p of pieces) {
       if (p.c) { runs.push({ type: '/' }); continue; }
       const body = toTokenText(rawText.slice(at(p.s), at(p.e)));
       if (!body) continue;
       if (p.k === 'n') runs.push({ type: 'n', text: body });
+      else if (mixed) {
+        const sp = spkOf(p);
+        runs.push(sp === null
+          ? { type: p.open ? 'a' : 'a2', text: body, open: !!p.open }
+          : { type: p.open ? 'a' : 'a2', text: body, open: !!p.open, spk: sp });
+      }
       else runs.push({ type: p.open ? 'a' : 'a2', text: body, open: !!p.open });
     }
     const tail = mask.replace(/\s+$/, '');
@@ -1146,6 +1199,8 @@
        이 자리에서만 규칙보다 세게 칠해지도록 (v1.11.15) */
     let html = colorize(src, Object.assign({}, ctx.opts,
       { scope: { b: ctx.bookId, ch: ctx.chap, v: ctx.curVerse } },
+      /* 「이 단어만」— 같은 절의 앞 토막이 센 등장 수를 넘겨 이어 셉니다 (v1.11.24) */
+      ctx.occBase ? { occBase: ctx.occBase } : null,
       toks.length ? { tokens: toks } : null));
     html = html.replace(/\u0001(\d+)\u0002/g, (_, id) => chip(id, ctx.fnTable));
     const mode = ctx.strongMode || 'dot';
@@ -1211,6 +1266,7 @@
 
     for (const v of vs) {
       ctx.curVerse = v.n;
+      if (ctx.occVerse !== v.n) { ctx.occVerse = v.n; ctx.occBase = Object.create(null); }
       const inQuote = !auto && (ctx.state.dq || ctx.state.sq);
       const runs = auto ? autoRuns(v.t || '', ctx) : parseRuns(v.t || '', ctx.state, plan);
       if (!auto) {
@@ -1231,14 +1287,14 @@
         if (r.type !== 'n' && r.open && plain) {
           let cls, qm = '';
           if (r.type === 'a') {
-            cls = 'dq' + speakerCls(ctx.state);
+            cls = 'dq' + runSpkCls(r, ctx);
           } else if (r.type === 'q') {
-            cls = (r.lvl >= 2 ? 'dq dq2' : 'dq') + (r.lvl >= 2 ? '' : speakerCls(ctx.state));
+            cls = (r.lvl >= 2 ? 'dq dq2' : 'dq') + (r.lvl >= 2 ? '' : runSpkCls(r, ctx));
             qm = '"';
           } else {
             const long = (r.text || '').replace(/\u0001\d+\u0002/g, '').length >= 30;
             cls = (r.lvl >= 2 ? 'dq dq2 sq' : 'dq sq') + (long ? ' sqbox' : '') +
-              (r.lvl >= 2 ? '' : speakerCls(ctx.state));
+              (r.lvl >= 2 ? '' : runSpkCls(r, ctx));
             qm = "'";
           }
           if (inline) cls += ' inl';
@@ -1281,6 +1337,12 @@
     const sp = st && st.speaker;
     return sp === 'jesus' ? ' jw' : sp === 'divine' ? ' dw' : sp === 'angel' ? ' aw' : '';
   }
+  /* 대화 토막의 화자 색 — 토막에 적어 둔 화자(r.spk)가 있으면 그것을, 없으면(따옴표 역본)
+     지금 상태의 화자를 씁니다 (v1.11.24). */
+  function runSpkCls(r, ctx) {
+    if (r && r.spk !== undefined) return speakerCls({ speaker: r.spk });
+    return speakerCls(ctx.state);
+  }
 
   function renderPoemVerses(vs, ctx) {
     let html = '', prevN = ctx.prevVerse || 0;
@@ -1295,6 +1357,7 @@
     }
     for (const v of vs) {
       ctx.curVerse = v.n;
+      if (ctx.occVerse !== v.n) { ctx.occVerse = v.n; ctx.occBase = Object.create(null); }
       const lines = v.l || [];
       const stanza = (v.sb && prevN && v.n !== prevN) ? ' stanza' : '';
       let linesHtml = '';
@@ -1322,7 +1385,7 @@
           if (r.type === '/') { closeTop(); continue; }
           const plain = (r.text || '').replace(/[\s'"\u201c\u201d\u2018\u2019]/g, '');
           if (r.type !== 'n' && r.open && plain) {
-            const spk = (r.lvl >= 2) ? '' : speakerCls(ctx.state);
+            const spk = (r.lvl >= 2) ? '' : runSpkCls(r, ctx);
             const cls = r.type === 'a'
               ? ('dq inl' + spk)
               : ('dq inl' + (r.lvl >= 2 ? ' dq2' : '') + (r.type === 's' ? ' sq' : '') + spk);

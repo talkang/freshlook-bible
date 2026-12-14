@@ -392,8 +392,22 @@
      v1.11.17 — 선택 범위 구절(공백 포함)도 같은 묶음에 넣습니다. 구절은 그대로 찾고,
      낱말마다 다른 꼬리 규칙을 쓰기 위해 대안을 각각 포획군으로 감싸 어느 것이 맞았는지 봅니다. */
   function buildSel(list) {
-    const sel = { re: null, words: [], cls: Object.create(null), one: Object.create(null), ent: Object.create(null) };
-    const items = list.filter(e => e && e.w);
+    const sel = { re: null, words: [], cls: Object.create(null), one: Object.create(null), ent: Object.create(null), occ: null };
+    const items = [];
+    const seenW = Object.create(null);
+    for (const e of (list || [])) {
+      if (!e || !e.w) continue;
+      if (!seenW[e.w]) { seenW[e.w] = 1; items.push({ w: e.w }); }
+      /* v1.11.24 — 「이 단어만」: o(그 절 안에서 몇 번째로 나온 그 말인지, 0부터)가 있으면
+         그 한 곳에만 칩니다. 같은 낱말에 여러 곳이 정해질 수 있어 목록으로 모읍니다. */
+      if (e.o !== undefined && e.o !== null && e.o !== '' && !isNaN(Number(e.o))) {
+        sel.occ = sel.occ || Object.create(null);
+        (sel.occ[e.w] = sel.occ[e.w] || []).push({ o: Number(e.o), cls: e.cls, f: dictFont(e.f) });
+      } else {
+        sel.cls[e.w] = e.cls;
+        sel.ent[e.w] = { cls: e.cls, f: dictFont(e.f) };
+      }
+    }
     if (!items.length) return sel;
     items.sort((a, b) => b.w.length - a.w.length);
     const alts = items.map(e => altSrc(e.w));
@@ -401,8 +415,6 @@
       sel.re = new RegExp(alts.map(a => '(' + a + ')').join('|'), 'g');
     } catch (e) { sel.re = null; }
     sel.words = items.map(e => e.w);
-    /* 같은 낱말이 여러 범위에 정해져 있으면 좁은 범위(절→장→전체)가 나중에 덮어씁니다 */
-    for (const e of items) { sel.cls[e.w] = e.cls; sel.ent[e.w] = { cls: e.cls, f: dictFont(e.f) }; }
     return sel;
   }
 
@@ -423,6 +435,7 @@
     for (const r of USER.refs) {
       if (!r || !r.w || !r.c || !r.b || !r.ch) continue;
       const e = { w: String(r.w), cls: String(r.c), f: dictFont(r.f) };
+      if (r.o !== undefined && r.o !== null && r.o !== '') e.o = Number(r.o);   // 이 단어만 (v1.11.24)
       if (r.a) { glob.push(e); continue; }          // 성경 전체 + 장·절은 참고 기록
       const box = r.v ? USER.vers : USER.chaps;
       const k = r.v ? refKey(r.b, r.ch, r.v) : chapKey(r.b, r.ch);
@@ -464,20 +477,61 @@
     return out;
   }
 
-  function userMarks(raw, sel, marks) {
+  /* 절 하나(토막 하나)의 사용자 낱말·구절을 칩니다.
+     counts — 「이 단어만」(v1.11.24)을 셀 때 쓰는, 같은 절의 앞선 토막이 이미 센 수.
+       말씀 블록이 여러 토막(.dq·서사)으로 갈려도 «절 안에서 몇 번째»가 이어지도록
+       낱말별로 이번 토막에 나온 자리 수를 더해 둡니다. */
+  function userMarks(raw, sel, marks, counts) {
     if (!sel || !sel.re) return;
+    const base = counts || null;
+    const starts = Object.create(null);      // 이번 토막의 낱말별 등장 자리(이 순서가 곧 번호)
+    const startsOf = (w) => {
+      if (starts[w]) return starts[w];
+      const re = sel.one[w] || (sel.one[w] = new RegExp(altSrc(w), 'g'));
+      const out = [];
+      re.lastIndex = 0;
+      let mm;
+      while ((mm = re.exec(raw))) { out.push(mm.index); if (!mm[0].length) re.lastIndex++; }
+      starts[w] = out;
+      return out;
+    };
+    /* 그 자리가 절 안에서 몇 번째인가 (counts 가 없으면 -1 — 번호를 셀 수 없음) */
+    const occOf = (w, at) => {
+      if (!base) return -1;
+      const arr = startsOf(w);
+      const k = arr.indexOf(at);
+      if (k < 0) return -1;
+      return k + (base[w] || 0);
+    };
+    /* 낱말 하나의 지금 색 — 「이 단어만」이 그 자리에 있으면 그것이 이깁니다 */
+    const entAt = (w, at) => {
+      let ent = sel.ent[w] || null;
+      if (sel.occ && sel.occ[w]) {
+        const k = occOf(w, at);
+        if (k >= 0) {
+          const hit = sel.occ[w].filter(x => x.o === k)[0];
+          if (hit) ent = hit;
+        }
+      }
+      return ent;
+    };
     sel.re.lastIndex = 0;
     let mu;
     while ((mu = sel.re.exec(raw))) {
       let gi = 1;
       while (gi < mu.length && mu[gi] === undefined) gi++;
       const w = sel.words[gi - 1];
-      const ent = w === undefined ? null : sel.ent[w];
+      if (w === undefined) continue;
+      const ent = entAt(w, mu.index);
       if (!ent || !ent.cls) continue;
       const s = mu.index, e = s + w.length;
       if (s === e) continue;
       if (overlaps(marks, s, e)) continue;
       marks.push({ s, e, cls: markCls(w, ent.cls, ent.f) });
+    }
+    /* 이번 토막에 나온 수를 더해 둡니다 — 다음 토막이 이어서 셉니다 */
+    if (base && sel.occ) {
+      for (const w in sel.occ) base[w] = (base[w] || 0) + startsOf(w).length;
     }
     /* 두 번째 훑기 — 이미 칠한 넓은 자리 안쪽의 더 좁은 낱말.
        안쪽 낱말을 모은 뒤, 넓은 표시를 그 좌우로 갈라 끼워 넣어 표시가 서로 겹치지 않게 합니다.
@@ -488,10 +542,10 @@
     for (const m of wide) {
       const span = m.e - m.s;
       for (const w of sel.words) {
+        if (w.length >= span) continue;
+        const hasOcc = !!(sel.occ && sel.occ[w]);
         const ent2 = sel.ent[w];
-        if (!ent2 || !ent2.cls || w.length >= span) continue;
-        const cls = markCls(w, ent2.cls, ent2.f);
-        if (cls === m.cls) continue;
+        if ((!ent2 || !ent2.cls) && !hasOcc) continue;
         const re = sel.one[w] || (sel.one[w] = new RegExp(altSrc(w), 'g'));
         re.lastIndex = m.s;
         let mm;
@@ -499,6 +553,10 @@
           const s = mm.index, e = s + w.length;
           if (s >= m.e) break;
           if (e > m.e) continue;                       // 자리 밖으로 걸치면 보지 않습니다
+          const ent3 = entAt(w, s);
+          if (!ent3 || !ent3.cls) continue;
+          const cls = markCls(w, ent3.cls, ent3.f);
+          if (cls === m.cls) continue;
           if (overlapsExcept(marks, s, e, m)) continue;   // 지금 갈라 넣을 넓은 표시 자신은 빼고
           if (inner.some(x => s < x.e && e > x.s)) continue;
           inner.push({ s: s, e: e, cls: cls, box: m });
@@ -572,7 +630,7 @@
       if (sc && sc.b && sc.ch) {
         const vk = sc.v ? refKey(sc.b, sc.ch, sc.v) : '';
         const ck = chapKey(sc.b, sc.ch);
-        if (vk && USER.vers[vk]) userMarks(raw, scopeSel('v', vk), marks);
+        if (vk && USER.vers[vk]) userMarks(raw, scopeSel('v', vk), marks, opts.occBase || null);
         if (USER.chaps[ck]) userMarks(raw, scopeSel('c', ck), marks);
       }
       userMarks(raw, USER.gsel, marks);
@@ -735,5 +793,17 @@
     ]}
   ];
 
-  global.FLColor = { colorize, LEGEND, esc, setDict, classify, isName };
+  /* 글자열에서 그 낱말이 몇 번 나오는가 — 「이 단어만」이 절 안 몇 번째인지 셀 때 씁니다
+     (본문을 칠할 때와 꼭 같은 규칙으로 셀 수 있게, 칠하기와 같은 altSrc 를 씁니다) */
+  function countOcc(text, word) {
+    const w = String(word || '');
+    if (!w || !text) return 0;
+    let re;
+    try { re = new RegExp(altSrc(w), 'g'); } catch (e) { return 0; }
+    let n = 0, m;
+    while ((m = re.exec(String(text)))) { n++; if (!m[0].length) re.lastIndex++; }
+    return n;
+  }
+
+  global.FLColor = { colorize, LEGEND, esc, setDict, classify, isName, countOcc };
 })(window);

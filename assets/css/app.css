@@ -2164,5 +2164,7 @@ html.lp-hold #chapter{-webkit-user-select:none;user-select:none}
 .lp-scope.on b{color:var(--accent)}
 .lp-scope:active{background:var(--press-2)}
 .lp-scope[disabled]{opacity:.4;cursor:default}
-@media (min-width:430px){ .lp-scopes{grid-template-columns:repeat(3,minmax(0,1fr))} }
+/* v1.11.24 — 「이 단어만」을 맨 앞에 더해 네 단추. 좁은 화면은 두 줄(2×2), 넓은 화면은 네 칸입니다 */
+.lp-scope:first-child{border-color:var(--accent-line)}
+@media (min-width:430px){ .lp-scopes{grid-template-columns:repeat(4,minmax(0,1fr))} }
 #row-dict[hidden]{display:none}
