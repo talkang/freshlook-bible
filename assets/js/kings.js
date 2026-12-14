@@ -219,7 +219,7 @@
     }
     /* 이름이 색 span 하나로 끝났으면 span 바깥의 첫 글자 마디를 봅니다 */
     let n = node, up = 0;
-    while (n && up < 8) {
+    while (n && up < 6) {
       let p = n.nextSibling;
       while (p) {
         if (p.nodeType === 3) {
@@ -230,7 +230,7 @@
         if (p.nodeType === 1 && p.tagName !== 'BUTTON') return null;
         p = p.nextSibling;
       }
-      n = n.parentNode; up++;
+      n = climb(n); up++;
     }
     return null;
   }
@@ -244,16 +244,23 @@
   }
 
   /* 앞 마디가 한글로 끝나면 이 낱말은 그 낱말의 꼬리입니다 */
+  /* 글자 마디가 span 같은 인라인 안에 있으면 그 바깥까지 봅니다 (문단·소제목 경계는 넘지 않음) */
+  const INLINE = /^(SPAN|I|B|EM|STRONG|A|Q|SMALL|SUB|SUP|FONT|U|MARK)$/;
+  function climb(n) {
+    const p = n.parentNode;
+    return (p && p.nodeType === 1 && INLINE.test(p.tagName)) ? p : null;
+  }
+
   function prevHangul(node) {
     let n = node, up = 0;
-    while (n && up < 8) {
+    while (n && up < 6) {
       let p = n.previousSibling;
       while (p) {
         const t = p.nodeType === 3 ? p.nodeValue : (p.textContent || '');
         if (t) return /[가-힣]$/.test(t);
         p = p.previousSibling;
       }
-      n = n.parentNode; up++;          // 이름이 색 span 안에 있으면 span 바깥으로 올라가 봅니다
+      n = climb(n); up++;
     }
     return false;
   }
@@ -262,14 +269,14 @@
   function nextText(node, max) {
     let out = '';
     let n = node, up = 0;
-    while (n && out.length < max && up < 8) {
+    while (n && out.length < max && up < 6) {
       let p = n.nextSibling;
       while (p && out.length < max) {
         if (p.nodeType === 3) out += p.nodeValue;
         else if (p.nodeType === 1 && p.tagName !== 'BUTTON') out += p.textContent || '';
         p = p.nextSibling;
       }
-      n = n.parentNode; up++;          // 이름이 색 span 안에 있으면 span 바깥에서 이어 붙입니다
+      n = climb(n); up++;
     }
     return out.slice(0, max);
   }
