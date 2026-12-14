@@ -42,7 +42,7 @@
       { c: 6, a: 14, b: 25, m: 'list' }
     ],
     '04': [
-      { c: 1, a: 5, b: 15, m: 'list' },
+      { c: 1, a: 5, b: 46, m: 'list' },     // 지파 지도자 명단 + 인구 조사 (v1.11.13 — 조사 인원수까지)
       { c: 3, a: 1, b: 39, m: 'list' },
       { c: 26, a: 5, b: 62, m: 'list' }
     ],
@@ -100,7 +100,7 @@
   const PUNCT = ',.;:\uFF0C\u3001';
   const HANGUL_TAIL = /[가-힣]/;
 
-  const GEN_KO = /낳(?:았으며|았으니|았는데|았더라|았습니다|았나이다|았고|았다|았|으니라|으므로|고|아|으|은|을|는다|니라)/g;
+  const GEN_KO = /낳(?:았으며|았으니|았는데|았더라|았습니다|았나이다|았고|았다|았|으니라|으므로|고|아|으|는다|니라)/g;
   const CONT_KO = /(?=그\s?위로|그\s?위는|그\s?이상은|그\s?윗대는|그\s?윗대로|그의\s?아버지는|그\s?아버지는)/g;
   const SON_KO = /아들이(?:요|니|라|다|었)/g;
   const LIST_KO = /(?:가족|가문|종족|지파|명|사람|아들|자손|형제)(?:과|와|이며|이고|이다|이요|이라|이니)[,\uFF0C](?=\s)/g;
@@ -161,6 +161,191 @@
       if (ch !== ',' && ch !== '\uFF0C') continue;
       if (isName(wordBefore(m, i)) && isName(wordAfter(m, i))) out.push([i + 1, 0]);
     }
+  }
+
+  /* =========================================================
+     칸 나누기 (v1.11.13) — 줄을 정렬 기준이 되는 자리에서 칸으로 나눕니다.
+
+       lead  · age  · rest   창 5장 같은 `이름은 N세에 …를 낳고` 형
+       lead  · verb          마 1장 같은 `…은 …을 낳고` 형 (끝 동사를 오른쪽에)
+       lead  · count         스 2장 같은 `… 자손이 … 명이요` 형 (수를 오른쪽에)
+       prefix· names         눅 3장 `그 위는 …` 형
+       label · names         창 46장 `…의 아들들은 …` 형
+       lead  · begat · rest  KJV `… begat …` 형
+
+     나눌 수 없거나(따옴표·서사) 어울리지 않으면 나누지 않고 한 칸으로 둡니다.
+     ========================================================= */
+  const QUOTE_RE = /["'\u201c\u201d\u2018\u2019\u300c\u300d\u300e\u300f]/;
+  const COUNT_TAIL = /^(.*\S)\s+((?:[가-힣]{1,8}\s+){0,4}(?:[가-힣]{1,8}|\d[\d,]*)\s?(?:명|사람)(?:이요|이다|이며|입니다|이나)[,.]?)$/;
+  const VERB_TAIL = /^(.*\S)\s+(낳(?:았으며|았으니|았는데|았더라|았습니다|았나이다|았고|았다|았|으니라|으므로|고|아|으|은|을|는다|니라))(?=[\s,.;:，、\u0003]*$)/;
+  const AGE_MID = /^(\S+?[은는이가])\s+((?:[가-힣]{1,6}\s+){0,2}[가-힣]{1,6}\s*(?:살|세|년)(?:에|을|이)?)\s+(\S.*)$/;
+  const PREFIX_KO = /^((?:그\s?(?:위는|이상은|윗대는|위로|위)|그\s?윗대로\s+거슬러\s+올라가면|그\s?위로\s+거슬러\s+올라가면))\s+(\S.*)$/;
+  const PREFIX_EN = /^((?:which|who)\s+(?:was|is)\s+the\s+(?:son|father)\s+of)\s+(\S.*)$/i;
+  const BEGAT_EN = /^(.*\S)\s+(begat|begot)\s+(\S.*)$/i;
+  const LABEL_END = /(?:아들들은|아들들인|아들들이|아들인|아들은|자손들은|자손은|자손들이|딸들은|딸은|가족들은|가족은|종족들은|종족은|족장들은|족장은|형제들은|형제는|사람들은|사람들인|명단은)$/;
+
+  const ROLES = {
+    a: ['lead', 'age', 'rest'],
+    v: ['lead', 'verb'],
+    c: ['lead', 'count'],
+    p: ['prefix', 'names'],
+    l: ['label', 'names'],
+    e: ['lead', 'begat', 'rest']
+  };
+
+  /* 낱말 위치 — 가린 글자열에서 띄어쓰기로 낱말 경계를 찾습니다 */
+  function wordSpans(m) {
+    const out = [];
+    const re = /[^\s]+/g;
+    let mt;
+    while ((mt = re.exec(m))) out.push([mt.index, mt.index + mt[0].length]);
+    return out;
+  }
+
+  /* 원어·난외주 토큰을 같은 길이의 빈칸으로 바꾼 글자열 — 자리(index)는 원문과 같고,
+     낱말 경계가 토큰에 막히지 않습니다 (칸 나누기에서만 씁니다) */
+  function blankTokens(text) {
+    return String(text).replace(TOK_RE, (x) => ' '.repeat(x.length));
+  }
+
+  /* 정규식이 잡은 칸들의 자리 — 가린 글자열(m)이 아니라 원문에서 잘라 쓸 수 있게 */
+  function groupSpans(m, mt) {
+    const spans = [];
+    let k = 0;
+    for (let i = 1; i < mt.length; i++) {
+      const v = mt[i];
+      if (v === undefined) { spans.push(null); continue; }
+      const at = m.indexOf(v, k);
+      spans.push([at, at + v.length]);
+      k = at + v.length;
+    }
+    return spans;
+  }
+
+  /* …의 아들들은 / …의 자손은 같은 머리말의 끝을 찾습니다 (앞 6낱말 안에서) */
+  function labelCut(t, m) {
+    const ws = wordSpans(m);
+    let cut = -1;
+    for (let i = 0; i < Math.min(ws.length - 1, 6); i++) {
+      const w = m.slice(ws[i][0], ws[i][1]).replace(/[,.;:，、]+$/, '');
+      if (LABEL_END.test(w)) cut = ws[i][1];
+    }
+    if (cut < 0) return null;
+    const label = t.slice(0, cut).trim();
+    const rest = t.slice(cut).trim();
+    if (!label || !rest) return null;
+    if (label.length > 16) return null;
+    return [label, rest];
+  }
+
+  /**
+   * 줄 하나를 칸으로 나눕니다.
+   * @return [{t, r}] 또는 null (나누지 않음)
+   */
+  function fieldsOf(t, mode) {
+    const s = String(t);
+    if (QUOTE_RE.test(s)) return null;             // 대화가 있는 줄은 건드리지 않습니다
+    const m = blankTokens(s);
+    const plain = s.replace(TOK_RE, '');
+    if (!plain.trim()) return null;
+    let mt, sp;
+
+    /* 칸의 자리는 앞 칸이 끝나는 곳(다음 칸이 시작하는 곳)으로 잡습니다 —
+       칸 사이에 낀 원어·난외주 토큰도 빠짐없이 앞 칸에 들어갑니다. */
+    const fields = (cuts, roles) => {
+      const out = [];
+      for (let i = 0; i < roles.length; i++) {
+        const a = i === 0 ? 0 : cuts[i - 1];
+        const b = i < cuts.length ? cuts[i] : s.length;
+        out.push({ t: s.slice(a, b).trim(), r: roles[i] });
+      }
+      if (!out[0].t || !out[out.length - 1].t) return null;
+      return out;
+    };
+
+    /* ④ 명수 — `… 자손이 이천백칠십이 명이요,` */
+    mt = m.match(COUNT_TAIL);
+    if (mt) {
+      sp = groupSpans(m, mt);
+      const f = fields([sp[1][0]], ['lead', 'count']);
+      if (f) {
+        const head = f[0].t.split(/\s+/);
+        let moved = '';
+        while (head.length > 1 && /^[영일이삼사오육칠팔구십백천만억조\d,]+$/.test(head[head.length - 1])) {
+          moved = head.pop() + ' ' + moved;
+        }
+        const cnt = (moved + f[1].t).trim();
+        const cw = cnt.split(/\s+/);
+        const numword = cw.length > 1 ? cw[cw.length - 2] : '';
+        if (/^(?:명|사람)/.test(cw[cw.length - 1] || '') &&
+            /^[영일이삼사오육칠팔구십백천만억조\d,]+$/.test(numword)) {
+          return [{ t: head.join(' '), r: 'lead' }, { t: cnt, r: 'count' }];
+        }
+      }
+    }
+
+    /* ③ 족장 생애 — `아담은 백서른 살에 셋을 낳고` (verb 보다 먼저 봅니다) */
+    if (mode === 'block') {
+      mt = m.match(AGE_MID);
+      if (mt) {
+        sp = groupSpans(m, mt);
+        const f = fields([sp[1][0], sp[2][0]], ['lead', 'age', 'rest']);
+        if (f && f[0].t.length <= 24 && f[2].t.length <= 26 && !/[,;，、]/.test(f[2].t)) return f;
+      }
+    }
+
+    /* ① 낳고 — 문장 끝이 낳고/낳았다 로 끝나는 줄 */
+    mt = m.match(VERB_TAIL);
+    if (mt) {
+      sp = groupSpans(m, mt);
+      const f = fields([sp[1][0]], ['lead', 'verb']);
+      if (f) return f;
+    }
+
+    /* ② 그 위는 / which was the son of */
+    mt = m.match(PREFIX_KO) || m.match(PREFIX_EN);
+    if (mt) {
+      sp = groupSpans(m, mt);
+      const f = fields([sp[1][0]], ['prefix', 'names']);
+      if (f) return f;
+    }
+
+    /* KJV `… begat …` */
+    mt = m.match(BEGAT_EN);
+    if (mt) {
+      sp = groupSpans(m, mt);
+      const f = fields([sp[1][0], sp[2][0]], ['lead', 'begat', 'rest']);
+      if (f) return f;
+    }
+
+    /* ⑤ …의 아들들은 / 자손은 */
+    if (mode === 'list') {
+      const lc = labelCut(s, m);
+      if (lc) {
+        const first = lc[1].replace(TOK_RE, '').split(/\s+/)[0].replace(/[,.;:，、]+$/, '');
+        if (!/^(이름|다음|이러|수는|그의|이들)/.test(first) && isName(first)) {
+          return [{ t: lc[0], r: 'label' }, { t: lc[1], r: 'names' }];
+        }
+      }
+    }
+    return null;
+  }
+
+  /* 칸 너비 어림 — 한글 1em, 숫자·영문은 그보다 좁게 */
+  function emOf(str) {
+    let w = 0;
+    const t = String(str).replace(TOK_RE, '');
+    for (const ch of t) {
+      const c = ch.codePointAt(0);
+      if ((c >= 0xAC00 && c <= 0xD7A3) || (c >= 0x3131 && c <= 0x318E)) w += 1;
+      else if (ch === ' ') w += 0.28;
+      else if (c >= 0x30 && c <= 0x39) w += 0.56;
+      else if (c >= 0x41 && c <= 0x5A) w += 0.66;
+      else if (c >= 0x61 && c <= 0x7A) w += 0.5;
+      else if (',.;:!?()[]·…-'.includes(ch)) w += 0.3;
+      else w += 0.6;
+    }
+    return w;
   }
 
   /* 끊은 자리 뒤의 문장부호·토큰·빈칸을 함께 넘깁니다 */
@@ -247,10 +432,10 @@
 
   /**
    * 절 하나를 줄 목록으로 나눕니다.
-   * @return [{t: 글자, lv: 0|1}]
+   * @return [{t: 글자, lv: 0|1, fs?: [{t, r}]}]
    */
   function split(text, mode) {
-    if (mode === 'block') return [{ t: text, lv: 0 }];
+    if (mode === 'block') return [{ t: text, lv: 0, fs: fieldsOf(text, mode) || undefined }];
     const cuts = cutsFor(text, mode);
     const parts = [];
     let last = 0, lv = 0;
@@ -269,6 +454,7 @@
       if (out.length && !plain) out[out.length - 1].t += ' ' + s.t;
       else out.push(s);
     }
+    for (const s of out) s.fs = fieldsOf(s.t, mode) || undefined;
     return out;
   }
 
@@ -309,22 +495,69 @@
       for (; i < items.length; i++) {
         const it = items[i];
         if (!cur || isStart(it)) { cur = { lines: [] }; out.units.push(cur); }
-        cur.lines.push({ n: it.n, t: it.t, lv: cur.lines.length ? 1 : 0 });
+        cur.lines.push({ n: it.n, t: it.t, lv: cur.lines.length ? 1 : 0, fs: fieldsOf(it.t, 'block') || undefined });
       }
-      return out;
+      return layout(out);
     }
 
     for (const it of items) {
-      if (isSkip(cfg, it.n)) { out.units.push({ plain: true, lines: [{ n: it.n, t: it.t, lv: 0 }] }); continue; }
+      if (isSkip(cfg, it.n)) {
+        out.units.push({ plain: true, lines: [{ n: it.n, t: it.t, lv: 0 }] });
+        continue;
+      }
       const segs = split(it.t, cfg.m);
       if (!segs.length) continue;
       if (cfg.m === 'gen') {
         // 한 세대 = 한 줄 = 한 묶음 (줄무늬가 한 줄씩 번갈아 듭니다)
-        for (const s of segs) out.units.push({ lines: [{ n: it.n, t: s.t, lv: 0 }] });
+        for (const s of segs) out.units.push({ lines: [{ n: it.n, t: s.t, lv: 0, fs: s.fs }] });
       } else {
-        out.units.push({ lines: segs.map(s => ({ n: it.n, t: s.t, lv: s.lv })) });
+        out.units.push({ lines: segs.map(s => ({ n: it.n, t: s.t, lv: s.lv, fs: s.fs })) });
       }
     }
+    return layout(out);
+  }
+
+  /* ---------- 표 전체의 정렬 모양 정하기 ----------
+     한 구간 안에서 가장 많이 나오는 칸 모양을 그 표의 모양으로 삼고,
+     칸 너비는 그 모양에 맞는 줄들의 글자 너비로 잡습니다. */
+  function layout(out) {
+    const units = out.units || [];
+    const cnt = {};
+    for (const u of units) for (const l of u.lines || []) {
+      if (!l.fs) continue;
+      const key = l.fs.map(f => f.r).join('|');
+      cnt[key] = (cnt[key] || 0) + 1;
+    }
+    let lay = null;
+    if (cnt['lead|age|rest'] >= 1) lay = 'a';
+    else if (cnt['lead|count'] >= 1) lay = 'c';
+    else if (cnt['lead|verb'] >= 2) lay = 'v';
+    else if (cnt['label|names'] >= 2) lay = 'l';
+    else if (cnt['prefix|names'] >= 2) lay = 'p';
+    else if (cnt['lead|begat|rest'] >= 1) lay = 'e';
+    if (!lay) {
+      for (const u of units) for (const l of u.lines || []) delete l.fs;
+      return out;
+    }
+    const want = ROLES[lay].join('|');
+    let w1 = 3, w2 = 3;
+    for (const u of units) for (const l of u.lines || []) {
+      if (!l.fs) continue;
+      const ok = l.fs.map(f => f.r).join('|') === want;
+      if (!ok) { delete l.fs; continue; }
+      l.lay = lay;
+      w1 = Math.max(w1, emOf(l.fs[0].t));
+      if (lay === 'a') w2 = Math.max(w2, emOf(l.fs[1].t));
+      if (lay === 'e') w1 = Math.max(w1, emOf(l.fs[0].t));
+    }
+    /* 목록형(list)은 절 번호가 칸 안에 서므로 그만큼 더 잡습니다 */
+    const supW = (lay === 'l' || lay === 'p') ? 0.9 : 0;
+    w1 = Math.min(12, Math.round((w1 + 0.35 + supW) * 10) / 10);
+    w2 = Math.min(12, Math.round((w2 + 0.35) * 10) / 10);
+    for (const u of units) for (const l of u.lines || []) {
+      if (l.lay) { l.w1 = w1; l.w2 = w2; }
+    }
+    out.lay = lay;
     return out;
   }
 
@@ -334,6 +567,7 @@
     at: at,
     plan: plan,
     split: split,
+    fieldsOf: fieldsOf,
     isName: isName,
     ready: function () { return true; }
   };

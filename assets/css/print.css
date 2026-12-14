@@ -410,6 +410,7 @@ html[data-mode] .fl-page .c-name{color:inherit}
 }
 .fl-doc .gen-l{line-height:calc(var(--lh) * .9)}
 .fl-doc .gen-l.lv1{padding-left:1.5em}
+.fl-doc .gen-l.lv1[data-lay]{padding-left:0}
 .fl-doc .gen-l sup.vn{left:-2.3em;width:2em;top:.32em}
 .fl-doc .gen-p{margin:0 0 .7em}
 

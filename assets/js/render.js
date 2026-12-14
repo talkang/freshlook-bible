@@ -955,6 +955,7 @@
     opts = opts || {};
     const inline = !!opts.inline;       // 시 · 편지 박스 안에서는 한 줄 흐름
     const headless = !!opts.headless;   // <p> 태그 없이
+    const noVn = !!opts.noVn;           // 족보 칸 나누기 — 둘째 칸부터는 절 번호를 붙이지 않음
     let html = '';
     let prevN = ctx.prevVerse || 0;
     let first = true;
@@ -997,6 +998,7 @@
 
       let pendingVn = (v.n !== prevN) ? '<sup class="vn" data-v="' + v.n + '">' + v.n + '</sup>' +
         xrFor(v.n, ctx) + noteBadge(v.n, ctx) : null;
+      if (noVn) pendingVn = null;
       if (!pendingVn && !first) html += ' ';
       if (pendingVn && !first && !inline) html += ' ';
 
@@ -1172,10 +1174,27 @@
 
   function verseText(v) { return v.t !== undefined ? v.t : (v.l || []).join(' '); }
 
-  /* 한 줄 — 절 번호는 그 절이 처음 나오는 줄에만 붙습니다(renderStream 이 판단) */
+  /* 한 줄 — 절 번호는 그 절이 처음 나오는 줄에만 붙습니다(renderStream 이 판단)
+     v1.11.13 — 족보 줄은 정렬 기준 자리에서 칸으로 나눠 놓습니다(genLineHtml). */
   function genLineHtml(line, ctx) {
-    const body = renderStream([{ n: line.n, t: line.t }], ctx, { headless: true });
-    return '<span class="gen-l' + (line.lv ? ' lv1' : '') + '">' + body + '</span>';
+    const lv = line.lv ? ' lv1' : '';
+    const fs = line.fs;
+    if (!fs || fs.length < 2) {
+      return '<span class="gen-l' + lv + '">' +
+        renderStream([{ n: line.n, t: line.t }], ctx, { headless: true }) + '</span>';
+    }
+    const vars = line.lay === 'a'
+      ? ' style="--w1:' + line.w1 + 'em;--w2:' + line.w2 + 'em"'
+      : (line.lay === 'l' || line.lay === 'p' || line.lay === 'e'
+        ? ' style="--w1:' + line.w1 + 'em"' : '');
+    let body = '';
+    for (let i = 0; i < fs.length; i++) {
+      if (i) body += ' ';
+      body += '<span class="gf gf-' + fs[i].r + '">' +
+        renderStream([{ n: line.n, t: fs[i].t }], ctx, { headless: true, noVn: i > 0 }) +
+        '</span>';
+    }
+    return '<span class="gen-l' + lv + '" data-lay="' + line.lay + '"' + vars + '>' + body + '</span>';
   }
 
   /* 한 묶음(세대·가문·한 절) = 얼룩말 줄무늬 한 칸 */

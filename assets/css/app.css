@@ -626,6 +626,43 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
   .gen[data-gen="gen"], .gen[data-gen="block"]{max-width:36em}
 }
 
+/* =========================================================
+   족보 칸 맞춤 (v1.11.13)
+   줄을 정렬 기준 자리에서 칸으로 나눈 것(.gf)을 표 너비에 따라
+   · 좁은 칸 — 자연 흐름 (끝 동사·수만 오른쪽에)
+   · 넓은 칸 — 이름·나이·동사(수) 열을 세로로 맞춤
+   로 놓습니다. 표 너비는 container query 로 재므로 비교 칸처럼
+   좁아지면 저절로 흐름 조판으로 돌아갑니다.
+   ========================================================= */
+.gen{container-type:inline-size}
+.gen-l > .gf{display:inline;min-width:0}
+/* 칸을 맞춘 줄은 들여쓰기를 쓰지 않습니다 — 들여쓰기가 열을 밀어 버립니다 */
+.gen-l.lv1[data-lay]{padding-left:0}
+@container (min-width:15em){
+  .gen-l[data-lay="v"], .gen-l[data-lay="c"]{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;
+    column-gap:.45em;align-items:baseline;
+  }
+  .gen-l[data-lay="v"] > .gf-verb,
+  .gen-l[data-lay="c"] > .gf-count{text-align:right;white-space:nowrap}
+}
+@container (min-width:22em){
+  .gen-l[data-lay="a"]{
+    display:grid;grid-template-columns:var(--w1,7em) var(--w2,8em) minmax(0,1fr);
+    column-gap:.5em;align-items:baseline;
+  }
+  .gen-l[data-lay="a"] > .gf-age{white-space:nowrap}
+  .gen-l[data-lay="l"], .gen-l[data-lay="p"]{
+    display:grid;grid-template-columns:var(--w1,9em) minmax(0,1fr);
+    column-gap:.5em;align-items:baseline;
+  }
+  .gen-l[data-lay="e"]{
+    display:grid;grid-template-columns:var(--w1,9em) auto minmax(0,1fr);
+    column-gap:.45em;align-items:baseline;
+  }
+  .gen-l[data-lay="e"] > .gf-begat{white-space:nowrap;color:var(--ink-dim)}
+}
+
 /* 넓은 화면에서 상자 안 표는 상자 폭을 그대로 씁니다 */
 .box .gen{max-width:none}
 
