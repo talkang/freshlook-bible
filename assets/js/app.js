@@ -2143,7 +2143,7 @@
      · 누른 채로 9px 넘게 움직이면(스크롤) 취소합니다. */
   const LP_HOLD = 470;
   const LP_SLOP = 9;
-  const LP = { t: 0, x: 0, y: 0, box: null, swallow: 0, phrase: false };
+  const LP = { t: 0, x: 0, y: 0, box: null, swallow: 0, phrase: false, arm: 0 };
   /* 선택 범위 (v1.11.17) — 본문에서 글자를 골라 둔 채로 길게 누르거나
      「✏️ 선택 범위 색 수정」 단추를 누르면 고른 구절 전체가 팝업에 들어갑니다. */
   const LP_SEL_MAX = 200;
@@ -2359,6 +2359,13 @@
       const box = lpBoxOf(e.target);
       if (!box) return;
       lpCancel();
+      /* 「🖐 손으로 범위 고르기」로 무장해 둔 한 번은 우리 롱프레스를 거두어,
+         브라우저의 낱말 선택·손잡이 끌기를 그대로 하게 둡니다 (v1.11.17) */
+      if (LP.arm) {
+        const armed = Date.now() - LP.arm < 20000;
+        LP.arm = 0;
+        if (armed) { LP.hadSel = false; return; }
+      }
       /* 이미 골라 둔 글자 위에서 누르면 — 팝업은 손을 떼도 / 길게 눌러도 열리도록 두고,
          여기서 타이머를 걸면 선택 손잡이를 끄는 동안 팝업이 끼어들므로 거둡니다 */
       try {
@@ -2416,6 +2423,14 @@
     });
     const cl = $('#lp-close');
     if (cl) cl.onclick = () => closeSheets();
+    /* 「손으로 범위 고르기」 — 팝업을 닫고 다음 한 번의 길게 누르기는 우리가 가로채지 않습니다 */
+    const sg = $('#lpSelGo');
+    if (sg) sg.onclick = () => {
+      LP.arm = Date.now();
+      lpSelBtnHide();
+      closeSheets();
+      toast('본문을 길게 눌러 손잡이를 끌어 범위를 고르세요 · 고르면 ✏️ 단추가 뜹니다');
+    };
     /* 「… 그대로」 — 조사를 떼지 않은 원래 말로 되돌립니다 */
     const back = $('#lpRawBack');
     if (back) back.onclick = () => {
@@ -2526,8 +2541,12 @@
     let r = null;
     try { r = s.getRangeAt(0); } catch (e) { return null; }
     if (!r || !ch.contains(r.startContainer) || !ch.contains(r.endContainer)) return null;
-    let rect = null;
+    let rect = null, first = null, last = null;
     try { rect = r.getBoundingClientRect(); } catch (e) {}
+    try {
+      const rs = Array.prototype.slice.call(r.getClientRects()).filter(x => x.width || x.height);
+      if (rs.length) { first = rs[0]; last = rs[rs.length - 1]; }
+    } catch (e) {}
     const groups = lpSelGroups(r).filter(g => g.text.length > 1);
     if (!groups.length) return null;
     /* 가장 길게 고른 덩어리 — 보통 사용자가 노린 구절입니다 */
@@ -2537,7 +2556,7 @@
     if (!ref.b || !ref.ch) return null;
     if (!ref.v && pick.verse) ref.v = pick.verse;
     return { text: pick.text.slice(0, LP_SEL_MAX), trunc: pick.text.length > LP_SEL_MAX,
-             narrowed: groups.length > 1, ref: ref, rect: rect, multi: !ref.v };
+             narrowed: groups.length > 1, ref: ref, rect: rect, first: first, last: last, multi: !ref.v };
   }
 
   function lpSelBtnHide() {
@@ -2552,7 +2571,7 @@
     if (!DICT.admin || sheetOpen) { b.hidden = true; return; }
     const info = lpSelInfo();
     if (!info) { b.hidden = true; return; }
-    const r = info.rect;
+    const r = info.last || info.rect;
     if (!r || (!r.width && !r.height)) { b.hidden = true; return; }
     b.hidden = false;
     b.textContent = '✏️ 선택 범위 색 수정';
@@ -2560,8 +2579,8 @@
     const vw = window.innerWidth, vh = window.innerHeight;
     let left = r.left + r.width / 2 - w / 2;
     left = Math.max(8, Math.min(left, vw - w - 8));
-    let top = r.bottom + 8;
-    if (top + h > vh - 84) top = r.top - h - 8;
+    let top = r.bottom + 12;
+    if (top + h > vh - 84) top = r.top - h - 12;
     top = Math.max(56, top);
     b.style.left = Math.round(left) + 'px';
     b.style.top = Math.round(top) + 'px';
@@ -2570,6 +2589,7 @@
   /* 선택 범위 팝업 열기 — 여러 절에 걸치면 「이 장 전체」로 시작합니다 */
   function lpOpenSel(info) {
     if (!info) return;
+    LP.arm = 0;
     lpSelBtnHide();
     const ref = { b: info.ref.b, ch: info.ref.ch, v: info.multi ? 0 : info.ref.v };
     openLpSheet(info.text, info.text, ref, { phrase: true, trunc: !!info.trunc, narrowed: !!info.narrowed });
