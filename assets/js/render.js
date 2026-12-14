@@ -632,9 +632,13 @@
       /* 붙어 있는 부호라도 뒤에 조사가 오면 닫는 부호, 낱말이 오면 여는 부호입니다
          (…훔쳐갔다'고 · …아니오?' 하고  ↔  …말하였다.'주께서 · …보여주며 '먼 궁')
          글 끝에 홀로 놓인 부호(…부를 것이다. ")는 닫는 부호입니다. */
-      const opener = atEnd ? false
+      let opener = atEnd ? false
         : (!punctClose && (blank || afterQ ||
            (!QUOTE_CLITIC.test(text.slice(mk.i + 1, mk.i + 4)) && /[가-힣A-Za-z]/.test(next))));
+      /* 겹인용을 닫는 자리 — 안쪽 부호 바로 뒤에 바깥과 «같은 종류»의 부호가 붙으면
+         (…하리라.’” ) 여는 부호가 아니라 바깥 인용을 닫는 부호입니다 (v1.11.14).
+         이 자리를 여는 부호로 보면 그 인용이 책 끝까지 닫히지 않습니다. */
+      if (opener && afterQ && (!stack.length || stack[stack.length - 1].t === mk.t)) opener = false;
       /* 앞 절에서 이어 온 인용의 머리에 다시 붙은 여는 부호 — 새로 열지 않고 잇습니다 */
       if (stack.length && k === 0 && mk.i <= 1 && opener) {
         out.push({ i: mk.i, act: 'lit', t: mk.t });
@@ -711,6 +715,7 @@
     const auto = bookQuoteProfile(book).less || !chapterHasQuotes(chObj);
     const plan = auto ? null : buildQuotePlan(chObj, stackIn);
     const ctx = { state: st, bookId: book.id, autoDq: auto, qplan: plan ? plan.map : null };
+    let lastText = '';
     for (const blk of chObj.b || []) {
       if (blk.k === 'h') continue;
       const inline = blk.k === 'lt';
@@ -720,6 +725,7 @@
         const items = poem ? (v.l || []) : [verseText(v)];
         for (const text of items) {
           if (!text) continue;
+          lastText = text;
           if (auto && !inline) { autoRuns(text, ctx); continue; }
           const inQuote = (ctx.state.dq || ctx.state.sq);
           const runs = parseRuns(text, ctx.state, ctx.qplan);
@@ -729,7 +735,14 @@
       }
       if (auto && !inline) ctx.state.adqSpan = false;   // 블록 경계에서 span 은 닫힙니다
     }
-    return { state: ctx.state, stack: plan ? plan.stack : (stackIn || []) };
+    /* 마지막 글의 마지막 인용 동작 — 'open' 이면 다음 장으로 이어지는 인용입니다.
+       'close'·'lit' 인데 상태만 열려 있으면 앞쪽 짝 어긋남이 남긴 것이므로 넘기지 않습니다. */
+    let lastAct = '';
+    if (plan && lastText) {
+      const acts = plan.map[lastText];
+      if (acts && acts.length) lastAct = acts[acts.length - 1].act;
+    }
+    return { state: ctx.state, stack: plan ? plan.stack : (stackIn || []), lastAct: lastAct };
   }
 
   /* 책 하나의 장별 첫머리 상태 — 처음 필요할 때 한 번만 계산합니다 */
@@ -745,6 +758,10 @@
       const r = walkChapter(book, chObj, st, stack);
       st = r.state;
       stack = r.stack;
+      if ((st.dq || st.sq) && r.lastAct !== 'open') {
+        st.dq = false; st.sq = false; st.lvl = 0;
+        stack = [];
+      }
     }
     if (BOOK_ENTRY) BOOK_ENTRY.set(book, out);
     return out;
