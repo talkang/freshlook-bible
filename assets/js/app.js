@@ -3061,7 +3061,7 @@
     return el;
   }
   function openSheet(id) {
-    if (!id) return;
+    if (!id || !document.getElementById(id)) return;
     const cur = sheetCurId();
     if (cur === id) { sheetShow(id); return; }
     if (cur) SHEET_TRAIL.push({ id: cur, top: sheetTopOf(cur) });
