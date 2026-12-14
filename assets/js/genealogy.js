@@ -180,8 +180,8 @@
   const VERB_TAIL = /^(.*\S)\s+(낳(?:았으며|았으니|았는데|았더라|았습니다|았나이다|았고|았다|았|으니라|으므로|고|아|으|은|을|는다|니라))(?=[\s,.;:，、\u0003]*$)/;
   const AGE_MID = /^(\S+?[은는이가])\s+((?:[가-힣]{1,6}\s+){0,2}[가-힣]{1,6}\s*(?:살|세|년)(?:에|을|이)?)\s+(\S.*)$/;
   const PREFIX_KO = /^((?:그\s?(?:위는|이상은|윗대는|위로|위)|그\s?윗대로\s+거슬러\s+올라가면|그\s?위로\s+거슬러\s+올라가면))\s+(\S.*)$/;
-  const PREFIX_EN = /^((?:which|who)\s+(?:was|is)\s+the\s+(?:son|father)\s+of)\s+(\S.*)$/i;
-  const BEGAT_EN = /^(.*\S)\s+(begat|begot)\s+(\S.*)$/i;
+  const PREFIX_EN = /^((?:(?:which|who)\s+(?:was|is)\s+)?the\s+(?:son|father)\s+of)\s+(\S.*)$/i;
+  const BEGAT_EN = /^(.*?)\s+((?:begat|begot|fathered|(?:was\s+)?the\s+father\s+of))\s+(\S.*)$/i;
   const LABEL_END = /(?:아들들은|아들들인|아들들이|아들인|아들은|자손들은|자손은|자손들이|딸들은|딸은|가족들은|가족은|종족들은|종족은|족장들은|족장은|형제들은|형제는|사람들은|사람들인|명단은)$/;
 
   const ROLES = {
