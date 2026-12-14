@@ -634,6 +634,8 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
    같은 결의 왼쪽 실을 두되, 색은 --dq-rule(연한 회색)로 통일했습니다.
    문장 중간 인라인 대화(.inl)에는 실을 두지 않습니다. */
 .dq{display:block;margin:0 0 0 1.1em;font-weight:var(--fw-dq,410);color:var(--tx-dq)}
+/* 글자 없는 대화 블록에는 실·여백을 그리지 않습니다 (v1.11.9 안전망) */
+.dq:empty{border-left:0!important;margin:0!important;padding:0!important}
 .dq:not(.inl){
   border-left:2px solid var(--dq-rule,#CFCFCF);
   padding:.15em 0 .15em .85em;

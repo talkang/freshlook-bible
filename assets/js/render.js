@@ -391,7 +391,7 @@
     if (hasQuotes(rawText)) {                    // 따옴표가 섞인 절은 기존 흐름 그대로
       const runs = [];
       if (st.adq) { runs.push({ type: '/' }); st.adq = false; st.adqSpan = false; }
-      const pr = parseRuns(rawText, st);
+      const pr = parseRuns(rawText, st, ctx.qplan);
       updateSpeaker(pr.filter(r => r.type === 'n').map(r => r.text).join(' '), st, ctx.bookId);
       return runs.concat(pr);
     }
@@ -457,71 +457,147 @@
     return runs;
   }
 
-  /* ---------- 텍스트 → 런(따옴표 상태 유지) ----------
-     run.type: 'n'(서사) 'q'(큰따옴표) 's'(작은따옴표) '/'(닫힘)          */
-  function parseRuns(text, st) {
-    const runs = [];
-    let cur = { type: st.dq ? 'q' : (st.sq ? 's' : 'n'), lvl: st.dq ? (st.sq ? 2 : 1) : (st.sq ? 1 : 0), text: '' };
-    /* 빈 인용 run 이라도 'open' 은 남깁니다. 절이 따옴표 하나로 끝나면
-       (NASB 창 3:4 … 「"」) 그 span 이 열리지 않은 채 state.dq 만 켜져,
-       다음 절에서 닫는 따옴표가 바깥 span 을 닫아 버리던 자리입니다. */
-    const flush = () => { if (cur.text || cur.open) runs.push(cur); };
-    let contAt = -1;
-    {
-      const openQ = st.dq ? '"' : (st.sq ? "'" : null);
-      if (openQ) {
-        let k = 0;
-        while (k < text.length && text[k] === ' ') k++;
-        if (text[k] === openQ) {
-          let n = 0;
-          for (let i = k; i < text.length; i++) if (text[i] === openQ) n++;
-          if (n >= 2) contAt = k;
-        }
-      }
-    }
+  /* ---------- 인용부호 짝 판단 (v1.11.9) ----------
+     v1.11.8 까지는 따옴표를 만날 때마다 여는지 닫는지 가리지 않고 상태를 뒤집었습니다.
+     그래서 원문의 인용부호 짝이 한 번 어긋나면(현대어성경·현대인의성경처럼 ' … " 를
+     섞어 쓰거나 닫는 부호를 빠뜨린 역본) 그 장 끝까지 대화와 서술이 한 칸씩 밀렸고,
+     글자 없는 대화 블록에 회색 실까지 그려졌습니다.
 
+     이제 부호마다 «여는 모양 / 닫는 모양»을 먼저 가립니다.
+       · 글 첫머리·앞이 빈칸·문장부호·괄호  → 여는 부호
+       · 앞 글자에 붙어 있음(…갔다' · …아니오?")  → 닫는 부호
+       · 바로 앞이 다른 인용부호("')            → 겹인용을 여는 부호
+     닫는 모양인데 열린 인용이 없으면(홀로 남은 부호) 글자만 두고 대화 블록을 만들지 않고,
+     여는 모양이 두 번 이어지면(닫는 부호를 잃은 인용) 앞의 것은 글자만 남깁니다.
+     짝은 장 전체를 한 번 훑어 정합니다(buildQuotePlan) — 절을 넘어 이어지는 인용도
+     제 짝을 찾고, 끝내 짝이 없는 인용은 대화 블록을 열지 않습니다. */
+  const QUOTE_CH = /["'\u201c\u201d\u2018\u2019]/;
+  const QUOTE_OPEN_CTX = /[(\[{<\u300c\u300e\u3010\u201c\u2018]/;
+
+  /* 인용부호 자리 모으기 — 원어·난외주 토큰 안, '' 자국, 영어 축약형은 뺍니다 */
+  function quoteMarks(text) {
+    const out = [];
+    if (!text) return out;
     for (let i = 0; i < text.length; i++) {
       const ch = text[i];
-      if (i === contAt) continue;
-      if (ch === '⟦') {
-        const j = text.indexOf('⟧', i);
-        if (j > i) {
-          cur.text += '\u0001' + text.slice(i + 1, j) + '\u0002';
-          i = j;
-          continue;
-        }
+      if (ch === '⟦') { const j = text.indexOf('⟧', i); if (j > i) { i = j; continue; } }
+      if (ch === '\u0001' || ch === '\u0005') {          // 원어·난외주 자리표
+        const j = text.indexOf(ch === '\u0001' ? '\u0002' : '\u0006', i);
+        if (j > i) { i = j; continue; }
       }
-      if (ch === '"') {
-        if (st.dq) {
-          flush();
-          runs.push({ type: '/', lvl: st.lvl });
-          st.dq = false; st.lvl = 0;
-          cur = { type: st.sq ? 's' : 'n', lvl: st.sq ? 1 : 0, text: '' };
-        } else {
-          flush();
-          st.dq = true; st.lvl = st.sq ? 2 : 1;
-          cur = { type: 'q', lvl: st.lvl, text: '', open: true };
-        }
-        continue;
+      if (ch === '"' || ch === '\u201c' || ch === '\u201d') { out.push({ i: i, t: 'q' }); continue; }
+      if (ch === "'" || ch === '\u2018' || ch === '\u2019') {
+        if (text[i + 1] === "'" || text[i - 1] === "'") continue;   // '' 자국(원어 변환)
+        const p = text[i - 1] || '', n = text[i + 1] || '';
+        if (/[A-Za-z]/.test(p) && /[A-Za-z]/.test(n)) continue;     // don't · brother's
+        out.push({ i: i, t: 's' });
       }
-      // 영어 본문의 소유격·축약형(brother's, don't)과 복수 소유격(sons', days')은 인용부호로 보지 않습니다
-      const prevEn = /[A-Za-z]/.test(text[i - 1] || '');
-      const nextEn = /[A-Za-z]/.test(text[i + 1] || '');
-      if (ch === "'" && !(prevEn && (nextEn || !st.sq))) {
-        if (st.sq) {
-          flush();
-          runs.push({ type: '/', lvl: st.dq ? 2 : 1 });
-          st.sq = false;
-          cur = { type: st.dq ? 'q' : 'n', lvl: st.dq ? 1 : 0, text: '' };
-        } else {
-          flush();
-          st.sq = true;
-          cur = { type: 's', lvl: st.dq ? 2 : 1, text: '', open: true };
-        }
-        continue;
-      }
-      cur.text += ch;
     }
+    return out;
+  }
+
+  /* 부호 하나씩 여닫힘을 정합니다. stack 은 장을 넘어 이어집니다. */
+  const QUOTE_CLITIC = /^(고|는|라고|라는|란|이라|이란|이요|이니|이며|이고|이라도|라도|라니|라서|이라고|에서는|에서|에게|께서|께|부터|까지|처럼|보다|으로|에|의|을|를|이|가|은|로|도|만|와|과|나)/;
+
+  function quoteActs(marks, text, stack) {
+    const out = [];
+    for (let k = 0; k < marks.length; k++) {
+      const mk = marks[k];
+      const prev = mk.i > 0 ? text[mk.i - 1] : '';
+      const next = text[mk.i + 1] || '';
+      const blank = mk.i === 0 || /\s/.test(prev) || QUOTE_OPEN_CTX.test(prev);
+      const afterQ = !!prev && QUOTE_CH.test(prev);
+      const atEnd = !text.slice(mk.i + 1).replace(/^\s+/, '');   // 뒤에 아무 글자도 없음
+      /* 붙어 있는 부호라도 뒤에 조사가 오면 닫는 부호, 낱말이 오면 여는 부호입니다
+         (…훔쳐갔다'고 · …아니오?' 하고  ↔  …말하였다.'주께서 · …보여주며 '먼 궁')
+         글 끝에 홀로 놓인 부호(…부를 것이다. ")는 닫는 부호입니다. */
+      const opener = atEnd ? false
+        : (blank || afterQ ||
+           (!QUOTE_CLITIC.test(text.slice(mk.i + 1, mk.i + 4)) && /[가-힣A-Za-z]/.test(next)));
+      /* 앞 절에서 이어 온 인용의 머리에 다시 붙은 여는 부호 — 새로 열지 않고 잇습니다 */
+      if (stack.length && k === 0 && mk.i <= 1 && opener) {
+        out.push({ i: mk.i, act: 'lit', t: mk.t });
+        continue;
+      }
+      if (!opener) {
+        if (stack.length) {
+          stack.pop();
+          out.push({ i: mk.i, act: 'close', t: mk.t });
+        } else {
+          out.push({ i: mk.i, act: 'lit', t: mk.t });   // 홀로 남은 닫는 부호
+        }
+        continue;
+      }
+      /* 여는 부호 — 앞에 닫히지 않은 «같은 종류»의 인용이 있으면 그 인용은 닫는
+         부호를 잃은 것으로 보고 글자만 남깁니다. 다른 종류(“ 안의 ‘)는 겹인용입니다. */
+      if (stack.length && !afterQ && stack[stack.length - 1].t === mk.t) {
+        const top = stack.pop();
+        if (top.act) top.act.act = 'lit';
+      }
+      const lvl = Math.min(2, stack.length + 1);
+      const act = { i: mk.i, act: 'open', t: mk.t, lvl: lvl };
+      stack.push({ t: mk.t, lvl: lvl, act: act });
+      out.push(act);
+    }
+    return out;
+  }
+
+  /* 지금 열려 있는 상태를 스택 꼴로 (한 절만 볼 때의 기본값) */
+  function stateStack(st) {
+    if (!st) return [];
+    if (st.dq) return [{ t: 'q', lvl: st.lvl || 1 }];
+    if (st.sq) return [{ t: 's', lvl: st.lvl || 1 }];
+    return [];
+  }
+
+  /** 장 전체의 인용부호 짝 → { 절 글자: [{i, act, t, lvl}] }
+      시 블록은 줄 단위로 그리므로 줄마다 따로 적습니다. */
+  function buildQuotePlan(chObj) {
+    const items = [];
+    for (const blk of (chObj && chObj.b) || []) {
+      if (blk.k === 'po') {
+        for (const v of blk.vs || []) for (const ln of (v.l || [])) items.push(ln);
+      } else {
+        for (const v of blk.vs || []) items.push(verseText(v));
+      }
+    }
+    const map = Object.create(null);
+    const stack = [];
+    for (const text of items) {
+      if (typeof text !== 'string' || !text) continue;
+      const acts = quoteActs(quoteMarks(text), text, stack);
+      if (acts.length && !(text in map)) map[text] = acts;
+    }
+    return map;
+  }
+
+  /* ---------- 텍스트 → 런(따옴표 상태 유지) ----------
+     run.type: 'n'(서사) 'q'(큰따옴표) 's'(작은따옴표) '/'(닫힘)
+     plan 은 장 전체 인용부호 계획(있으면)이고, 없으면 이 글자만 보고 정합니다. */
+  function parseRuns(text, st, plan) {
+    const runs = [];
+    const src = toTokenText(text || '');
+    const acts = (plan && typeof plan === 'object' && plan[text]) ||
+      quoteActs(quoteMarks(src), src, stateStack(st));
+    let cur = { type: st.dq ? 'q' : (st.sq ? 's' : 'n'), lvl: st.dq ? (st.sq ? 2 : 1) : (st.sq ? 1 : 0), text: '' };
+    const flush = () => { if (cur.text) runs.push(cur); };
+    let pos = 0;
+    for (const a of acts) {
+      if (a.i > pos) cur.text += src.slice(pos, a.i);
+      pos = a.i + 1;
+      if (a.act === 'lit') { cur.text += src.charAt(a.i); continue; }   // 글자만 남김
+      if (a.act === 'close') {
+        flush();
+        runs.push({ type: '/', lvl: st.lvl });
+        st.dq = false; st.sq = false; st.lvl = 0;
+        cur = { type: 'n', lvl: 0, text: '' };
+        continue;
+      }
+      flush();
+      st.dq = a.t === 'q'; st.sq = a.t === 's'; st.lvl = a.lvl || 1;
+      cur = { type: a.t, lvl: st.lvl, text: '', open: true };
+    }
+    if (pos < src.length) cur.text += src.slice(pos);
     flush();
     return runs;
   }
@@ -781,7 +857,10 @@
     return html;
   }
 
-  /* ---------- 절 흐름 → HTML (따옴표 블록은 담화 전체를 감싼다) ---------- */
+  /* ---------- 절 흐름 → HTML (따옴표 블록은 담화 전체를 감싼다) ----------
+     대화 span 은 «글자가 나올 때» 엽니다 (v1.11.9). 원문이 따옴표 하나로 끝나는 절
+     (NASB 창 3:4 … 「"」)이나 닫는 부호를 잃은 인용에서 글자 없는 span 이 생겨
+     회색 실만 그려지던 자리가 없어집니다. */
   function renderStream(vs, ctx, opts) {
     opts = opts || {};
     const inline = !!opts.inline;       // 시 · 편지 박스 안에서는 한 줄 흐름
@@ -793,12 +872,34 @@
     // 앞 블록에서 열린 담화는 이 블록에서 다시 열어 이어 준다
     const auto = !!ctx.autoDq && !inline;      // 따옴표 없는 한국어 본문
     if (!ctx.qstack) ctx.qstack = [];
-    let emitted = ctx.qstack.length;
-    for (const cls of ctx.qstack) html += '<span class="' + cls + '">';
+    const stack = ctx.qstack;                  // [{cls, qm, open}]
+    const plan = ctx.qplan || null;
+
+    /* pre — 처음 열리는 대화 span 안쪽 맨 앞에 넣을 글자(절 번호) */
+    const openAll = (pre) => {
+      let put = false;
+      for (let i = 0; i < stack.length; i++) {
+        const e = stack[i];
+        if (e.open) continue;
+        html += '<span class="' + e.cls + '">';
+        if (pre && !put) { html += pre; put = true; }
+        if (e.qm && !e.qmDone) html += '<i class="qm">' + e.qm + '</i>';
+        e.open = true; e.qmDone = true;
+      }
+      return put;
+    };
+    const closeTop = () => {
+      const top = stack.pop();
+      if (top && top.open) html += '</span>';
+    };
+    // 열리지 않은 빈 대화는 서술을 가두지 않도록 버립니다
+    const dropPending = () => {
+      for (let i = stack.length - 1; i >= 0; i--) if (!stack[i].open) stack.splice(i, 1);
+    };
 
     for (const v of vs) {
       ctx.curVerse = v.n;
-      const runs = auto ? autoRuns(v.t || '', ctx) : parseRuns(v.t || '', ctx.state);
+      const runs = auto ? autoRuns(v.t || '', ctx) : parseRuns(v.t || '', ctx.state, plan);
       if (!auto) {
         const narration = runs.filter(r => r.type === 'n').map(r => r.text).join(' ');
         updateSpeaker(narration, ctx.state, ctx.bookId);
@@ -810,46 +911,45 @@
       if (pendingVn && !first && !inline) html += ' ';
 
       for (const r of runs) {
-        if (r.type === '/') {
-          if (emitted > 0) { html += '</span>'; emitted--; if (ctx.qstack.length) ctx.qstack.pop(); }
-          continue;
-        }
-        if (r.type === 'n') {
-          if (pendingVn) { html += pendingVn; pendingVn = null; }
-          html += inner(r, ctx);
-          continue;
-        }
-        if (r.open) {
-          let cls;
+        if (r.type === '/') { closeTop(); continue; }
+        /* 인용부호만 남은 대화(…「' 」)는 블록을 만들지 않습니다 */
+        const plain = (r.text || '').replace(/[\s'"\u201c\u201d\u2018\u2019]/g, '');
+        if (r.type !== 'n' && r.open && plain) {
+          let cls, qm = '';
           if (r.type === 'a') {
             cls = 'dq' + speakerCls(ctx.state);
           } else if (r.type === 'q') {
             cls = (r.lvl >= 2 ? 'dq dq2' : 'dq') + (r.lvl >= 2 ? '' : speakerCls(ctx.state));
+            qm = '"';
           } else {
             const long = (r.text || '').replace(/\u0001\d+\u0002/g, '').length >= 30;
             cls = (r.lvl >= 2 ? 'dq dq2 sq' : 'dq sq') + (long ? ' sqbox' : '') +
               (r.lvl >= 2 ? '' : speakerCls(ctx.state));
+            qm = "'";
           }
           if (inline) cls += ' inl';
-          ctx.qstack.push(cls); emitted++;
-          html += '<span class="' + cls + '">';
-          if (pendingVn && !inline) { html += pendingVn; pendingVn = null; }
-          if (r.type !== 'a') html += '<i class="qm">' + (r.type === 'q' ? '"' : "'") + '</i>';
+          stack.push({ cls: cls, qm: qm, open: false });
         }
-        if (pendingVn) { html += pendingVn; pendingVn = null; }
-        html += inner(r, ctx);
+        const body = inner(r, ctx);
+        if (!body) continue;                       // 글자 없는 대화 — span 을 만들지 않습니다
+        if (r.type === 'n') dropPending();
+        const put = openAll(pendingVn || '');
+        if (pendingVn && !put) html += pendingVn;
+        pendingVn = null;
+        html += body;
       }
       if (pendingVn) html += pendingVn;
       prevN = v.n;
       first = false;
     }
-    while (emitted-- > 0) html += '</span>';
+    // 이 블록에서 연 span 은 닫고, 이어지는 대화는 다음 블록에서 다시 엽니다
+    for (const e of stack) if (e.open) { html += '</span>'; e.open = false; }
     // 문단 경계에서 대화를 닫습니다. 다만 인쇄처럼 절 하나씩(headless) 그릴 때는
     // 따옴표 블록과 같이 다음 절로 이어 줍니다.
     // 도입어로 끝난 절(… 이르시되)은 다음 절·시 블록에서 대화가 열리므로 열어 둡니다 (v1.11.6)
     if (auto && !headless) {
       if (!ctx.state.emptyOpen) { ctx.state.adq = false; ctx.state.adqSpan = false; }
-      ctx.qstack.length = 0;
+      stack.length = 0;
     }
     ctx.prevVerse = prevN;
     return headless ? html : '<p class="v">' + html + '</p>';
@@ -858,7 +958,8 @@
   /* ---------- 시 ----------
      따옴표 없는 역본도 시 블록에서 대화를 나눕니다(v1.11.6, 눅 1:68 사가랴의
      예언 등). 대화 span 은 줄마다 닫고, 다음 줄에서 다시 열어 이어 줍니다
-     — 줄(<span class="ln">)을 넘어 span 이 열린 채로 남지 않게 합니다. */
+     — 줄(<span class="ln">)을 넘어 span 이 열린 채로 남지 않게 합니다.
+     글자가 없는 대화는 span 을 만들지 않습니다 (v1.11.9). */
   function speakerCls(st) {
     const sp = st && st.speaker;
     return sp === 'jesus' ? ' jw' : sp === 'divine' ? ' dw' : sp === 'angel' ? ' aw' : '';
@@ -868,39 +969,50 @@
     let html = '', prevN = ctx.prevVerse || 0;
     if (!ctx.qstack) ctx.qstack = [];
     const auto = !!ctx.autoDq;
+    const stack = ctx.qstack;
+    const plan = ctx.qplan || null;
     for (const v of vs) {
       ctx.curVerse = v.n;
       const lines = v.l || [];
       const stanza = (v.sb && prevN && v.n !== prevN) ? ' stanza' : '';
       let linesHtml = '';
       lines.forEach((ln) => {
-        const runs = auto ? autoRuns(ln, ctx) : parseRuns(ln, ctx.state);
+        const runs = auto ? autoRuns(ln, ctx) : parseRuns(ln, ctx.state, plan);
         if (!auto) {
           const narration = runs.filter(r => r.type === 'n').map(r => r.text).join(' ');
           updateSpeaker(narration, ctx.state, ctx.bookId);
         }
         let lh = '';
-        let local = 0;
-        // 앞 줄에서 열린 대화는 이 줄에서 다시 열어 이어 줍니다
-        for (const cls of ctx.qstack) { lh += '<span class="' + cls + '">'; local++; }
-        for (const r of runs) {
-          if (r.type === '/') {
-            if (local > 0) { lh += '</span>'; local--; ctx.qstack.pop(); }
-            continue;
+        const openAll = () => {
+          for (let i = 0; i < stack.length; i++) {
+            const e = stack[i];
+            if (e.open) continue;
+            lh += '<span class="' + e.cls + '">' + (e.qm && !e.qmDone ? '<i class="qm">' + e.qm + '</i>' : '');
+            e.open = true; e.qmDone = true;
           }
-          if (r.type === 'n') { lh += inner(r, ctx); continue; }
-          if (r.open) {
+        };
+        const closeTop = () => {
+          const top = stack.pop();
+          if (top && top.open) lh += '</span>';
+        };
+        for (const r of runs) {
+          if (r.type === '/') { closeTop(); continue; }
+          const plain = (r.text || '').replace(/[\s'"\u201c\u201d\u2018\u2019]/g, '');
+          if (r.type !== 'n' && r.open && plain) {
             const spk = (r.lvl >= 2) ? '' : speakerCls(ctx.state);
             const cls = r.type === 'a'
               ? ('dq inl' + spk)
               : ('dq inl' + (r.lvl >= 2 ? ' dq2' : '') + (r.type === 's' ? ' sq' : '') + spk);
-            ctx.qstack.push(cls); local++;
-            lh += '<span class="' + cls + '">' +
-              (r.type === 'a' ? '' : '<i class="qm">' + (r.type === 'q' ? '"' : "'") + '</i>');
+            stack.push({ cls: cls, qm: r.type === 'a' ? '' : (r.type === 'q' ? '"' : "'"), open: false });
           }
-          lh += inner(r, ctx);
+          const body = inner(r, ctx);
+          if (!body) continue;
+          openAll();
+          lh += body;
         }
-        while (local-- > 0) lh += '</span>';
+        for (let i = stack.length - 1; i >= 0; i--) {
+          if (stack[i].open) { lh += '</span>'; stack[i].open = false; }
+        }
         linesHtml += '<span class="ln">' + lh + '</span>';
       });
       const g = (v.n !== prevN) ? v.n + xrFor(v.n, ctx) : '';
@@ -908,7 +1020,7 @@
         '<div class="lines">' + linesHtml + noteBadge(v.n, ctx) + '</div></div>';
       prevN = v.n;
     }
-    ctx.qstack.length = 0;
+    stack.length = 0;
     if (auto) {
       if (!ctx.state.emptyOpen) { ctx.state.adq = false; ctx.state.adqSpan = false; }
     }
@@ -933,6 +1045,8 @@
       // 장 하나에 남은 따옴표 자국 하나로 장이 뒤집히지 않도록, 그 책(역본)이
       // 따옴표를 거의 쓰지 않는 책이면 장과 상관없이 자동 분리를 켭니다 (v1.11.6)
       autoDq: opts.autoDq !== false && (bookQuoteProfile(book).less || !chapterHasQuotes(chObj)),
+      // 인용부호 짝 — 장 하나를 통째로 훑어 정해 둡니다 (v1.11.9)
+      qplan: buildQuotePlan(chObj),
       eraList: eraListFor(opts.chronology, book.id, chObj && chObj.n)
     };
     // 장의 구약 연결 주석 → 절 번호별 개수 (배지 표시용)

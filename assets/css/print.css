@@ -211,6 +211,8 @@ body.fl-open{overflow:hidden}
 .fl-page{position:relative;overflow:hidden;background:#fff;--dq-rule:#D2D2D2}
 /* 대화 왼쪽 실 (v1.11.7) — 종이에서는 연한 회색 한 줄기로만 */
 .fl-doc .dq:not(.inl){border-left:1.4pt solid var(--dq-rule);padding:.1em 0 .1em .85em;margin:.3em 0 .35em 1.1em}
+/* 글자 없는 대화 블록에는 실·여백을 그리지 않습니다 (v1.11.9 안전망) */
+.fl-doc .dq:empty{border-left:0!important;margin:0!important;padding:0!important}
 .fl-doc .dq2:not(.inl){border-left:1pt solid var(--dq-rule);padding-left:.7em;margin-left:1em}
 .fl-in{position:absolute;bottom:0;display:flex;flex-direction:column}
 .fl-ph{
