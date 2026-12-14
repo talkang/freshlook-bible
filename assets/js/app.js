@@ -2581,7 +2581,8 @@
     left = Math.max(8, Math.min(left, vw - w - 8));
     let top = r.bottom + 12;
     if (top + h > vh - 84) top = r.top - h - 12;
-    top = Math.max(56, top);
+    /* 고른 글이 화면 밖에 있어도 단추는 화면 안에 둡니다 */
+    top = Math.max(56, Math.min(top, vh - h - 90));
     b.style.left = Math.round(left) + 'px';
     b.style.top = Math.round(top) + 'px';
   }
