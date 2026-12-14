@@ -24,6 +24,7 @@
     chap: 1,
     opts: { mode: 'all', fs: 17, font: 'mixed', nameemph: 1, headfont: 1, fw: 'normal',
             lh: 1.95, fn: 1, xref: 1, tp: 1, strong: 'tap',
+            kings: 1,       // 왕 정보 각주 — 이름 뒤 ‘왕’ 배지 (v1.11.10)
             cont: 1 },      // 한 권 이어 읽기(1) / 한 장씩 보기(0) — v1.11.8
     contActive: false,   // 지금 화면이 한 권 이어 읽기로 그려졌는가
     pinchFs: null,       // 본문 핀치로 키운 글자 크기 (null = 설정의 기본 크기)
@@ -399,6 +400,7 @@
     document.body.classList.toggle('hide-fn', !o.fn);
     document.body.classList.toggle('hide-xr', !o.xref);
     document.body.classList.toggle('hide-tp', !o.tp);
+    document.body.classList.toggle('hide-kb', o.kings === 0);
     const modeName = { all: '전체 색상', essential: '핵심 색상', plain: '기본 흑백' }[o.mode];
     $('#btn-mode').textContent = modeName;
     $('#btn-mode').dataset.mode = o.mode;
@@ -407,6 +409,7 @@
     $$('#seg-fn button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.fn)));
     $$('#seg-xref button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.xref)));
     $$('#seg-tp button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.tp)));
+    $$('#seg-kb button').forEach(b => b.classList.toggle('on', String(b.dataset.v) === String(o.kings === 0 ? 0 : 1)));
     $$('#seg-cont button').forEach(b => b.classList.toggle('on', b.dataset.v === (+o.cont !== 0 ? '1' : '0')));
     $$('#seg-strong button').forEach(b => b.classList.toggle('on', b.dataset.v === strongMode()));
     $$('#fontcards .fcard').forEach(b => b.classList.toggle('on', b.dataset.v === kind));
@@ -534,7 +537,9 @@
       chapterHeadHtml(mainBook || S.book, S.chap, secCountOf(mainBook || S.book, S.chap), xrItems, ids.length) +
       '<div class="cmp-grid cols-' + ids.length + '">' + cols + '</div>';
     document.body.classList.add('cmp-on');
-    stampIdsIn($('#chapter .cmp-col[data-ci="0"] .cmp-body'));
+    stampIdsIn($('#chapter'));
+    if (window.FLKings) $$('#chapter .cmp-col').forEach(col =>
+      FLKings.decorate(col.querySelector('.cmp-body') || col, S.bookId, S.chap));
     fitCmpBody();
     if (S.cmpVerse) setTimeout(() => alignCmp(S.cmpVerse, null, true), 80);
   }
@@ -826,6 +831,7 @@
       const m = (v.textContent || '').match(/^\s*(\d+)/);
       if (m) v.id = contVerseId(bk, ch, m[1]);
     });
+    if (window.FLKings) FLKings.decorate(el, bk, ch);
     return el;
   }
 
@@ -1122,6 +1128,7 @@
           xrItems, 1) +
         body + (xrItems ? FLRender.xrefChapterHtml(xrItems) : '');
       stampIds();
+      if (window.FLKings) FLKings.decorate($('#chapter'), bookId, chap);
     }
     if (!opts.keepScroll) window.scrollTo(0, opts.y || 0);
     if (opts.verse) jumpToVerse(opts.verse);
@@ -1190,6 +1197,28 @@
     $('#xrefSub').textContent = (b ? b.name : '') + ' ' + S.chap + ':' + hit[0].lbl;
     $('#xrefBody').innerHTML = FLRender.xrefVerseHtml(hit, verseTextOf(chObj, hit[0].lbl));
     openSheet('sheet-xref');
+  }
+
+  /* ---------------- 왕 정보 시트 (v1.11.10) ----------------
+     본문의 이름 뒤 ‘왕’ 배지를 누르면 열립니다 — 어느 나라 몇 대 왕인지,
+     등장하는 책·장·절(누르면 그 자리로), 표에 적힌 참고 메모.
+     배지 하나에 왕이 둘일 때(같은 이름의 유다·이스라엘 왕)는 둘을 함께 보여 줍니다. */
+  function openKing(el) {
+    if (!window.FLKings || !FLKings.ready()) { toast('왕 정보를 읽지 못했습니다'); return; }
+    const ids = String(el.getAttribute('data-kb') || '').split('|').filter(Boolean);
+    const names = String(el.getAttribute('data-kb-names') || '').split('|');
+    if (!ids.length) return;
+    const bk = el.getAttribute('data-bk') || S.bookId;
+    const ch = Number(el.getAttribute('data-ch')) || S.chap;
+    const vn = Number(el.getAttribute('data-v')) || 0;
+    const col = el.closest('.cmp-col');
+    const book = (col && colBook(col.dataset.cmpTr)) || S.book;
+    const text = FLKings.verseText(bk, ch, vn) || verseTextIn(book, ch, vn);
+    const k = FLKings.byId(ids[0]);
+    $('#kingTitle').textContent = k ? k.nm : '';
+    $('#kingSub').textContent = k ? FLKings.subtitleHtml({ id: ids[0] }, bk, ch, vn) : '';
+    $('#kingBody').innerHTML = FLKings.sheetBody({ kings: ids, names: names, bookId: bk, chap: ch, vn: vn, text: text });
+    openSheet('sheet-king');
   }
 
   /* ---------------- 개역난외주 시트 ----------------
@@ -2643,6 +2672,12 @@
       S.opts.tp = +b.dataset.v; saveSettings(); applyOptions();
       if (S.book) go(S.bookId, S.chap, { keepScroll: true });
     });
+    /* 왕 정보 각주 — 배지는 그려 둔 채 CSS 로 보이거나 숨깁니다(다시 그리지 않습니다) */
+    $$('#seg-kb button').forEach(b => b.onclick = () => {
+      S.opts.kings = +b.dataset.v; saveSettings(); applyOptions();
+      toast(S.opts.kings === 0 ? '왕 정보 각주를 숨겼습니다'
+        : '왕 이름 뒤에 작은 ‘왕’ 배지를 붙입니다 — 누르면 그 왕의 정보가 열립니다');
+    });
     // 읽기 방식 — 한 권 이어 읽기 / 한 장씩 보기 (v1.11.8)
     $$('#seg-cont button').forEach(b => b.onclick = () => {
       const on = b.dataset.v !== '0';
@@ -2736,6 +2771,8 @@
         openXref(xr.dataset.xr, xcol ? xcol.dataset.cmpTr : S.trId);
         return;
       }
+      const kb = e.target.closest('.kb');
+      if (kb) { e.preventDefault(); openKing(kb); return; }
       const ref = e.target.closest('.xr-ref');
       if (ref) {
         const p = String(ref.dataset.ot).split('|');
@@ -2987,7 +3024,7 @@
   });
 
   window.FLApp = {
-    go, S, openSheet, closeSheets, toast, applyTheme, readTheme, openXref, openVerseSheet,
+    go, S, openSheet, closeSheets, toast, applyTheme, readTheme, openXref, openVerseSheet, openKing,
     /* 접힘·펼침 보정 상태 — 검증용으로 현재 기억한 앵커를 읽을 수 있게 열어 둡니다 */
     fold: {
       remember: foldRemember,
