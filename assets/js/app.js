@@ -1773,13 +1773,13 @@
           msg = '「' + w + '」 ' + label + ' 규칙을 뺐습니다';
         } else {
           DICT.refs[idx].c = cls;
-          msg = '「' + w + '」 → ' + dictClsName(cls) + ' · ' + label + ' ' + where + '만';
+          msg = '「' + w + '」 → ' + dictClsName(cls) + ' (' + label + ' ' + where + '만)';
         }
       } else {
         const e = { w: w, c: cls, b: b, ch: ch };
         if (vv) e.v = vv;
         DICT.refs.push(e);
-        msg = '「' + w + '」 → ' + dictClsName(cls) + ' · ' + label + ' ' + where + '만';
+        msg = '「' + w + '」 → ' + dictClsName(cls) + ' (' + label + ' ' + where + '만)';
       }
     }
     dictSave(); pushDict(); dictPaintList(); dictRerender();
