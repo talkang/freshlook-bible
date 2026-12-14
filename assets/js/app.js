@@ -329,6 +329,17 @@
   const FWS = { thin: '얇게', normal: '보통', bold: '굵게' };
   function fontKind() { return FONTS[S.opts.font] ? S.opts.font : 'mixed'; }
   function fwKind() { return FWS[S.opts.fw] ? S.opts.fw : 'normal'; }
+  /* 삼위 호칭 글꼴 (v1.11.21) — 하나님·예수님·성령님만 고딕/명조를 고릅니다.
+     기본은 고딕이고(인명·지명처럼), 고른 값은 따로 fl.divineFont.v1 에 남깁니다. */
+  const LS_DIVINE = 'fl.divineFont.v1';
+  function divineKind() {
+    try { return localStorage.getItem(LS_DIVINE) === 'serif' ? 'serif' : 'gothic'; } catch (e) { return 'gothic'; }
+  }
+  function setDivineKind(v) {
+    const k = v === 'serif' ? 'serif' : 'gothic';
+    try { localStorage.setItem(LS_DIVINE, k); } catch (e) {}
+    applyOptions();
+  }
   /* 원어 보기 3단 (v1.10.10) — 점선 밑줄 · 작은 코드 · 표시 숨김
      예전 설정 값(tap·line·off)도 새 3단으로 옮겨 읽습니다. */
   const STRONG_MODES = ['dot', 'code', 'hide'];
@@ -393,6 +404,7 @@
     root.setAttribute('data-fw', fwKind());
     root.setAttribute('data-nameemph', o.nameemph === 0 ? '0' : '1');
     root.setAttribute('data-headfont', o.headfont === 0 ? '0' : '1');
+    root.setAttribute('data-divine-font', divineKind());
     // 색상 모드도 html 속성으로 넘깁니다 — app.css 가 색만 돌리고 고딕·굵기는 남깁니다
     root.setAttribute('data-mode', o.mode || 'all');
     root.setAttribute('data-strong', strongMode());
@@ -418,6 +430,7 @@
     if (swName) swName.setAttribute('aria-checked', o.nameemph === 0 ? 'false' : 'true');
     const swHead = $('#sw-headfont');
     if (swHead) swHead.setAttribute('aria-checked', o.headfont === 0 ? 'false' : 'true');
+    $$('#seg-divine button').forEach(b => b.classList.toggle('on', b.dataset.v === divineKind()));
     $('#fs-val').textContent = o.fs;
     const sum = $('#fontSummary');
     if (sum) sum.textContent = FONTS[kind].label + ' · ' + FONTS[kind].desc + ' · 굵기 ' + FWS[fwKind()];
@@ -3980,6 +3993,11 @@
       S.opts.headfont = S.opts.headfont === 0 ? 1 : 0;
       saveSettings(); applyOptions();
     };
+    /* 삼위 호칭 글꼴 — 고딕(기본) / 명조 (v1.11.21) */
+    $$('#seg-divine button').forEach(b => b.onclick = () => {
+      setDivineKind(b.dataset.v);
+      toast(b.dataset.v === 'serif' ? '하나님·예수님·성령님 호칭 — 명조' : '하나님·예수님·성령님 호칭 — 고딕');
+    });
     $$('#seg-fw button').forEach(b => b.onclick = () => {
       S.opts.fw = b.dataset.v; saveSettings(); applyOptions();
     });
