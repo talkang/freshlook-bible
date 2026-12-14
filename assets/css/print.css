@@ -208,6 +208,14 @@ body.fl-open{overflow:hidden}
   font-family:var(--fam);
   -webkit-print-color-adjust:exact;print-color-adjust:exact;
 }
+/* 출력 글씨 (v1.11.18) — 읽기 설정·출력 시트에서 고른 두께와 진하기
+   · --print-w 는 본문·족보·대화에 함께 걸립니다 (제목 굵기는 그대로)
+   · 진하기는 흐리게 = 글자 전체를 연하게, 진하게 = 검정을 꽉 채우고 획을 조금 더합니다 */
+.fl-doc{font-weight:var(--print-w,400)}
+.fl-doc .v,.fl-doc .po .ln{font-weight:var(--print-w,400)}
+.fl-doc[data-ink="soft"] .fl-cols{opacity:.6}
+.fl-doc[data-ink="deep"]{--ink:#000}
+.fl-doc[data-ink="deep"] .fl-text{-webkit-text-stroke:.12pt currentColor}
 .fl-page{position:relative;overflow:hidden;background:#fff;--dq-rule:#D2D2D2}
 /* 대화 왼쪽 실 (v1.11.7) — 종이에서는 연한 회색 한 줄기로만 */
 .fl-doc .dq:not(.inl){border-left:1.4pt solid var(--dq-rule);padding:.1em 0 .1em .85em;margin:.3em 0 .35em 1.1em}

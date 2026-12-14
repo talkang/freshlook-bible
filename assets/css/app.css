@@ -399,6 +399,13 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 .trbody{display:none;padding-bottom:14px}
 .trsec.open .trbody{display:block}
 .trbody .hint{font-size:10.5px;color:var(--ink-faint);line-height:1.5}
+/* ---------- 출력 / PDF 글씨 조절 (v1.11.18) ---------- */
+.print-sub{font-size:10px;color:var(--ink-faint);letter-spacing:.04em;margin-left:4px}
+.trbody .row.ptype{padding:11px 0}
+.trbody .row.ptype .lab{font-size:12.5px}
+.trbody .row.ptype .seg button{padding:6px 10px;font-size:11px}
+.trbody .row.ptype .stepper span{min-width:48px;font-size:12px;font-variant-numeric:tabular-nums}
+.trbody .print-open{margin-top:13px;width:100%;height:40px;font-size:13px}
 .trlist{margin-top:8px;display:flex;flex-direction:column;gap:6px}
 .trsec.open .trlist{
   max-height:45vh;max-height:max(45vh,220px);
@@ -641,7 +648,7 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
 @container (min-width:15em){
   .gen-l[data-lay="v"], .gen-l[data-lay="c"]{
     display:grid;grid-template-columns:minmax(0,1fr) auto;
-    column-gap:.45em;align-items:baseline;
+    column-gap:.45em;align-items:end;   /* v1.11.18 — 긴 줄이 넘칠 때 동사·수가 마지막 줄에 붙게 */
   }
   .gen-l[data-lay="v"] > .gf-verb,
   .gen-l[data-lay="c"] > .gf-count{text-align:right;white-space:nowrap}

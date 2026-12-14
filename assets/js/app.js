@@ -2629,7 +2629,7 @@
     $('#veil').classList.add('on');
     lpSelBtnHide();
     // 읽기 설정은 열 때마다 번역본 목록을 접은 채로 시작합니다
-    if (id === 'sheet-settings') setTrOpen(false);
+    if (id === 'sheet-settings') { setTrOpen(false); syncPrintSection(); }
     if (!sheetOpen) {
       sheetOpen = true;
       try { history.pushState({ fl: 'sheet' }, ''); } catch (e) {}
@@ -3253,6 +3253,46 @@
     sec.classList.toggle('open', !!open);
     const head = $('#trHead');
     if (head) head.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  /* ---------- 출력 / PDF 글씨 조절 (v1.11.18) ----------
+     환경설정의 「출력 / PDF」를 펼치면 글자 크기·두께·진하기를 그 자리에서 바꿉니다.
+     값은 print.js 의 fl.print.v1 에 함께 저장되어, 출력 시트를 열면 같은 값이 서 있습니다. */
+  const PRINT_PAPER_FS = { a4: 10.4, b5: 9.8, a5: 8.9 };
+  const PRINT_W_LABEL = { 300: '얇게', 400: '보통', 600: '두껍게' };
+  const PRINT_I_LABEL = { soft: '흐리게', normal: '보통', deep: '진하게' };
+
+  function printCfgNow() {
+    if (window.FLPrint && window.FLPrint.getCfg) return window.FLPrint.getCfg();
+    return { size: 0, paper: 'a4', weight: 400, ink: 'normal' };
+  }
+  function printSizeNow(c) {
+    const n = Number(c && c.size);
+    return n > 0 ? n : (PRINT_PAPER_FS[(c && c.paper) || 'a4'] || 10.4);
+  }
+  function setPrintOpen(open) {
+    const sec = $('#printSection');
+    if (!sec) return;
+    sec.classList.toggle('open', !!open);
+    const head = $('#printHead');
+    if (head) head.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  function syncPrintSection() {
+    if (!$('#printBody')) return;
+    const c = printCfgNow();
+    const fs = printSizeNow(c);
+    const fv = $('#pfs-val');
+    if (fv) fv.textContent = fs.toFixed(1) + 'pt';
+    $$('#seg-pweight button').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === Number(c.weight || 400)));
+    $$('#seg-pink button').forEach(b => b.classList.toggle('on', b.dataset.v === (c.ink || 'normal')));
+    const now = $('#printNow');
+    if (now) now.textContent = fs.toFixed(1) + 'pt · ' + (PRINT_W_LABEL[Number(c.weight) || 400]) + ' · ' +
+      (PRINT_I_LABEL[c.ink || 'normal']);
+  }
+  function printSetCfg(patch) {
+    if (!(window.FLPrint && window.FLPrint.setCfg)) return;
+    window.FLPrint.setCfg(patch);
+    syncPrintSection();
   }
 
   /* 번역본 전환 — 읽던 책·장 자리를 그대로 유지합니다 */
@@ -3926,6 +3966,24 @@
     bindTrButtons($('#trQuick'));
 
     // 출력 / PDF (여백성경 조판)
+    if ($('#printHead')) $('#printHead').onclick = () => {
+      setPrintOpen(!$('#printSection').classList.contains('open'));
+      syncPrintSection();
+    };
+    if ($('#pfs-down')) $('#pfs-down').onclick = () => {
+      const c = printCfgNow();
+      printSetCfg({ size: Math.max(7.5, Math.round((printSizeNow(c) - 0.2) * 10) / 10) });
+    };
+    if ($('#pfs-up')) $('#pfs-up').onclick = () => {
+      const c = printCfgNow();
+      printSetCfg({ size: Math.min(13, Math.round((printSizeNow(c) + 0.2) * 10) / 10) });
+    };
+    $$('#seg-pweight button').forEach(b => b.onclick = () => {
+      printSetCfg({ weight: Number(b.dataset.v) });
+    });
+    $$('#seg-pink button').forEach(b => b.onclick = () => {
+      printSetCfg({ ink: b.dataset.v });
+    });
     $('#btn-print').onclick = () => {
       closeSheets();
       if (!window.FLPrint) { toast('출력 기능을 불러오지 못했습니다'); return; }

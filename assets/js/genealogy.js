@@ -434,8 +434,54 @@
    * 절 하나를 줄 목록으로 나눕니다.
    * @return [{t: 글자, lv: 0|1, fs?: [{t, r}]}]
    */
+  /* ---------- block 조판에서 머리말 문장 떼어 내기 (v1.11.18) ----------
+     창 11:10 은 한 절 안에 족보 머리말('셈의 족보는 이러하니라' / '셈의 족보는 이러하다.')
+     과 출생 문장('셈은 백 세 곧 홍수 후 이 년에 아르박삿을 낳았고')이 함께 들어 있습니다.
+     한 줄로 두면 긴 머리말이 줄을 넘기면서 낳고/낳았다 칸이 첫 줄 오른쪽 위로
+     떠 버립니다 — 머리말을 윗줄로 떼고 출생 문장만 아래 줄에 놓습니다.
+     머리말은 문장 끝(마침표)이나 '…은/는 이러하니라·이러하다' 꼴에서 자릅니다. */
+  const HEAD_TAIL = /(?:이러하(?:니라|다|되|므로|였|며|니|고|라)|다음과 같(?:으니라|다|으므로|으며|고))/;
+  const GEN_HAS = /낳|죽었|죽고|죽으|살았|살고|살았으며/;
+
+  function headSplit(text) {
+    const src = String(text || '');
+    if (!src) return null;
+    const m = blankTokens(src);          // 원어·난외주 토큰은 빈칸 — 자리는 그대로
+    let cut = -1;
+
+    /* ① 문장 끝(마침표·물음표) 뒤 — 표준새번역·새한글처럼 문장부호가 있는 역본 */
+    SENT.lastIndex = 0;
+    const ms = SENT.exec(m);
+    if (ms && ms.index > 0 && ms.index <= 44) cut = ms.index;
+
+    /* ② '셈의 족보는 이러하니라' — 문장부호가 없는 개역개정·개역한글·국한문·원어 */
+    if (cut < 0) {
+      const mh = HEAD_TAIL.exec(m);
+      if (mh && mh.index > 0 && mh.index <= 38) {
+        let k = mh.index + mh[0].length;
+        while (k < src.length && (m[k] === ' ' || m[k] === '\u0003')) k++;
+        cut = k;
+      }
+    }
+    if (cut <= 0 || cut >= src.length) return null;
+
+    const head = src.slice(0, cut).trim();
+    const rest = cleanSeg(src.slice(cut));
+    if (!head || !rest) return null;
+    if (head.length > 44) return null;
+    if (GEN_HAS.test(head)) return null;              // 머리말이 아니라 족보 문장이면 그대로
+    if (!GEN_HAS.test(rest)) return null;             // 아래 문장에 출생·향수 표지가 없으면 나누지 않음
+    return { head: head, rest: rest };
+  }
+
   function split(text, mode) {
-    if (mode === 'block') return [{ t: text, lv: 0, fs: fieldsOf(text, mode) || undefined }];
+    if (mode === 'block') {
+      const hs = headSplit(text);
+      const lines = hs ? [{ t: hs.head, lv: 0 }, { t: hs.rest, lv: 0 }]
+        : [{ t: text, lv: 0 }];
+      for (const s of lines) s.fs = fieldsOf(s.t, mode) || undefined;
+      return lines;
+    }
     const cuts = cutsFor(text, mode);
     const parts = [];
     let last = 0, lv = 0;
@@ -495,7 +541,11 @@
       for (; i < items.length; i++) {
         const it = items[i];
         if (!cur || isStart(it)) { cur = { lines: [] }; out.units.push(cur); }
-        cur.lines.push({ n: it.n, t: it.t, lv: cur.lines.length ? 1 : 0, fs: fieldsOf(it.t, 'block') || undefined });
+        /* 한 절이 머리말 + 출생 문장으로 되어 있으면 두 줄로 (v1.11.18) */
+        const segs = split(it.t, 'block');
+        for (const s of segs) {
+          cur.lines.push({ n: it.n, t: s.t, lv: cur.lines.length ? 1 : 0, fs: s.fs });
+        }
       }
       return layout(out);
     }

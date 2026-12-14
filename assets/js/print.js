@@ -41,8 +41,15 @@
   const CFG0 = {
     bookId: '', mode: 'single', paper: 'a4', noteStyle: 'line', noteRatio: 35,
     noteSide: 'right', color: 'color', fns: true, range: 'book',
-    from: 1, to: 1, size: 0
+    from: 1, to: 1, size: 0,
+    /* 출력 글씨 (v1.11.18) — 읽기 설정의 「출력 / PDF」에서도 바꿉니다 */
+    weight: 400,          // 300 얇게 · 400 보통 · 600 두껍게
+    ink: 'normal'         // soft 흐리게 · normal 보통 · deep 진하게
   };
+
+  const WEIGHT = [300, 400, 600];
+  const INK = { soft: '흐리게', normal: '보통', deep: '진하게' };
+  const WEIGHT_LABEL = { 300: '얇게', 400: '보통', 600: '두껍게' };
 
   const st = {
     cfg: Object.assign({}, CFG0),
@@ -79,6 +86,8 @@
     st.cfg.color = st.cfg.color === 'mono' ? 'mono' : 'color';
     st.cfg.noteSide = st.cfg.noteSide === 'left' ? 'left' : 'right';
     if (['book', 'current', 'range'].indexOf(st.cfg.range) < 0) st.cfg.range = 'book';
+    st.cfg.weight = WEIGHT.indexOf(Number(st.cfg.weight)) >= 0 ? Number(st.cfg.weight) : 400;
+    st.cfg.ink = INK[st.cfg.ink] ? st.cfg.ink : 'normal';
   }
 
   function saveCfg() {
@@ -121,6 +130,17 @@
   function applyPrintFont(el) {
     el.style.setProperty('--fam', famCss());
     el.style.setProperty('--fam-name', nameCss());
+    applyType(el);
+  }
+
+  /* 출력 글씨 — 크기(--fs)는 쪽을 만들 때 따로 넣고, 두께·진하기는
+     같은 스타일 값을 미리보기·인쇄 두 자리에 같이 넣습니다. */
+  function applyType(el) {
+    const w = Number(st.cfg.weight) || 400;
+    el.style.setProperty('--print-w', w);
+    el.style.setProperty('--fw', w);        // 족보 줄(.gen-l)의 굵기
+    el.style.setProperty('--fw-dq', w);     // 대화 블록(.dq)의 굵기
+    el.setAttribute('data-ink', st.cfg.ink || 'normal');
   }
 
   function metaOf(id) {
@@ -833,10 +853,21 @@
                 '<button type="button" data-v="left">왼쪽</button>' +
               '</div>' +
             '</div>' +
+          '</div>' +
+          '<div class="fl-group">' +
+            '<h3>글씨 <span>크기 · 두께 · 진하기</span></h3>' +
             '<div class="fl-field">' +
-              '<div class="fl-rowval"><span class="lab" style="margin:0">본문 글자</span>' +
+              '<div class="fl-rowval"><span class="lab" style="margin:0">글자 크기</span>' +
                 '<b id="flSizeVal">10.4pt</b></div>' +
               '<input class="fl-slider" type="range" id="flSize" min="7.5" max="13" step="0.2" aria-label="본문 글자 크기">' +
+            '</div>' +
+            '<div class="fl-field">' +
+              '<span class="lab">글자 두께</span>' +
+              '<div class="fl-chips" id="flWeight"></div>' +
+            '</div>' +
+            '<div class="fl-field">' +
+              '<span class="lab">글자 진하기</span>' +
+              '<div class="fl-chips" id="flInk"></div>' +
             '</div>' +
           '</div>' +
           '<div class="fl-group">' +
@@ -892,6 +923,8 @@
     dom.sideField = el.querySelector('#flSideField');
     dom.size = el.querySelector('#flSize');
     dom.sizeVal = el.querySelector('#flSizeVal');
+    dom.weight = el.querySelector('#flWeight');
+    dom.ink = el.querySelector('#flInk');
     dom.color = el.querySelector('#flColor');
     dom.fns = el.querySelector('#flFns');
     dom.make = el.querySelector('#flMake');
@@ -989,6 +1022,21 @@
     });
     dom.size.addEventListener('change', () => { saveCfg(); relayoutSoon(60); });
 
+    /* 글자 두께 · 진하기 (v1.11.18) */
+    dom.weight.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-v]');
+      if (!b || Number(b.dataset.v) === st.cfg.weight) return;
+      st.cfg.weight = Number(b.dataset.v);
+      saveCfg(); syncControls(); relayout();
+    });
+
+    dom.ink.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-v]');
+      if (!b || b.dataset.v === st.cfg.ink) return;
+      st.cfg.ink = b.dataset.v;
+      saveCfg(); syncControls(); relayout();
+    });
+
     window.addEventListener('resize', () => { if (isOpen()) fit(); });
     window.addEventListener('beforeprint', () => { if (isOpen()) preparePrint(); });
     window.addEventListener('afterprint', restorePrint);
@@ -1045,6 +1093,8 @@
     const fs = Number(c.size) > 0 ? Number(c.size) : PAPER[c.paper].fs;
     dom.size.value = fs;
     dom.sizeVal.textContent = fs.toFixed(1) + 'pt';
+    dom.weight.innerHTML = chips(WEIGHT.map((w) => [w, WEIGHT_LABEL[w]]), c.weight);
+    dom.ink.innerHTML = chips(Object.keys(INK).map((k) => [k, INK[k]]), c.ink);
   }
 
   function isOpen() { return !!(dom.modal && dom.modal.classList.contains('on')); }
@@ -1084,6 +1134,24 @@
     restorePrint();
   }
 
+  /* ---------- 읽기 설정의 「출력 / PDF」에서 쓰는 문 ----------
+     설정 화면이 출력 시트를 열지 않고도 글씨 값을 읽고 바꿀 수 있게 합니다. */
+  function readCfg() {
+    if (!isOpen()) loadCfg();          // 시트가 열려 있으면 지금 값그대로
+    return Object.assign({}, st.cfg);
+  }
+
+  function writeCfg(patch) {
+    if (!isOpen()) loadCfg();
+    Object.keys(patch || {}).forEach((k) => { if (k in CFG0) st.cfg[k] = patch[k]; });
+    if (WEIGHT.indexOf(Number(st.cfg.weight)) < 0) st.cfg.weight = 400;
+    if (!INK[st.cfg.ink]) st.cfg.ink = 'normal';
+    st.cfg.size = Math.max(0, Math.min(13, Number(st.cfg.size) || 0));
+    saveCfg();
+    if (isOpen()) { syncControls(); relayout(); }
+    return Object.assign({}, st.cfg);
+  }
+
   global.FLPrint = {
     open: open,
     close: close,
@@ -1091,6 +1159,8 @@
     preparePrint: preparePrint,
     restorePrint: restorePrint,
     print: doPrint,
+    getCfg: readCfg,
+    setCfg: writeCfg,
     state: function () {
       return {
         open: isOpen(),

@@ -329,6 +329,20 @@
      예수님·하나님의 대화는 '…라 하였느니라'처럼 안에 든 인용(사 6:9~10 · 마 13:14~15)의
      끝에서 닫히지 않고, 그 말씀 자체가 끝나는 '…하시니라'에서 닫혀야 합니다. */
   const AUTO_TERM_HONOR = /^(하시|하셨)/;
+  /* 인용 속 인용의 끝 (v1.11.18)
+     창 3:3 '…너희가 죽을까 하노라 하셨느니라'에서 '하노라'는 여자가 하나님의 말씀을
+     옮긴 1인칭 종결어미이고, 발화를 닫는 인용 종결구는 그 뒤의 '하셨느니라'입니다.
+     종결구 후보 바로 뒤에 말을 전하는 동사(하시·하셨·하였·한다·하더)가 이어지면
+     그 후보는 대화의 끝이 아니라 «인용 속 인용»의 끝이므로 넘깁니다. */
+  const AUTO_SPEECH_NEXT = /^(?:하시|하셨|하였|한다|하더|하신)/;
+  function wordAfter(mask, i) {
+    let k = i;
+    while (k < mask.length && (mask[k] === ' ' || mask[k] === '\u0003')) k++;
+    const s = k;
+    while (k < mask.length && mask[k] !== ' ' && mask[k] !== '\u0003') k++;
+    return mask.slice(s, k);
+  }
+
   function autoClose(text, mask, from, honorOnly) {
     let at = text.length, closed = false;
     AUTO_TERM_RE.lastIndex = from;
@@ -338,6 +352,8 @@
       if (!isWordEdge(mask, m.index + m[0].length)) continue;       // '하나' + '님' 같은 낱말 조각
       if (honorOnly && !AUTO_TERM_HONOR.test(m[0])) continue;       // 인용 속 낱말의 끝
       if (!AUTO_FINAL.test(wordBefore(mask, m.index))) continue;
+      // '…하노라 하셨느니라' — 뒤에 말을 전하는 동사가 이어지면 인용 속 인용의 끝입니다
+      if (AUTO_SPEECH_NEXT.test(wordAfter(mask, m.index + m[0].length))) continue;
       at = m.index; closed = true; break;
     }
     return { at: at, closed: closed };
