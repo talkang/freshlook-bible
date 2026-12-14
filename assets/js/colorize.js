@@ -59,6 +59,15 @@
                '이나|이여|이오|이시|이에|란|라|며|니|여|요|나|이|가|은|는|을|를|과|와|의|에|도|만|로|아(?![가-힣])|께|께서';
   const TAIL_RE = '(?=(?:' + TAIL + ')|[^가-힣]|$)';
 
+  /* 탈님이 정한 낱말 뒤에 붙는 꼴 — 조사뿐 아니라 '더라'·'였더라' 같은 서술 어미도 붙습니다
+     (개역개정 창 2:14 「유브라데더라」·창 4:22 「나아마였더라」에서 사전 규칙이 통째로 빗나가
+      색이 바뀌지 않던 자리, v1.11.19). 사전(지명·인명) 규칙의 TAIL 은 그대로 두고
+     사용자가 정한 낱말에만 이 넓은 꼬리를 봅니다 — 사용자가 고른 낱말은 그 자리에서
+     반드시 칠해져야 하기 때문입니다. */
+  const USER_TAIL = TAIL + '|이었|였|이더라|더라|하다|하였다|한다|했다|하니|하여|하고|해서|되|되어|된|' +
+                          '된다|되었다|보니|보다|처럼|마다|조차|밖에|이라고|이라는|이라고는';
+  const USER_TAIL_RE = '(?=(?:' + USER_TAIL + ')|[^가-힣]|$)';
+
   /* 낱말 첫머리에서만 지명을 잡습니다 (v1.11.4).
      경계 검사가 없던 동안 '나가사'→'가사', '데오빌로'→'오빌', '하나인'→'나인',
      '엘가나'→'가나'처럼 다른 낱말 안쪽의 지명이 128건 넘게 칠해졌습니다. */
@@ -335,6 +344,14 @@
      — 조사를 떼거나 '들'을 붙이지 않고, 사용자가 고른 글자 그대로 찾습니다. */
   function isPhraseWord(w) { return /[\s\u00b7]/.test(w) || String(w).length > 14; }
 
+  /* 낱말 하나의 찾기 규칙 — 낱말 첫머리와 뒤에 붙는 꼬리(USER_TAIL)까지 봅니다 */
+  function altSrc(w) {
+    const s = String(w);
+    const head = /^[가-힣]/.test(s) ? '(?<![가-힣])' : '';
+    const tail = isPhraseWord(s) ? '' : ('(?:들)?' + USER_TAIL_RE);
+    return head + escRe(s) + tail;
+  }
+
   /* 단어 묶음 하나를 정규식 + 분류표로 만듭니다 (긴 단어가 이깁니다)
      '제자'처럼 복사 접사가 붙는 낱말도 잡히도록 낱말 뒤 '들' 하나까지 같이 봅니다
      (색은 붙기 전 낱말까지만 칠하고 '들'은 글자 그대로 둠)
@@ -345,12 +362,7 @@
     const items = list.filter(e => e && e.w);
     if (!items.length) return sel;
     items.sort((a, b) => b.w.length - a.w.length);
-    const alts = items.map(e => {
-      const w = String(e.w);
-      const head = /^[가-힣]/.test(w) ? '(?<![가-힣])' : '';
-      const tail = isPhraseWord(w) ? '' : ('(?:들)?' + TAIL_RE);
-      return head + escRe(w) + tail;
-    });
+    const alts = items.map(e => altSrc(e.w));
     try {
       sel.re = new RegExp(alts.map(a => '(' + a + ')').join('|'), 'g');
     } catch (e) { sel.re = null; }
@@ -393,7 +405,11 @@
     return c;
   }
 
-  /* 한 범위의 사용자 단어·구절을 칠합니다 — 이미 칠한 자리(더 좁은 범위)는 건드리지 않습니다 */
+  /* 한 범위의 사용자 단어·구절을 칠합니다 — 이미 칠한 자리(더 좁은 범위)는 건드리지 않습니다
+     (1) 넓은 것(긴 단어·구절)부터 한 번 다 칠하고
+     (2) 그 다음 이미 칠한 자리 안쪽을 더 좁은 사용자 낱말로 한 번 더 훑어 갈라 넣습니다 (v1.11.19)
+         — 한 번 훑기만 하면 긴 구절을 먼저 찾은 뒤 그 안의 짧은 낱말 자리를 다시 보지 못해,
+           긴 구절 규칙이 짧은 낱말 규칙을 통째로 덮어 버렸습니다. */
   function userMarks(raw, sel, marks) {
     if (!sel || !sel.re) return;
     sel.re.lastIndex = 0;
@@ -407,6 +423,44 @@
       if (s === e) continue;
       if (overlaps(marks, s, e)) continue;
       marks.push({ s, e, cls: sel.cls[w] === 'plain' ? '__plain' : sel.cls[w] });
+    }
+    /* 두 번째 훑기 — 이미 칠한 넓은 자리 안쪽의 더 좁은 낱말.
+       안쪽 낱말을 모은 뒤, 넓은 표시를 그 좌우로 갈라 끼워 넣어 표시가 서로 겹치지 않게 합니다. */
+    const wide = marks.slice();
+    const inner = [];
+    for (const m of wide) {
+      const span = m.e - m.s;
+      for (const w of sel.words) {
+        if (!sel.cls[w] || w.length >= span) continue;
+        const cls = sel.cls[w] === 'plain' ? '__plain' : sel.cls[w];
+        if (cls === m.cls) continue;
+        const re = new RegExp(altSrc(w), 'g');
+        re.lastIndex = m.s;
+        let mm;
+        while ((mm = re.exec(raw))) {
+          const s = mm.index, e = s + w.length;
+          if (s >= m.e) break;
+          if (e > m.e) continue;                       // 자리 밖으로 걸치면 보지 않습니다
+          if (overlapsExcept(marks, s, e, m)) continue;   // 지금 갈라 넣을 넓은 표시 자신은 빼고
+          if (inner.some(x => s < x.e && e > x.s)) continue;
+          inner.push({ s: s, e: e, cls: cls, box: m });
+        }
+      }
+    }
+    for (const m of wide) {
+      const list = inner.filter(c => c.box === m).sort((a, b) => a.s - b.s);
+      if (!list.length) continue;
+      const parts = [];
+      let pos = m.s;
+      for (const c of list) {
+        if (c.s < pos) continue;                      // 앞 낱말과 겹치면 버립니다
+        if (c.s > pos) parts.push({ s: pos, e: c.s, cls: m.cls });
+        parts.push({ s: c.s, e: c.e, cls: c.cls });
+        pos = c.e;
+      }
+      if (pos < m.e) parts.push({ s: pos, e: m.e, cls: m.cls });
+      const i = marks.indexOf(m);
+      if (i >= 0) marks.splice(i, 1, ...parts);
     }
   }
 
@@ -427,6 +481,15 @@
   function overlaps(marks, s, e) {
     for (let i = 0; i < marks.length; i++) {
       const m = marks[i];
+      if (s < m.e && e > m.s) return true;
+    }
+    return false;
+  }
+  /* 한 표시(skip)는 빼고 겹치는지 — 넓은 표시 안쪽에 좁은 낱말을 끼울 때 씁니다 */
+  function overlapsExcept(marks, s, e, skip) {
+    for (let i = 0; i < marks.length; i++) {
+      const m = marks[i];
+      if (m === skip) continue;
       if (s < m.e && e > m.s) return true;
     }
     return false;

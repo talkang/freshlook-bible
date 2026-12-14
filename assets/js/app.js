@@ -1843,13 +1843,62 @@
     box.innerHTML = html || '<div class="empty">아직 정한 단어가 없습니다 — 위에 단어를 넣고 분류와 장·절을 골라 「추가」를 누르면 본문에 바로 칠해집니다</div>';
   }
 
-  /* 사전을 바꾸면 지금 화면을 다시 그립니다 (비교 보기 포함) */
+  /* 사전을 바꾸면 지금 화면을 다시 그립니다 (비교 보기 포함)
+     v1.11.19 — 다시 그리기 전에 읽던 절과 화면 위 자리를 잡아 두었다가, 그린 뒤 같은 자리로
+     되돌립니다. 예전에는 그냥 go()를 불러, 한 권 이어 읽기에서는 앞장들이 DOM에서 빠져나간
+     만큼 스크롤이 문서 끝(그 장의 마지막 절)으로 밀렸고, 한 장씩 보기에서도 화면이 짧아지면
+     같은 일이 생겼습니다. */
   function dictRerender() {
     if (!S.index || !S.index.books || !S.index.books.length) return;
-    try { go(S.bookId, S.chap, { keepScroll: true, quiet: true }); } catch (e) {}
-    if (sheetOpen && $('#sheet-verse').classList.contains('on') && VS.tab === 'dict') {
-      setTimeout(() => { try { renderVerseTab(); } catch (e) {} }, 60);
+    const anchor = scrollAnchorTake();
+    let p = null;
+    try { p = go(S.bookId, S.chap, { keepScroll: true, quiet: true }); } catch (e) { p = null; }
+    Promise.resolve(p).then(() => {
+      scrollAnchorBack(anchor);
+      /* 이어 읽기에서는 그린 뒤 다음 장이 붙으므로, 줄이 잡힌 다음 한 번 더 맞춥니다 */
+      if (S.contActive) setTimeout(() => scrollAnchorBack(anchor), 220);
+      if (sheetOpen && $('#sheet-verse').classList.contains('on') && VS.tab === 'dict') {
+        setTimeout(() => { try { renderVerseTab(); } catch (e) {} }, 60);
+      }
+    }).catch(() => {});
+  }
+
+  /* ---------------- 다시 그린 뒤 읽던 자리 지키기 (v1.11.19) ----------------
+     화면 위(상단 바 바로 아래)에 처음 걸린 절을 기억해 두고, 새로 그린 화면에서
+     같은 절이 같은 높이에 오도록 스크롤을 맞춥니다. 절을 찾지 못하면 픽셀 자리로 돌립니다. */
+  function scrollAnchorTake() {
+    const box = $('#chapter');
+    if (!box) return null;
+    const hit = foldPickIn(box, foldTopY(), window.innerHeight);
+    const a = { y: window.scrollY, bk: S.bookId, ch: S.chap, v: 0, off: 0, ok: false };
+    if (hit && hit.el) {
+      const el = hit.el;
+      const n = Number(el.dataset && el.dataset.v);
+      const sec = el.closest ? el.closest('.cont-chap') : null;
+      if (n) {
+        a.v = n;
+        a.bk = (sec && sec.dataset.bk) ? sec.dataset.bk : S.bookId;
+        a.ch = (sec && sec.dataset.ch) ? +sec.dataset.ch : S.chap;
+        a.off = hit.off;
+        a.ok = true;
+      }
     }
+    return a;
+  }
+  function scrollAnchorBack(a) {
+    if (!a) return;
+    let el = null;
+    if (a.ok) el = verseElBy(a.bk, a.ch, a.v);
+    if (el && el.isConnected) {
+      const d = Math.round((el.getBoundingClientRect().top - foldTopY()) - a.off);
+      if (d) { try { window.scrollTo(0, Math.max(0, window.scrollY + d)); } catch (e) {} }
+    } else {
+      const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const y = Math.min(a.y, max);
+      if (Math.abs(y - window.scrollY) > 2) { try { window.scrollTo(0, y); } catch (e) {} }
+    }
+    savePos();
+    foldRemember();
   }
 
   function setAdmin(on, quiet) {

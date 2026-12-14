@@ -133,7 +133,7 @@
 
   /* --- 글꼴 (v1.10.0) -------------------------------------------------
      --fam       지금 고른 본문 글꼴 — html[data-font] 가 바꿉니다
-     --fam-name  인명·지명 글꼴 — 표준(혼합)일 때만 고딕
+     --fam-name  인명 글꼴 — 표준(혼합)일 때만 고딕
      --ui        화면 글자(라벨·버튼) — 늘 고딕
      --fw …      글자 굵기 3단 — html[data-fw] 가 바꿉니다 */
   --fam-serif: "Noto Serif KR", "Nanum Myeongjo", "Noto Serif CJK KR",
@@ -156,7 +156,7 @@
   --fw-head2: 420;    /* 작은 소제목 */
 }
 
-/* ---------- 한글 글꼴 — 표준(혼합)은 본문 명조 + 인명·지명 고딕 ---------- */
+/* ---------- 한글 글꼴 — 표준(혼합)은 본문 명조 + 인명 고딕 ---------- */
 html[data-font="mixed"]{--fam:var(--fam-serif);--fam-name:var(--fam-gothic)}
 html[data-font="serif"]{--fam:var(--fam-serif);--fam-name:var(--fam-serif)}
 html[data-font="sans"]{--fam:var(--fam-gothic);--fam-name:var(--fam-gothic)}
@@ -866,8 +866,10 @@ html[data-headfont="1"] .h3{font-family:var(--fam-gothic)}
 }
 .fn:active{background:var(--fn-hover)}
 
-/* 색상 — 8색 강조 글씨는 본문보다 한 단계 두껍게(3번 안).
-   사람·땅 이름은 표준(혼합)에서 고딕으로, 다른 글꼴에서는 굵기로만 도드라지게 합니다. */
+/* 색상 — 색만 바뀝니다. 글꼴·굵기는 그 자리의 본문(명조·대화 글씨)을 그대로 따릅니다 (v1.11.19)
+   사람 이름(인명)만 표준(혼합)에서 고딕으로 도드라집니다.
+   (이전에는 지명·하나님·화자 등에도 고딕과 한 단계 두꺼운 굵기를 주어, 대화 속
+    창 3:13·4:6 같은 자리가 색이 아니라 '고딕 볼드'로 바뀌어 보였습니다.) */
 .c-god{color:var(--c-god)}
 .c-jesus{color:var(--c-jesus)}
 .c-spirit{color:var(--c-spirit)}
@@ -878,29 +880,16 @@ html[data-headfont="1"] .h3{font-family:var(--fam-gothic)}
 .c-listener{color:var(--c-listener)}
 .c-angel{color:var(--c-angel)}
 /* 인명 — 색은 본문색 그대로. 8색 코드의 약속을 건드리지 않고 글꼴·굵기만 도드라집니다. */
-.c-name{color:inherit}
+.c-name{color:inherit;font-family:var(--fam-name,var(--fam));font-weight:var(--fw-emph,600);letter-spacing:0}
 /* 색·고딕 해제 — 잘못 칠해진 자리를 보통 글씨로 되돌립니다. 부모 대화 블록
    (.dq.dw·.dq.jw·.dq.aw·.dq.sq)이 물려주는 색까지 걷어 내야 하므로 자기 색을 갖습니다 (v1.11.17) */
 .plain{color:var(--ink);font-weight:inherit;font-family:var(--fam);font-style:normal}
-.c-god,.c-jesus,.c-spirit,.c-angel,.c-place,.c-age,.c-dur,.c-speaker,.c-listener,.c-name{
-  font-weight:var(--fw-emph,600);
-}
-.c-god,.c-jesus,.c-spirit,.c-angel,.c-place,.c-speaker,.c-listener,.c-name{
-  font-family:var(--fam-name,var(--fam));letter-spacing:0;
-}
-/* 인명·지명 강조를 끄면 사람·땅 이름은 본문 굵기로 돌아갑니다 (고딕은 그대로) */
-html[data-nameemph="0"] .c-god,
-html[data-nameemph="0"] .c-jesus,
-html[data-nameemph="0"] .c-spirit,
-html[data-nameemph="0"] .c-angel,
-html[data-nameemph="0"] .c-place,
-html[data-nameemph="0"] .c-speaker,
-html[data-nameemph="0"] .c-listener,
+/* 인명 강조를 끄면 사람 이름은 본문 굵기로 돌아갑니다 (고딕은 그대로) */
 html[data-nameemph="0"] .c-name{font-weight:var(--fw,450)}
 
-/* ---------- 색상 모드 : 흑백·핵심에서도 인명·지명은 고딕·굵기 그대로 ----------
+/* ---------- 색상 모드 : 흑백·핵심에서도 인명은 고딕·굵기 그대로 ----------
    span 은 늘 만들고 색만 본문색으로 돌립니다. 그래서 표준(혼합) 글꼴을 쓰면
-   어떤 모드로 읽어도 사람·땅 이름은 고딕으로 구분됩니다. */
+   어떤 모드로 읽어도 사람 이름은 고딕으로 구분됩니다. */
 html[data-mode="plain"] .c-god,
 html[data-mode="plain"] .c-jesus,
 html[data-mode="plain"] .c-spirit,
