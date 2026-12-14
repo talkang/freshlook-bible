@@ -1039,6 +1039,9 @@ html[data-mode="essential"] .c-name{color:inherit}
 
 /* 설정 */
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--line-soft)}
+/* 오른쪽 조절 단추(세그먼트)는 긴 설명 글에도 좁아져 잘리지 않게 (v1.11.10) */
+.row>.seg,.row>.stepper{flex:0 0 auto}
+.row>div:first-child{min-width:0}
 .row:last-child{border-bottom:0}
 .row .lab{font-size:13px;color:var(--ink-2)}
 .row .hint{font-size:10.5px;color:var(--ink-faint);margin-top:3px;line-height:1.5}
