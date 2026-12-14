@@ -1590,6 +1590,9 @@
     { v: 'c-angel', n: '천사', d: '금색' },
     { v: 'c-speaker', n: '화자', d: '파랑' },
     { v: 'c-listener', n: '청자', d: '하늘' },
+    /* v1.11.17 — 때·수의 두 색(나이·기간)까지 사전·팝업에서 고를 수 있게 더했습니다 */
+    { v: 'c-age', n: '나이', d: '살·세' },
+    { v: 'c-dur', n: '기간', d: '해·달·날' },
     { v: 'plain', n: '색·고딕 해제', d: '보통 글씨' }
   ];
   const DICT = { admin: 0, map: {}, memo: {}, refs: [], taps: 0, tapT: 0, sel: '', scopeAuto: true };
@@ -1749,12 +1752,24 @@
 
   /* 단어 넣기·빼기 — 같은 자리(같은 범위·같은 분류)를 다시 고르면 취소(빼기)입니다.
      ref: { b, ch, v, scope } — scope 는 'verse'(그 절) · 'chap'(그 장) · 'all'(성경 전체).
-     ref 가 없거나 비면 성경 전체입니다. */
+     ref 가 없거나 비면 성경 전체입니다.
+     v1.11.17 — 선택 범위로 고른 여러 낱말·문장 구절도 넣을 수 있습니다(공백이 있으면 구절로 봅니다). */
+  const DICT_WORD_MAX = 14;
+  const DICT_PHRASE_MAX = 200;
   function dictSet(word, cls, ref) {
-    let w = String(word || '').trim();
-    w = w.replace(/^[\s,.;:!?'"“”‘’·()\[\]]+/, '').replace(/[\s,.;:!?'"“”‘’·()\[\]]+$/, '');
+    let w = String(word || '').replace(/\s+/g, ' ').trim();
+    const phrase = /[\s\u00b7]/.test(w) || w.length > DICT_WORD_MAX;
+    if (phrase) {
+      /* 구절은 고른 글자 그대로 — 앞뒤 따옴표·공백만 걷어 냅니다(문장부호는 그대로 둡니다) */
+      w = w.replace(/^[\s"'“”‘’·,;:()\[\]]+/, '').replace(/["'“”‘’\s·,;:()\[\]]+$/, '');
+    } else {
+      w = w.replace(/^[\s,.;:!?'"“”‘’·()\[\]]+/, '').replace(/[\s,.;:!?'"“”‘’·()\[\]]+$/, '');
+    }
     if (!w) { toast('단어를 입력해 주십시오'); return false; }
-    if (w.length > 14) { toast('14자까지 넣을 수 있습니다'); return false; }
+    if (w.length > (phrase ? DICT_PHRASE_MAX : DICT_WORD_MAX)) {
+      toast((phrase ? DICT_PHRASE_MAX : DICT_WORD_MAX) + '자까지 넣을 수 있습니다');
+      return false;
+    }
     if (!cls) cls = 'c-name';
     const scope = (ref && ref.scope) || 'all';
     const b = (ref && ref.b) ? p2(ref.b) : '';
@@ -1843,6 +1858,7 @@
     const row = $('#row-dict');
     if (row) row.hidden = !on;
     document.documentElement.setAttribute('data-admin', on ? '1' : '0');
+    if (!on) lpSelBtnHide();
     /* 절 정보 시트의 「✏️ 단어 색」 탭 — 관리자 모드에서만 보입니다 */
     const tab = document.querySelector('#verseTabs button[data-vtab="dict"]');
     if (tab) tab.hidden = !on || !VS.vn;
@@ -2127,7 +2143,10 @@
      · 누른 채로 9px 넘게 움직이면(스크롤) 취소합니다. */
   const LP_HOLD = 470;
   const LP_SLOP = 9;
-  const LP = { t: 0, x: 0, y: 0, box: null, swallow: 0 };
+  const LP = { t: 0, x: 0, y: 0, box: null, swallow: 0, phrase: false };
+  /* 선택 범위 (v1.11.17) — 본문에서 글자를 골라 둔 채로 길게 누르거나
+     「✏️ 선택 범위 색 수정」 단추를 누르면 고른 구절 전체가 팝업에 들어갑니다. */
+  const LP_SEL_MAX = 200;
 
   /* 낱말로 볼 글자 — 한글·영문·숫자. 문장부호·따옴표에서 끊깁니다 */
   function lpIsWordCh(c) { return !!c && /[0-9A-Za-z가-힣]/.test(c); }
@@ -2238,33 +2257,43 @@
     if (LP.t) { clearTimeout(LP.t); LP.t = 0; }
   }
 
-  /* 팝업 — 채워진 낱말·책장절 + 9개 분류 */
-  function lpPaintPicks(word, ref) {
+  /* 팝업 — 채워진 낱말·책장절 + 모든 지정색(11개 분류) */
+  function lpPaintPicks(word, ref, phrase) {
     const box = $('#lpPicks');
     if (!box) return;
-    const cur = dictClassOf(word, ref);
+    let cur = dictClassOf(word, ref);
+    /* 고른 구절은 규칙으로 추측하지 않고, 이 자리에 이미 정해 둔 분류만 표시합니다 */
+    if (phrase) {
+      const loc = dictLocalEntry(word, ref);
+      cur = loc ? loc.c : (DICT.map[word] || '');
+    }
     box.innerHTML = DICT_CLS.map(c =>
       '<button type="button" class="lp-pk' + (cur === c.v ? ' on' : '') + '" data-lp="' + c.v +
       '" aria-pressed="' + (cur === c.v ? 'true' : 'false') + '"><b class="' + c.v + '">' + c.n +
       '</b><em>' + c.d + '</em></button>').join('');
   }
 
-  function openLpSheet(raw, word, ref) {
-    LP.raw = raw; LP.ref = ref;
+  function openLpSheet(raw, word, ref, opts) {
+    opts = opts || {};
+    LP.raw = raw; LP.ref = ref; LP.phrase = !!opts.phrase;
     const wIn = $('#lpWord');
     const rIn = $('#lpRef');
     const sc = $('#lpScope');
     if (wIn) wIn.value = word;
     if (rIn) rIn.value = dictRefLabel(ref);
     if (sc) { sc.disabled = false; sc.value = ref.v ? 'verse' : 'chap'; }
-    lpPaintPicks(word, ref);
+    lpPaintPicks(word, ref, LP.phrase);
     const rawEl = $('#lpRaw');
-    if (rawEl) rawEl.textContent = (word !== raw)
-      ? '길게 누른 말 「' + raw + '」 에서 조사를 떼었습니다'
-      : '길게 누른 말 「' + raw + '」 그대로입니다';
+    if (rawEl) rawEl.textContent = LP.phrase
+      ? '선택한 구절 ' + word.length + '자를 그대로 넣었습니다' + (opts.trunc ? ' (앞 ' + LP_SEL_MAX + '자만)' : '') +
+        (opts.narrowed ? ' · 여러 곳에 걸쳐 골라 가장 길게 고른 대화·문장 한 곳만 넣었습니다' : '') +
+        ' — 분류를 누르면 이 구절 전체가 그 색으로 바뀝니다'
+      : ((word !== raw)
+        ? '길게 누른 말 「' + raw + '」 에서 조사를 떼었습니다'
+        : '길게 누른 말 「' + raw + '」 그대로입니다');
     const back = $('#lpRawBack');
     if (back) {
-      back.hidden = (word === raw);
+      back.hidden = LP.phrase || (word === raw);
       back.textContent = '「' + raw + '」 그대로';
     }
     const wh = $('#lpSub');
@@ -2285,6 +2314,19 @@
   async function lpFire(x, y, box) {
     if (!DICT.admin) return;
     if (!box || !box.isConnected) return;
+    /* 이미 글자를 골라 둔 상태라면 — 고른 구절 전체를 팝업에 넣습니다 (v1.11.17) */
+    const seld = lpSelInfo();
+    if (seld && seld.text.length > 1) {
+      document.documentElement.classList.add('lp-hold');
+      setTimeout(() => document.documentElement.classList.remove('lp-hold'), 900);
+      LP.swallow = Date.now();
+      const rb = seld.rect;
+      if (rb && rb.top > window.innerHeight * 0.28) {
+        try { window.scrollBy(0, rb.top - window.innerHeight * 0.18); } catch (e) {}
+      }
+      lpOpenSel(seld);
+      return;
+    }
     const c = lpCaret(x, y);
     if (!c || !box.contains(c.node)) return;
     const at = lpWordAt(c.node, c.off);
@@ -2317,6 +2359,16 @@
       const box = lpBoxOf(e.target);
       if (!box) return;
       lpCancel();
+      /* 이미 골라 둔 글자 위에서 누르면 — 팝업은 손을 떼도 / 길게 눌러도 열리도록 두고,
+         여기서 타이머를 걸면 선택 손잡이를 끄는 동안 팝업이 끼어들므로 거둡니다 */
+      try {
+        const s = window.getSelection();
+        LP.hadSel = !!(s && !s.isCollapsed && $('#chapter') && $('#chapter').contains(s.anchorNode));
+        if (LP.hadSel) {
+          LP.x = e.clientX; LP.y = e.clientY; LP.box = box;
+          return;
+        }
+      } catch (err) { LP.hadSel = false; }
       LP.x = e.clientX; LP.y = e.clientY; LP.box = box;
       LP.t = setTimeout(() => { LP.t = 0; lpFire(LP.x, LP.y, LP.box); }, LP_HOLD);
     }, { passive: true });
@@ -2331,11 +2383,21 @@
     window.addEventListener('scroll', lpCancel, { passive: true, capture: true });
 
     /* 관리자 모드에서 길게 누르면 모바일 브라우저의 기본 메뉴(contextmenu)가
-       함께 뜨지 않게 막습니다 — 본문 낱말 위에서만입니다 */
+       함께 뜨지 않게 막습니다 — 본문 낱말 위에서만입니다.
+       이미 글자를 골라 둔 상태라면 그 구절 그대로 팝업을 열어, 선택 위 롱프레스도 받습니다 (v1.11.17) */
     document.addEventListener('contextmenu', (e) => {
       if (!DICT.admin) return;
       if (!lpBoxOf(e.target)) return;
       e.preventDefault();
+      /* 이번에 누르기 전부터 골라 둔 범위가 있어야 「선택 뒤 길게 누르기」로 봅니다
+         (길게 누르기가 새로 만든 낱말 선택은 그대로 낱말 하나로 잡히도록) */
+      if (!LP.hadSel) return;
+      LP.hadSel = false;
+      const seld = lpSelInfo();
+      if (seld && seld.text.length > 1 && !sheetOpen) {
+        LP.swallow = Date.now();
+        lpOpenSel(seld);
+      }
     });
 
     /* 길게 누른 손을 떼며 생기는 클릭이 팝업을 닫지 않게 한 번만 삼킵니다 */
@@ -2362,11 +2424,11 @@
       back.hidden = true;
       const rawEl = $('#lpRaw');
       if (rawEl) rawEl.textContent = '길게 누른 말 「' + LP.raw + '」 그대로입니다';
-      if (LP.ref) lpPaintPicks(wIn ? wIn.value : '', LP.ref);
+      if (LP.ref) lpPaintPicks(wIn ? wIn.value : '', LP.ref, LP.phrase);
     };
     /* 입력칸에서 낱말을 고치면 지금 분류 표시도 따라 바뀝니다 */
     const wIn = $('#lpWord');
-    if (wIn) wIn.addEventListener('input', () => { if (LP.ref) lpPaintPicks(wIn.value, LP.ref); });
+    if (wIn) wIn.addEventListener('input', () => { if (LP.ref) lpPaintPicks(wIn.value, LP.ref, LP.phrase); });
     const rIn = $('#lpRef'), sc = $('#lpScope');
     if (rIn && sc) rIn.addEventListener('input', () => {
       const has = !!String(rIn.value || '').trim();
@@ -2378,6 +2440,162 @@
         sc.value = (p && !p.bad && p.v) ? 'verse' : 'chap';
       }
     });
+    bindSelRange();
+  }
+
+  /* ---------- 선택 범위 → 색 수정 (v1.11.17) ----------
+     모바일 브라우저는 선택 영역 위의 롱프레스를 자기 선택·메뉴로 가로채므로 두 길을 둡니다.
+       ① 선택 범위 위에서 길게 누르면(우리 타이머·contextmenu 둘 다) 팝업
+       ② 선택하면 화면에 뜨는 작은 단추 「✏️ 선택 범위 색 수정」 */
+  function lpSelText(r) {
+    let t = '';
+    try {
+      const d = document.createElement('div');
+      d.appendChild(r.cloneContents());
+      /* 절 번호·여백 번호는 글자 자리에 공백으로 바꿉니다(절을 건너뛰어도 낱말이 붙지 않게) */
+      d.querySelectorAll('sup.vn,.gutter').forEach(e => e.replaceWith(document.createTextNode(' ')));
+      d.querySelectorAll('.qm,.fn,.xr,.nb,.kb,.tp-banner,.era,.rail,.hdot').forEach(e => e.remove());
+      t = (d.textContent || '').replace(/\s+/g, ' ').trim();
+    } catch (e) { return ''; }
+    t = t.replace(/^[\s"'“”‘’·,;:]+/, '').replace(/[\s"'“”‘’·,;:]+$/, '');
+    return t;
+  }
+
+  /* 범위의 끝이 요소 자리일 때(절 번호 뒤·블록 끝) 그 자리의 글자 노드로 옮깁니다 */
+  function lpSelNode(node, off) {
+    if (node && node.nodeType === 3) return node;
+    if (!node || node.nodeType !== 1) return node;
+    const kids = node.childNodes;
+    if (!kids.length) return node;
+    const c = kids[Math.min(Math.max(0, off || 0), kids.length - 1)];
+    return c || node;
+  }
+
+  /* 고른 범위를 「한 번에 칠할 수 있는 덩어리」로 나눕니다 (v1.11.17)
+     색은 화면에서 서술 한 마디·대화 한 토막 단위로 칠해지므로, 여러 절이나 서술+대화에
+     걸쳐 고르면 한 구절로는 어디에도 맞지 않습니다. 그래서 고른 글자를 그 덩어리
+     (대화 블록 .dq, 그 밖은 절·시 줄·족보 칸)별로 모아, 가장 길게 고른 덩어리 하나를
+     팝업에 넣습니다 — 들어간 글자는 반드시 본문에서 칠해집니다.
+     돌려주는 것: [{ key, text, verse, node }] */
+  function lpSelGroups(r) {
+    const ch = $('#chapter');
+    if (!ch) return [];
+    const groups = [], order = Object.create(null);
+    const walk = document.createTreeWalker(ch, NodeFilter.SHOW_TEXT);
+    let tn;
+    while ((tn = walk.nextNode())) {
+      if (!tn.data) continue;
+      if (tn.parentElement && tn.parentElement.closest('sup.vn,.gutter,.qm,.fn,.xr,.nb,.kb,.tp-banner,.era,.rail,.hdot')) continue;
+      try { if (!r.intersectsNode(tn)) continue; } catch (e) { continue; }
+      const rr = document.createRange();
+      rr.selectNodeContents(tn);
+      if (rr.compareBoundaryPoints(Range.START_TO_START, r) < 0) {
+        try { rr.setStart(r.startContainer, r.startOffset); } catch (e) {}
+      }
+      if (rr.compareBoundaryPoints(Range.END_TO_END, r) > 0) {
+        try { rr.setEnd(r.endContainer, r.endOffset); } catch (e) {}
+      }
+      const piece = rr.toString();
+      if (!piece) continue;
+      const box = (tn.parentElement && (tn.parentElement.closest('.dq') ||
+        tn.parentElement.closest('.v, .po .ln, .gen, .gen-u, .gen-l, .po'))) || ch;
+      let g = order[box.__lpKey || (box.__lpKey = Math.random())];
+      if (!g) {
+        g = { key: box, text: '', node: tn };
+        order[box.__lpKey] = g;
+        groups.push(g);
+      }
+      g.text += piece;
+      if (!g.verse) g.verse = lpVerseOf(tn);
+    }
+    for (const g of groups) {
+      g.text = String(g.text || '').replace(/\s+/g, ' ').trim()
+        .replace(/^[\s"'“”‘’·,;:]+/, '').replace(/[\s"'“”‘’·,;:]+$/, '');
+    }
+    return groups.filter(g => g.text);
+  }
+
+  /* 지금 골라 둔 범위 — 관리자 모드이고 본문 안이 아니면 null */
+  function lpSelInfo() {
+    if (!DICT.admin) return null;
+    const ch = $('#chapter');
+    if (!ch) return null;
+    let s = null;
+    try { s = window.getSelection(); } catch (e) { return null; }
+    if (!s || !s.rangeCount || s.isCollapsed) return null;
+    let r = null;
+    try { r = s.getRangeAt(0); } catch (e) { return null; }
+    if (!r || !ch.contains(r.startContainer) || !ch.contains(r.endContainer)) return null;
+    let rect = null;
+    try { rect = r.getBoundingClientRect(); } catch (e) {}
+    const groups = lpSelGroups(r).filter(g => g.text.length > 1);
+    if (!groups.length) return null;
+    /* 가장 길게 고른 덩어리 — 보통 사용자가 노린 구절입니다 */
+    let pick = groups[0];
+    for (const g of groups) if (g.text.length > pick.text.length) pick = g;
+    const ref = lpRefOf(pick.node);
+    if (!ref.b || !ref.ch) return null;
+    if (!ref.v && pick.verse) ref.v = pick.verse;
+    return { text: pick.text.slice(0, LP_SEL_MAX), trunc: pick.text.length > LP_SEL_MAX,
+             narrowed: groups.length > 1, ref: ref, rect: rect, multi: !ref.v };
+  }
+
+  function lpSelBtnHide() {
+    const b = $('#lpSelBtn');
+    if (b) b.hidden = true;
+  }
+
+  /* 고른 범위가 바뀌거나 화면이 움직일 때 단추 자리를 다시 잡습니다 */
+  function lpSelBtnSync() {
+    const b = $('#lpSelBtn');
+    if (!b) return;
+    if (!DICT.admin || sheetOpen) { b.hidden = true; return; }
+    const info = lpSelInfo();
+    if (!info) { b.hidden = true; return; }
+    const r = info.rect;
+    if (!r || (!r.width && !r.height)) { b.hidden = true; return; }
+    b.hidden = false;
+    b.textContent = '✏️ 선택 범위 색 수정';
+    const w = b.offsetWidth || 150, h = b.offsetHeight || 34;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    let left = r.left + r.width / 2 - w / 2;
+    left = Math.max(8, Math.min(left, vw - w - 8));
+    let top = r.bottom + 8;
+    if (top + h > vh - 84) top = r.top - h - 8;
+    top = Math.max(56, top);
+    b.style.left = Math.round(left) + 'px';
+    b.style.top = Math.round(top) + 'px';
+  }
+
+  /* 선택 범위 팝업 열기 — 여러 절에 걸치면 「이 장 전체」로 시작합니다 */
+  function lpOpenSel(info) {
+    if (!info) return;
+    lpSelBtnHide();
+    const ref = { b: info.ref.b, ch: info.ref.ch, v: info.multi ? 0 : info.ref.v };
+    openLpSheet(info.text, info.text, ref, { phrase: true, trunc: !!info.trunc, narrowed: !!info.narrowed });
+  }
+
+  function bindSelRange() {
+    const b = $('#lpSelBtn');
+    if (b) {
+      /* 손을 떼는 순간의 클릭이 팝업을 닫지 않게 막습니다 */
+      b.addEventListener('pointerdown', (e) => { e.stopPropagation(); }, { passive: true });
+      b.addEventListener('click', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        LP.swallow = Date.now();
+        lpOpenSel(lpSelInfo());
+      });
+    }
+    let t = 0;
+    document.addEventListener('selectionchange', () => {
+      if (!DICT.admin) { lpSelBtnHide(); return; }
+      if (t) clearTimeout(t);
+      t = setTimeout(() => { t = 0; lpSelBtnSync(); }, 120);
+    });
+    window.addEventListener('scroll', () => {
+      if (LP.selT) clearTimeout(LP.selT);
+      LP.selT = setTimeout(() => { LP.selT = 0; if (!sheetOpen) lpSelBtnSync(); }, 140);
+    }, { passive: true, capture: true });
   }
 
   /* ---------------- 시트 ---------------- */
@@ -2388,6 +2606,7 @@
     if (!el) return;
     el.classList.add('on');
     $('#veil').classList.add('on');
+    lpSelBtnHide();
     // 읽기 설정은 열 때마다 번역본 목록을 접은 채로 시작합니다
     if (id === 'sheet-settings') setTrOpen(false);
     if (!sheetOpen) {

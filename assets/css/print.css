@@ -355,6 +355,8 @@ html[data-mode] .fl-page .c-speaker{color:var(--c-speaker)}
 html[data-mode] .fl-page .c-listener{color:var(--c-listener)}
 html[data-mode] .fl-page .c-angel{color:var(--c-angel)}
 html[data-mode] .fl-page .c-name{color:inherit}
+/* 색·고딕 해제 — 대화 블록(.dq.dw 등)이 물려주는 색까지 걷어 냅니다 (v1.11.17) */
+html[data-mode] .fl-page .plain{color:var(--ink);font-weight:inherit}
 
 /* 인쇄 밖에서 쓰는 측정용 */
 .fl-measure{position:fixed;left:-30000px;top:0;visibility:hidden;pointer-events:none}

@@ -331,17 +331,31 @@
   function refKey(b, ch, v) { return pad2(b) + '|' + Number(ch) + '|' + Number(v); }
   function chapKey(b, ch) { return pad2(b) + '|' + Number(ch); }
 
+  /* 여러 낱말을 이은 구절(공백·문장부호가 들어간 것)은 낱말 사전과 다르게 봅니다 (v1.11.17)
+     — 조사를 떼거나 '들'을 붙이지 않고, 사용자가 고른 글자 그대로 찾습니다. */
+  function isPhraseWord(w) { return /[\s\u00b7]/.test(w) || String(w).length > 14; }
+
   /* 단어 묶음 하나를 정규식 + 분류표로 만듭니다 (긴 단어가 이깁니다)
-     '제자'처럼 복수 접사가 붙는 낱말도 잡히도록 낱말 뒤 '들' 하나까지 같이 봅니다
-     (색은 붙기 전 낱말까지만 칠하고 '들'은 글자 그대로 둠) */
+     '제자'처럼 복사 접사가 붙는 낱말도 잡히도록 낱말 뒤 '들' 하나까지 같이 봅니다
+     (색은 붙기 전 낱말까지만 칠하고 '들'은 글자 그대로 둠)
+     v1.11.17 — 선택 범위 구절(공백 포함)도 같은 묶음에 넣습니다. 구절은 그대로 찾고,
+     낱말마다 다른 꼬리 규칙을 쓰기 위해 대안을 각각 포획군으로 감싸 어느 것이 맞았는지 봅니다. */
   function buildSel(list) {
-    const words = list.map(e => e.w).sort((a, b) => b.length - a.length);
-    const sel = { re: null, cls: Object.create(null) };
-    if (!words.length) return sel;
+    const sel = { re: null, words: [], cls: Object.create(null) };
+    const items = list.filter(e => e && e.w);
+    if (!items.length) return sel;
+    items.sort((a, b) => b.w.length - a.w.length);
+    const alts = items.map(e => {
+      const w = String(e.w);
+      const head = /^[가-힣]/.test(w) ? '(?<![가-힣])' : '';
+      const tail = isPhraseWord(w) ? '' : ('(?:들)?' + TAIL_RE);
+      return head + escRe(w) + tail;
+    });
     try {
-      sel.re = new RegExp('(?<![가-힣])(' + words.map(escRe).join('|') + ')(?:들)?' + TAIL_RE, 'g');
+      sel.re = new RegExp(alts.map(a => '(' + a + ')').join('|'), 'g');
     } catch (e) { sel.re = null; }
-    for (const e of list) sel.cls[e.w] = e.cls;
+    sel.words = items.map(e => e.w);
+    for (const e of items) sel.cls[e.w] = e.cls;
     return sel;
   }
 
@@ -379,18 +393,20 @@
     return c;
   }
 
-  /* 한 범위의 사용자 단어를 칠합니다 — 이미 칠한 자리(더 좁은 범위)는 건드리지 않습니다 */
+  /* 한 범위의 사용자 단어·구절을 칠합니다 — 이미 칠한 자리(더 좁은 범위)는 건드리지 않습니다 */
   function userMarks(raw, sel, marks) {
     if (!sel || !sel.re) return;
     sel.re.lastIndex = 0;
     let mu;
     while ((mu = sel.re.exec(raw))) {
-      const w = mu[1];
-      const cls = sel.cls[w];
-      if (!cls) continue;
+      let gi = 1;
+      while (gi < mu.length && mu[gi] === undefined) gi++;
+      const w = sel.words[gi - 1];
+      if (w === undefined || !sel.cls[w]) continue;
       const s = mu.index, e = s + w.length;
+      if (s === e) continue;
       if (overlaps(marks, s, e)) continue;
-      marks.push({ s, e, cls: cls === 'plain' ? '__plain' : cls });
+      marks.push({ s, e, cls: sel.cls[w] === 'plain' ? '__plain' : sel.cls[w] });
     }
   }
 
@@ -545,7 +561,15 @@
     }
     for (const mk of marks) {
       if (mk.s < pos) continue;
-      if (mk.cls === '__plain') { flush(mk.e, true); continue; }   // 색·고딕 해제 — 막기만 합니다
+      /* 색·고딕 해제 — 규칙이 칠하지 않게 막는 것에 더해, 대화 블록(.dq.dw·.dq.jw·.dq.aw)이
+         부모에서 물려주는 색까지 걷어 내도록 표시를 남깁니다 (v1.11.17) */
+      if (mk.cls === '__plain') {
+        flush(mk.s, true);
+        out += '<span class="plain">';
+        flush(mk.e, false);
+        out += '</span>';
+        continue;
+      }
       flush(mk.s, true);
       out += '<span class="' + mk.cls + '">';
       flush(mk.e, false);

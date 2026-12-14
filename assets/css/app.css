@@ -872,6 +872,9 @@ html[data-headfont="1"] .h3{font-family:var(--fam-gothic)}
 .c-angel{color:var(--c-angel)}
 /* 인명 — 색은 본문색 그대로. 8색 코드의 약속을 건드리지 않고 글꼴·굵기만 도드라집니다. */
 .c-name{color:inherit}
+/* 색·고딕 해제 — 잘못 칠해진 자리를 보통 글씨로 되돌립니다. 부모 대화 블록
+   (.dq.dw·.dq.jw·.dq.aw·.dq.sq)이 물려주는 색까지 걷어 내야 하므로 자기 색을 갖습니다 (v1.11.17) */
+.plain{color:var(--ink);font-weight:inherit;font-family:var(--fam);font-style:normal}
 .c-god,.c-jesus,.c-spirit,.c-angel,.c-place,.c-age,.c-dur,.c-speaker,.c-listener,.c-name{
   font-weight:var(--fw-emph,600);
 }
@@ -2044,5 +2047,18 @@ body.cmp-on #reader{padding-bottom:14px}
 html.lp-hold #chapter,
 html[data-admin="1"] #chapter{-webkit-touch-callout:none}
 html.lp-hold #chapter{-webkit-user-select:none;user-select:none}
+/* 선택 범위 색 수정 — 고른 글자 바로 아래(자리가 모자라면 위)에 뜨는 작은 단추 (v1.11.17) */
+.lp-selbtn{
+  position:fixed;z-index:60;left:0;top:0;
+  display:inline-flex;align-items:center;gap:4px;
+  height:34px;padding:0 13px;border-radius:17px;
+  background:var(--panel);color:var(--text-strong);
+  border:1px solid var(--accent-line);
+  box-shadow:0 4px 14px rgba(0,0,0,.28);
+  font-family:var(--ui);font-size:12px;font-weight:600;letter-spacing:.02em;
+  white-space:nowrap;
+}
+.lp-selbtn[hidden]{display:none}
+.lp-selbtn:active{background:var(--press-2)}
 @media (max-width:360px){.lp-pk b{font-size:12px}.lp-pk em{font-size:9px}}
 #row-dict[hidden]{display:none}
