@@ -2176,7 +2176,13 @@
   async function activateTranslation(id, opts) {
     opts = opts || {};
     if (id === S.trId && !opts.force) { updateTrUI(); return; }
-    const pos = { b: S.bookId, c: S.chap, y: window.scrollY };
+    // 한 권 이어 읽기에서는 '보이는 장 안에서의 자리'로 옮겨야 그 자리에 그대로 남습니다 (v1.11.8)
+    let y = window.scrollY;
+    if (S.contActive) {
+      const cur = contVisible();
+      if (cur) y = Math.max(0, Math.round(foldTopY() - cur.getBoundingClientRect().top));
+    }
+    const pos = { b: S.bookId, c: S.chap, y: y };
     S.trId = id;
     S.index = null;
     S.books = {};
