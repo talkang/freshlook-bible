@@ -1015,6 +1015,28 @@ html[data-mode="essential"] .c-name{color:var(--ink)}
   box-shadow:var(--sheet-shadow);
 }
 .sheet .grab{width:36px;height:4px;border-radius:3px;background:var(--grab);margin:6px auto 14px}
+/* v1.11.26 — 시트마다 위쪽 「‹ 뒤로」 한 줄. 시트를 내려도 위에 붙어 있고(스티키),
+   누르면 이 시트를 열기 전 시트로, 되돌아갈 곳이 없으면 본문으로 돌아갑니다. */
+.sback{
+  position:sticky;top:-6px;z-index:6;
+  display:flex;align-items:center;gap:8px;
+  margin:0 0 6px;padding:2px 0 6px;
+  background:var(--panel);
+}
+/* 내려간 내용이 단추 줄 아래에서 뚝 끊겨 보이지 않게 아래로 부드럽게 지웁니다 */
+.sback::after{
+  content:'';position:absolute;left:0;right:0;bottom:-18px;height:18px;pointer-events:none;
+  background:linear-gradient(to bottom,var(--panel) 30%,transparent);
+}
+.sback-btn{
+  display:inline-flex;align-items:center;gap:3px;
+  height:30px;padding:0 13px 0 9px;border-radius:15px;
+  background:var(--field);border:1px solid var(--line-soft);
+  font-family:var(--ui);font-size:11.5px;letter-spacing:.08em;color:var(--ink-2);
+}
+.sback-btn .ar{font-size:17px;line-height:1;margin-top:-1px;color:var(--accent-dim)}
+.sback-btn:active{background:var(--press)}
+#sheet-settings .sback{top:-12px;margin:0 0 2px;padding:2px 0 4px}
 .sheet h2{
   margin:0 0 14px;font-family:var(--fam);font-size:16px;font-weight:500;
   letter-spacing:.05em;color:var(--text-strong);display:flex;align-items:center;justify-content:space-between;
@@ -2052,6 +2074,7 @@ body.cmp-on #reader{padding-bottom:14px}
 .dict-add-ref select{flex:0 0 auto;min-width:112px}
 .dict-add select:disabled{opacity:.5}
 .dict-hint{margin:6px 2px 0;font-family:var(--ui);font-size:11px;line-height:1.5;color:var(--ink-faint)}
+.lp-hint{margin:11px 2px 0}
 .dict-here{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;margin:8px 0 0;padding:8px 10px;
   border-radius:10px;background:var(--field);border:1px solid var(--border)}
 .dict-here b{font-family:var(--ui);font-size:12px;color:var(--accent)}

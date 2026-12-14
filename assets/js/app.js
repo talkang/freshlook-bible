@@ -3038,24 +3038,92 @@
   }
 
   /* ---------------- 시트 ---------------- */
+  /* v1.11.26 — 시트 흐름(trail). 한 시트에서 다른 시트를 열면 되돌아올 자리(시트·스크롤)를
+     쌓아 두고, 위쪽 「‹ 뒤로」와 기기 뒤로 가기가 한 단계씩 물러나게 합니다. */
   let sheetOpen = false;
-  function openSheet(id) {
+  const SHEET_TRAIL = [];          // [{ id, top }]
+  function sheetCurId() {
+    const on = $$('.sheet.on');
+    return on.length ? on[on.length - 1].id : '';
+  }
+  function sheetTopOf(id) {
+    const el = document.getElementById(id);
+    return el ? el.scrollTop : 0;
+  }
+  /* 시트 한 장만 보이게 (기록·흐름은 건드리지 않습니다) */
+  function sheetShow(id) {
     $$('.sheet').forEach(s => s.classList.remove('on'));
     const el = document.getElementById(id);
-    if (!el) return;
+    if (!el) return null;
     el.classList.add('on');
     $('#veil').classList.add('on');
     lpSelBtnHide();
+    return el;
+  }
+  function openSheet(id) {
+    if (!id) return;
+    const cur = sheetCurId();
+    if (cur === id) { sheetShow(id); return; }
+    if (cur) SHEET_TRAIL.push({ id: cur, top: sheetTopOf(cur) });
+    else SHEET_TRAIL.length = 0;        // 본문에서 새로 열면 새 흐름입니다
+    const el = sheetShow(id);
+    if (!el) return;
     // 읽기 설정은 열 때마다 번역본 목록을 접은 채로 시작합니다
     if (id === 'sheet-settings') { setTrOpen(false); syncPrintSection(); }
+    el.scrollTop = 0;
     if (!sheetOpen) {
       sheetOpen = true;
       try { history.pushState({ fl: 'sheet' }, ''); } catch (e) {}
     }
   }
+  /* 한 단계 물러나기 — 색상 화면 2단계은 범위 고르기로, 그 밖에는 직전 시트로 */
+  function sheetStepBack() {
+    const lp = document.getElementById('sheet-lp');
+    if (lp && lp.classList.contains('on') && LP.step === 2) { lpSetStep(1); return true; }
+    const prev = SHEET_TRAIL.pop();
+    if (!prev || !prev.id) return false;
+    const el = sheetShow(prev.id);
+    if (!el) return false;
+    if (prev.id === 'sheet-settings') syncPrintSection();
+    el.scrollTop = prev.top || 0;
+    return true;
+  }
+  /* 「‹ 뒤로」 — 한 단계 물러나고, 더 없으면 시트를 닫고 본문으로 */
+  function sheetBack() {
+    if (!sheetOpen) return;
+    if (sheetStepBack()) return;
+    closeSheets();
+  }
+  /* 부록·출력처럼 앱 위에 덮는 화면이 떠 있으면 그 화면이 뒤로 가기를 맡습니다 */
+  function overlayOn() {
+    const apx = document.getElementById('apx');
+    if (apx && apx.classList.contains('on')) return true;
+    const pm = document.getElementById('fl-modal');
+    if (pm && pm.classList.contains('on')) return true;
+    return false;
+  }
+  /* 모든 시트 위쪽에 「‹ 뒤로」 단추를 붙입니다 (v1.11.26) */
+  function mountSheetBacks() {
+    $$('.sheet').forEach(sec => {
+      if (sec.querySelector('.sback')) return;
+      const bar = document.createElement('div');
+      bar.className = 'sback';
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'sback-btn';
+      b.setAttribute('data-sheet-back', '');
+      b.setAttribute('aria-label', '뒤로');
+      b.innerHTML = '<span class="ar" aria-hidden="true">‹</span><span>뒤로</span>';
+      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); sheetBack(); });
+      bar.appendChild(b);
+      const grab = sec.querySelector('.grab');
+      sec.insertBefore(bar, grab ? grab.nextSibling : sec.firstChild);
+    });
+  }
   function closeSheets(fromPop) {
     $$('.sheet').forEach(s => s.classList.remove('on'));
     $('#veil').classList.remove('on');
+    SHEET_TRAIL.length = 0;
     if (sheetOpen && !fromPop) {
       sheetOpen = false;
       try { history.back(); } catch (e) {}
@@ -4098,6 +4166,7 @@
     applyOptions();
     applyTheme(readTheme(), false);
     renderLegend();
+    mountSheetBacks();          // 모든 시트 위쪽 「‹ 뒤로」 (v1.11.26)
     if (window.FLStrong) {
       FLStrong.ready().then(updateStrongRow).catch(() => {});
     }
@@ -4377,13 +4446,11 @@
     if ($('#btn-tr')) $('#btn-tr').onclick = () => { updateCmpUI(); renderTrList(); openSheet('sheet-version'); };
     if ($('#cmpOne')) $('#cmpOne').onclick = () => { closeSheets(); exitCompare(); };
     if ($('#btn-tr-manage')) $('#btn-tr-manage').onclick = () => {
-      closeSheets();
-      setTimeout(() => {
-        openSheet('sheet-settings');
-        setTrOpen(true);   // 번역본 관리를 누르고 들어왔으면 바로 목록을 펼쳐 둡니다
-        const sec = $('#trSection');
-        if (sec) sec.scrollIntoView({ block: 'start' });
-      }, 120);
+      openSheet('sheet-settings');        // 번역본 시트 위에 설정을 엽니다 — 「‹ 뒤로」로 번역본으로 돌아옵니다
+      setTrOpen(true);   // 번역본 관리를 누르고 들어왔으면 바로 목록을 펼쳐 둡니다
+      syncPrintSection();
+      const sec = $('#trSection');
+      if (sec) setTimeout(() => sec.scrollIntoView({ block: 'start' }), 130);
     };
     bindTrButtons($('#trList'));
     bindTrButtons($('#trQuick'));
@@ -4408,11 +4475,19 @@
       printSetCfg({ ink: b.dataset.v });
     });
     $('#btn-print').onclick = () => {
+      /* 출력 화면을 닫으면 읽기 설정으로 돌아옵니다 (v1.11.26) */
+      const from = (sheetCurId() === 'sheet-settings')
+        ? { top: sheetTopOf('sheet-settings') } : null;
       closeSheets();
       if (!window.FLPrint) { toast('출력 기능을 불러오지 못했습니다'); return; }
       window.FLPrint.open({
         index: S.index, getBook: getBook, bookId: S.bookId, chap: S.chap, font: fontKind(),
-        chronology: S.chron
+        chronology: S.chron,
+        onClose: from ? () => {
+          openSheet('sheet-settings');
+          const el = document.getElementById('sheet-settings');
+          if (el) el.scrollTop = from.top || 0;
+        } : null
       });
     };
 
@@ -4495,9 +4570,15 @@
     }, { passive: true });
     $('#reader').addEventListener('touchcancel', pinchEnd, { passive: true });
 
-    // 뒤로 가기 → 열린 시트 닫기
+    // 뒤로 가기 → 시트 한 단계 (되돌아갈 곳이 없으면 시트를 닫고 본문으로)
     window.addEventListener('popstate', () => {
-      if (sheetOpen) closeSheets(true);
+      if (!sheetOpen) return;
+      if (overlayOn()) return;                 // 부록·출력 화면이 위에 떠 있으면 그 화면이 맡습니다
+      if (sheetStepBack()) {
+        try { history.pushState({ fl: 'sheet' }, ''); } catch (e) {}   // 시트가 남아 있으니 자리를 다시 세워 둡니다
+        return;
+      }
+      closeSheets(true);
     });
 
     // 키보드
@@ -4505,7 +4586,7 @@
       if (e.target.matches('input,textarea')) return;
       if (e.key === 'ArrowRight') nextChapter(1);
       if (e.key === 'ArrowLeft') nextChapter(-1);
-      if (e.key === 'Escape') closeSheets();
+      if (e.key === 'Escape' && !overlayOn()) sheetBack();
     });
 
     // 앱 설치 (설정 메뉴 아래 행 — 항상 보임)

@@ -1101,6 +1101,8 @@
 
   function open(opts) {
     st.host = opts || {};
+    // 출력 화면을 닫을 때 돌아갈 자리 — 읽기 설정에서 열었으면 설정으로 복귀 (v1.11.26)
+    st.onClose = (opts && typeof opts.onClose === 'function') ? opts.onClose : null;
     loadCfg();
     // 지금 읽고 있는 책으로 시작합니다 (설정은 그대로 기억)
     if (st.host.bookId && metaOf(st.host.bookId)) st.cfg.bookId = st.host.bookId;
@@ -1132,6 +1134,9 @@
     if (dom.modal) dom.modal.classList.remove('on');
     document.body.classList.remove('fl-open');
     restorePrint();
+    const cb = st.onClose;
+    st.onClose = null;
+    if (cb) { try { cb(); } catch (e) {} }
   }
 
   /* ---------- 읽기 설정의 「출력 / PDF」에서 쓰는 문 ----------
