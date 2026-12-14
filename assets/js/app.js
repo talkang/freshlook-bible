@@ -1705,6 +1705,8 @@
     '이며', '이라', '이요', '에는', '에도', '으로', '에서', '한테', '처럼', '보다', '께서',
     '이나', '라고', '라는', '들이', '들을', '들은', '이란', '라는', '이', '가', '을', '를', '은', '는',
     '의', '에', '와', '과', '도', '만', '들', '께'];
+  /* 끝 글자가 조사와 같은 꼴이지만 낱말 자체인 것 — 길게 누르기 팝업에서 떼지 않습니다 */
+  const LP_KEEP = { '여호와': 1, '여호와의': 1 };
 
   function stripJosa(w) {
     for (const j of JOSA_STRIP) {
@@ -2315,6 +2317,8 @@
     const s = String(w || '');
     if (s.length < 2) return s;
     if (DICT.map[s] || dictLocalEntry(s, ref)) return s;
+    /* 끝 글자가 조사와 같은 꼴이지만 낱말 자체인 것 — '여호와'를 '여호'로 떼지 않습니다 (v1.11.22) */
+    if (LP_KEEP[s]) return s;
     for (const j of JOSA_STRIP) {
       if (s.length < j.length + 1) continue;
       if (s.slice(-j.length) === j) return s.slice(0, -j.length);
