@@ -2205,6 +2205,9 @@
        누르고 있으면 그 낱말과 책·장·절이 채워진 팝업이 올라옵니다.
      · v1.11.20 — 세 단계로 거칩니다: 1. 단어·장절 → 2. 범위(이 절만/이 장만/성경 전체,
        반드시 직접 고름) → 3. 색상(12개). 2단계를 거치지 않으면 색상 단추가 열리지 않습니다.
+     · v1.11.22 — 위쪽 단계 표시와 「다음: 범위 고르기」를 없애고 1단계에 합쳤습니다.
+       단어·책·장·절 칸 바로 아래 「이 절만·이 장만·성경 전체」 중 하나를 누르면
+       바로 색상 12개(2단계)로 넘어가고, 색 화면 아래 「← 범위 다시 고르기」로 되돌아옵니다.
      · 기본·친구 모드에서는 손대지 않습니다 — 브라우저의 낱말 선택·복사가 그대로입니다.
      · 누른 채로 9px 넘게 움직이면(스크롤) 취소합니다. */
   const LP_HOLD = 470;
@@ -2352,18 +2355,12 @@
     wh.textContent = (ref || '책·장·절 없음') + ' · ' + (lpScopeName(LP.scope) || '범위 고르는 중');
   }
 
-  /* 단계 옮기기 — 1·2·3. 앞 단계 단추는 언제나 누를 수 있고, 뒤 단계는 거친 뒤에만 */
+  /* 단계 옮기기 — 1(단어·장절 + 범위) · 2(색상). 뒤로 가기는 언제나 됩니다 */
   function lpSetStep(n) {
     LP.step = n;
     $$('#sheet-lp .lp-stage').forEach(st => { st.hidden = +st.dataset.stage !== n; });
-    $$('#lpSteps .lp-step').forEach(b => {
-      const k = +b.dataset.lpstep;
-      b.classList.toggle('on', k === n);
-      b.classList.toggle('done', k < n);
-      b.disabled = k > n;
-    });
-    if (n === 2) lpPaintScopes();
-    if (n === 3) {
+    if (n === 1) lpPaintScopes();
+    if (n === 2) {
       const wIn = $('#lpWord');
       lpPaintPicks(wIn ? wIn.value : '', LP.ref, LP.phrase);
       const lead = $('#lpPickLead');
@@ -2372,7 +2369,7 @@
     lpPaintSub();
   }
 
-  /* 2단계 — 세 큰 단추. 책·장·절이 없으면 「이 절만」·「이 장만」은 고를 수 없습니다 */
+  /* 1단계 — 세 큰 단추. 책·장·절이 없으면 「이 절만」·「이 장만」은 고를 수 없습니다 */
   function lpPaintScopes() {
     const rIn = $('#lpRef');
     const parsed = dictParseRef(rIn ? rIn.value : '');
@@ -2418,46 +2415,47 @@
       back.hidden = LP.phrase || (word === raw);
       back.textContent = '「' + raw + '」 그대로';
     }
-    /* 1단계부터 — 2단계 범위를 거쳐야 3단계 색상이 열립니다 */
+    /* 1단계부터 — 단어·장절을 확인하고 범위를 누르면 바로 색상이 열립니다 */
     lpSetStep(1);
     openSheet('sheet-lp');
   }
 
-  /* 1단계 「다음」 — 단어와 책·장·절을 확인하고 2단계로 */
-  function lpGoStep2() {
+  /* 1단계 단어·책·장·절 확인 — 범위를 고를 때와 색을 저장할 때 함께 씁니다 */
+  function lpCheckFields() {
     const wIn = $('#lpWord'), rIn = $('#lpRef');
     const w = String(wIn ? wIn.value : '').replace(/\s+/g, ' ').trim();
-    if (!w) { toast('색을 바꿀 단어를 먼저 넣어 주세요'); if (wIn) wIn.focus(); return; }
+    if (!w) { toast('색을 바꿀 단어를 먼저 넣어 주세요'); if (wIn) wIn.focus(); return false; }
     const parsed = dictParseRef(rIn ? rIn.value : '');
-    if (parsed && parsed.bad) { toast(parsed.bad); if (rIn) rIn.focus(); return; }
+    if (parsed && parsed.bad) { toast(parsed.bad); if (rIn) rIn.focus(); return false; }
     if (parsed && parsed.b && parsed.ch) LP.ref = { b: parsed.b, ch: parsed.ch, v: parsed.v || 0 };
     else if (!String(rIn ? rIn.value : '').trim()) LP.ref = { scope: 'all' };
-    lpSetStep(2);
+    return true;
   }
 
-  /* 2단계 — 범위를 고르면 바로 3단계로 (이 단계를 거치지 않으면 색을 고를 수 없습니다) */
+  /* 1단계 — 범위를 고르면 바로 색상(2단계)으로. 이 단추를 거치지 않으면 색을 고를 수 없습니다 */
   function lpPickScope(scope) {
     const btn = $('#lpScopes [data-lpscope="' + scope + '"]');
     if (!btn || btn.disabled) {
       toast('책·장·절을 먼저 확인해 주세요');
       return;
     }
+    if (!lpCheckFields()) return;
     LP.scope = scope;
     const sc = $('#lpScope');
     if (sc) sc.value = scope;
     $$('#lpScopes .lp-scope').forEach(b => b.classList.toggle('on', b.dataset.lpscope === scope));
-    lpSetStep(3);
+    lpSetStep(2);
   }
 
   function lpApply(cls) {
     const wIn = $('#lpWord'), rIn = $('#lpRef');
     const parsed = dictParseRef(rIn ? rIn.value : '');
     if (parsed && parsed.bad) { toast(parsed.bad); if (rIn) rIn.focus(); lpSetStep(1); return; }
-    /* 2단계에서 고른 범위와 지금 책·장·절이 어긋나면(장절을 지웠거나 절 번호를 뺐거나)
-       저장하지 않고 2단계로 되돌려 범위를 다시 고르게 합니다 */
+    /* 1단계에서 고른 범위와 지금 책·장·절이 어긋나면(장절을 지웠거나 절 번호를 뺐거나)
+       저장하지 않고 1단계로 되돌려 범위를 다시 고르게 합니다 */
     const has = !!(parsed && parsed.b && parsed.ch);
     if (!LP.scope || (LP.scope !== 'all' && !has) || (LP.scope === 'verse' && !parsed.v)) {
-      lpSetStep(2);
+      lpSetStep(1);
       toast('적용 범위를 다시 골라 주세요');
       return;
     }
@@ -2579,28 +2577,15 @@
     });
     const cl = $('#lp-close');
     if (cl) cl.onclick = () => closeSheets();
-    /* 1·2·3 단계 표시 — 앞 단계는 언제나 되돌아갈 수 있습니다 */
-    const steps = $('#lpSteps');
-    if (steps) steps.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-lpstep]');
-      if (!b || b.disabled) return;
-      const n = +b.dataset.lpstep;
-      if (n < LP.step) { lpSetStep(n); return; }
-      if (n === 2) lpGoStep2();
-    });
-    /* 1단계 「다음」·「이전」 */
-    const nx = $('#lpStepNext');
-    if (nx) nx.onclick = lpGoStep2;
-    const p2b = $('#lpStepPrev2');
-    if (p2b) p2b.onclick = () => lpSetStep(1);
-    const p3b = $('#lpStepPrev3');
-    if (p3b) p3b.onclick = () => lpSetStep(2);
-    /* 2단계 범위 — 큰 단추 하나를 직접 눌러야 3단계가 열립니다 */
+    /* 1단계 범위 — 큰 단추 하나를 누르면 바로 색상(2단계)이 열립니다 */
     const scopes = $('#lpScopes');
     if (scopes) scopes.addEventListener('click', (e) => {
       const b = e.target.closest('[data-lpscope]');
       if (b) lpPickScope(b.dataset.lpscope);
     });
+    /* 색상 화면 「← 범위 다시 고르기」 — 단어·장절과 범위를 다시 고르는 화면으로 */
+    const rangeBack = $('#lpRangeBack');
+    if (rangeBack) rangeBack.onclick = () => lpSetStep(1);
     /* 「손으로 범위 고르기」 — 팝업을 닫고 다음 한 번의 길게 누르기는 우리가 가로채지 않습니다 */
     const armSel = () => {
       LP.arm = Date.now();
@@ -2610,9 +2595,7 @@
     };
     const sg = $('#lpSelGo');
     if (sg) sg.onclick = armSel;
-    const sg2 = $('#lpSelGo2');
-    if (sg2) sg2.onclick = armSel;
-    /* 「… 그대로」 — 조사를 떼지 않은 원래 말로 되돌립니다 */
+    /* 「…」 그대로 — 조사를 떼지 않은 원래 말로 되돌립니다 */
     const back = $('#lpRawBack');
     if (back) back.onclick = () => {
       const wIn = $('#lpWord');
@@ -2620,16 +2603,16 @@
       back.hidden = true;
       const rawEl = $('#lpRaw');
       if (rawEl) rawEl.textContent = '길게 누른 말 「' + LP.raw + '」 그대로입니다';
-      if (LP.ref && LP.step === 3) lpPaintPicks(wIn ? wIn.value : '', LP.ref, LP.phrase);
+      if (LP.ref && LP.step === 2) lpPaintPicks(wIn ? wIn.value : '', LP.ref, LP.phrase);
     };
-    /* 입력칸에서 낱말을 고치면 3단계 분류 표시도 따라 바뀝니다 */
+    /* 입력칸에서 낱말을 고치면 색상 화면의 분류 표시도 따라 바뀝니다 */
     const wIn = $('#lpWord');
     if (wIn) wIn.addEventListener('input', () => {
-      if (LP.step === 3) lpPaintPicks(wIn.value, LP.ref, LP.phrase);
+      if (LP.step === 2) lpPaintPicks(wIn.value, LP.ref, LP.phrase);
     });
-    /* 책·장·절을 고치면 2단계 단추 이름이 따라 바뀝니다 (고른 범위는 그대로) */
+    /* 책·장·절을 고치면 범위 단추 이름과 켜짐이 따라 바뀝니다 (고른 범위는 그대로) */
     const rIn = $('#lpRef');
-    if (rIn) rIn.addEventListener('input', () => { if (LP.step >= 2) lpPaintScopes(); });
+    if (rIn) rIn.addEventListener('input', () => { lpPaintScopes(); });
     bindSelRange();
   }
 

@@ -365,20 +365,27 @@ html[data-mode] .fl-page .c-speaker{color:var(--c-speaker)}
 html[data-mode] .fl-page .c-listener{color:var(--c-listener)}
 html[data-mode] .fl-page .c-angel{color:var(--c-angel)}
 html[data-mode] .fl-page .c-name{color:inherit}
-/* 호칭·천사·인명·지명 굵기·글꼴 (v1.11.21) — 인쇄도 화면과 같은 결입니다.
-   하나님·예수님·성령님·천사·인명·지명은 고딕 + 강조 굵기, '명조'를 고르면 삼위 호칭만 본문 글꼴로.
+/* 호칭·천사·인명·지명·화자 굵기·글꼴 (v1.11.21 · 화자 v1.11.22) — 인쇄도 화면과 같은 결입니다.
+   하나님·예수님·성령님·천사·인명·지명·화자는 고딕 + 강조 굵기, '명조'를 고르면 삼위 호칭만 본문 글꼴로.
+   청자·나이·기간·규격·수량은 본문 글꼴(명조) 그대로이고 색만 바뀝니다.
    말씀 대화 블록(.dq.dw·.dq.jw·.dq.aw)의 본문 글꼴은 건드리지 않습니다. */
 .fl-page .c-god,.fl-page .c-jesus,.fl-page .c-spirit,.fl-page .c-angel,
-.fl-page .c-name,.fl-page .c-place{font-family:var(--fam-name,var(--fam));font-weight:var(--fw-emph,600);letter-spacing:0}
+.fl-page .c-name,.fl-page .c-place,.fl-page .c-speaker{font-family:var(--fam-name,var(--fam));font-weight:var(--fw-emph,600);letter-spacing:0}
 html[data-divine-font="serif"] .fl-page .c-god,
 html[data-divine-font="serif"] .fl-page .c-jesus,
 html[data-divine-font="serif"] .fl-page .c-spirit{font-family:var(--fam);font-weight:var(--fw,450)}
+/* 구절·문장에 칠한 호칭 색 (v1.11.22) — 인쇄도 화면과 같이 본문 글꼴(명조)로 */
+.fl-page .c-god.c-speech,
+.fl-page .c-jesus.c-speech,
+.fl-page .c-spirit.c-speech,
+.fl-page .c-angel.c-speech{font-family:var(--fam);font-weight:inherit;letter-spacing:inherit}
 html[data-nameemph="0"] .fl-page .c-name,
 html[data-nameemph="0"] .fl-page .c-place,
 html[data-nameemph="0"] .fl-page .c-angel,
 html[data-nameemph="0"] .fl-page .c-god,
 html[data-nameemph="0"] .fl-page .c-jesus,
-html[data-nameemph="0"] .fl-page .c-spirit{font-weight:var(--fw,450)}
+html[data-nameemph="0"] .fl-page .c-spirit,
+html[data-nameemph="0"] .fl-page .c-speaker{font-weight:var(--fw,450)}
 /* 색·고딕 해제 — 대화 블록(.dq.dw 등)이 물려주는 색까지 걷어 냅니다 (v1.11.17) */
 html[data-mode] .fl-page .plain{color:var(--ink);font-weight:inherit}
 

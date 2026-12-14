@@ -437,6 +437,18 @@
      (2) 그 다음 이미 칠한 자리 안쪽을 더 좁은 사용자 낱말로 한 번 더 훑어 갈라 넣습니다 (v1.11.19)
          — 한 번 훑기만 하면 긴 구절을 먼저 찾은 뒤 그 안의 짧은 낱말 자리를 다시 보지 못해,
            긴 구절 규칙이 짧은 낱말 규칙을 통째로 덮어 버렸습니다. */
+
+  /* 호칭 색을 '구절·문장'에 칠했는가 (v1.11.22)
+     하나님·예수님·성령님·천사 색으로 여러 낱말(공백 포함)이나 문장을 드래그해 칠한 자리는
+     호칭이 아니라 그분의 '말씀'이므로, 본문 글꼴(명조)·본문 굵기를 지키도록 c-speech 를 함께 붙입니다.
+     낱말 하나짜리 호칭(「여호와」·「하나님」)은 그대로 고딕입니다. */
+  const SPEECHY = { 'c-god': 1, 'c-jesus': 1, 'c-spirit': 1, 'c-angel': 1 };
+  function markCls(w, cls) {
+    if (cls === 'plain') return '__plain';
+    if (SPEECHY[cls] && /\s/.test(String(w || ''))) return cls + ' c-speech';
+    return cls;
+  }
+
   function userMarks(raw, sel, marks) {
     if (!sel || !sel.re) return;
     sel.re.lastIndex = 0;
@@ -449,7 +461,7 @@
       const s = mu.index, e = s + w.length;
       if (s === e) continue;
       if (overlaps(marks, s, e)) continue;
-      marks.push({ s, e, cls: sel.cls[w] === 'plain' ? '__plain' : sel.cls[w] });
+      marks.push({ s, e, cls: markCls(w, sel.cls[w]) });
     }
     /* 두 번째 훑기 — 이미 칠한 넓은 자리 안쪽의 더 좁은 낱말.
        안쪽 낱말을 모은 뒤, 넓은 표시를 그 좌우로 갈라 끼워 넣어 표시가 서로 겹치지 않게 합니다.
@@ -461,7 +473,7 @@
       const span = m.e - m.s;
       for (const w of sel.words) {
         if (!sel.cls[w] || w.length >= span) continue;
-        const cls = sel.cls[w] === 'plain' ? '__plain' : sel.cls[w];
+        const cls = markCls(w, sel.cls[w]);
         if (cls === m.cls) continue;
         const re = sel.one[w] || (sel.one[w] = new RegExp(altSrc(w), 'g'));
         re.lastIndex = m.s;
@@ -494,13 +506,14 @@
   }
 
   /* 낱말 하나의 지금 색 분류 (절 정보 시트의 '단어 색' 탭이 씁니다)
-     scope({b, ch, v})를 넘기면 그 자리에서만 정한 규칙까지 반영합니다. */
+     scope({b, ch, v})를 넘기면 그 자리에서만 정한 규칙까지 반영됩니다.
+     v1.11.22 — 문장에 칠한 호칭은 span 에 c-speech 가 함께 붙으므로 분류만 돌려줍니다. */
   function classify(word, scope) {
     const w = String(word || '');
     if (!w) return '';
     const html = colorize(w, scope ? { scope: scope } : {});
     const m = /<span class="([^"]*)">/.exec(html);
-    return m ? m[1] : '';
+    return m ? m[1].split(' ')[0] : '';
   }
 
   function esc(s) {
