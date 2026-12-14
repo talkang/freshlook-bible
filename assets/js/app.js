@@ -320,7 +320,7 @@
 
   /* ---------------- 글꼴 · 글자 굵기 (v1.10.0) ---------------- */
   const FONTS = {
-    mixed: { label: '표준(혼합)', desc: '명조 본문 + 고딕 이름' },
+    mixed: { label: '표준(혼합)', desc: '명조 본문 + 고딕 인명·지명' },
     serif: { label: 'NotoSerif', desc: '전체 명조' },
     sans: { label: 'NotoSans', desc: '전체 고딕' },
     default: { label: '기본 글꼴', desc: '시스템 기본' },
@@ -1592,7 +1592,10 @@
     { v: 'c-listener', n: '청자', d: '하늘' },
     /* v1.11.17 — 때·수의 두 색(나이·기간)까지 사전·팝업에서 고를 수 있게 더했습니다 */
     { v: 'c-age', n: '나이', d: '살·세' },
-    { v: 'c-dur', n: '기간', d: '해·달·날' },
+    { v: 'c-dur', n: '기간', d: '해·달·일' },
+    /* v1.11.20 — 규격·수량(주황)을 새 분류로 더했습니다. 12개 → 3×4 로 딱 떨어집니다.
+       자동 규칙은 두지 않고 사전·롱프레스로 정한 자리에만 주황이 칠해집니다. */
+    { v: 'c-qty', n: '규격·수량', d: '규벳·자·마리·명' },
     { v: 'plain', n: '색·고딕 해제', d: '보통 글씨' }
   ];
   const DICT = { admin: 0, map: {}, memo: {}, refs: [], taps: 0, tapT: 0, sel: '', scopeAuto: true };
@@ -2186,13 +2189,14 @@
 
   /* ---------------- 본문 낱말 길게 누르기 → 사전 팝업 (관리자 · v1.11.16) ----------------
      · 관리자 사전 모드(fl.dict.v1.admin)가 켜져 있을 때만, 본문 낱말을 약 470ms
-       누르고 있으면 그 낱말과 책·장·절이 채워진 팝업이 올라옵니다. 이어서 지금과
-       같은 9개 분류를 눌러 바로 저장합니다.
+       누르고 있으면 그 낱말과 책·장·절이 채워진 팝업이 올라옵니다.
+     · v1.11.20 — 세 단계로 거칩니다: 1. 단어·장절 → 2. 범위(이 절만/이 장만/성경 전체,
+       반드시 직접 고름) → 3. 색상(12개). 2단계를 거치지 않으면 색상 단추가 열리지 않습니다.
      · 기본·친구 모드에서는 손대지 않습니다 — 브라우저의 낱말 선택·복사가 그대로입니다.
      · 누른 채로 9px 넘게 움직이면(스크롤) 취소합니다. */
   const LP_HOLD = 470;
   const LP_SLOP = 9;
-  const LP = { t: 0, x: 0, y: 0, box: null, swallow: 0, phrase: false, arm: 0 };
+  const LP = { t: 0, x: 0, y: 0, box: null, swallow: 0, phrase: false, arm: 0, step: 1, scope: '' };
   /* 선택 범위 (v1.11.17) — 본문에서 글자를 골라 둔 채로 길게 누르거나
      「✏️ 선택 범위 색 수정」 단추를 누르면 고른 구절 전체가 팝업에 들어갑니다. */
   const LP_SEL_MAX = 200;
@@ -2322,21 +2326,77 @@
       '</b><em>' + c.d + '</em></button>').join('');
   }
 
+  /* 범위 값 → 화면 이름 */
+  function lpScopeName(v) {
+    return v === 'verse' ? '이 절만' : v === 'chap' ? '이 장만' : v === 'all' ? '성경 전체' : '';
+  }
+
+  /* 머리말 — 지금 단어·장절과 고른 범위를 한 줄로 */
+  function lpPaintSub() {
+    const wh = $('#lpSub');
+    if (!wh) return;
+    const ref = LP.ref ? dictRefLabel(LP.ref) : '';
+    wh.textContent = (ref || '책·장·절 없음') + ' · ' + (lpScopeName(LP.scope) || '범위 고르는 중');
+  }
+
+  /* 단계 옮기기 — 1·2·3. 앞 단계 단추는 언제나 누를 수 있고, 뒤 단계는 거친 뒤에만 */
+  function lpSetStep(n) {
+    LP.step = n;
+    $$('#sheet-lp .lp-stage').forEach(st => { st.hidden = +st.dataset.stage !== n; });
+    $$('#lpSteps .lp-step').forEach(b => {
+      const k = +b.dataset.lpstep;
+      b.classList.toggle('on', k === n);
+      b.classList.toggle('done', k < n);
+      b.disabled = k > n;
+    });
+    if (n === 2) lpPaintScopes();
+    if (n === 3) {
+      const wIn = $('#lpWord');
+      lpPaintPicks(wIn ? wIn.value : '', LP.ref, LP.phrase);
+      const lead = $('#lpPickLead');
+      if (lead) lead.textContent = (lpScopeName(LP.scope) || '범위') + '에 넣을 색을 고르세요 · 누르면 바로 저장되고 본문이 다시 그려집니다';
+    }
+    lpPaintSub();
+  }
+
+  /* 2단계 — 세 큰 단추. 책·장·절이 없으면 「이 절만」·「이 장만」은 고를 수 없습니다 */
+  function lpPaintScopes() {
+    const rIn = $('#lpRef');
+    const parsed = dictParseRef(rIn ? rIn.value : '');
+    const has = !!(parsed && !parsed.bad && parsed.b && parsed.ch);
+    const v = has && parsed.v ? parsed.v : 0;
+    const verseBtn = $('#lpScopes [data-lpscope="verse"]');
+    const chapBtn = $('#lpScopes [data-lpscope="chap"]');
+    if (verseBtn) verseBtn.disabled = !v;
+    if (chapBtn) chapBtn.disabled = !has;
+    const vs = $('#lpScopeVerse'), cs = $('#lpScopeChap');
+    if (has) {
+      const lab = dictRefLabel({ b: parsed.b, ch: parsed.ch, v: v });
+      if (vs) vs.textContent = v ? lab : lab + ' (절 없음)';
+      if (cs) cs.textContent = dictRefLabel({ b: parsed.b, ch: parsed.ch, v: 0 });
+    } else {
+      if (vs) vs.textContent = '책·장·절이 없습니다';
+      if (cs) cs.textContent = '책·장·절이 없습니다';
+    }
+    const warn = $('#lpScopeWarn');
+    if (warn) warn.hidden = has;
+    $$('#lpScopes .lp-scope').forEach(b => b.classList.toggle('on', b.dataset.lpscope === LP.scope));
+  }
+
   function openLpSheet(raw, word, ref, opts) {
     opts = opts || {};
     LP.raw = raw; LP.ref = ref; LP.phrase = !!opts.phrase;
+    LP.scope = '';                       // 범위는 언제나 사용자가 직접 고릅니다 (기본값 없음)
     const wIn = $('#lpWord');
     const rIn = $('#lpRef');
     const sc = $('#lpScope');
     if (wIn) wIn.value = word;
     if (rIn) rIn.value = dictRefLabel(ref);
-    if (sc) { sc.disabled = false; sc.value = ref.v ? 'verse' : 'chap'; }
-    lpPaintPicks(word, ref, LP.phrase);
+    if (sc) { sc.disabled = false; sc.value = ''; }
     const rawEl = $('#lpRaw');
     if (rawEl) rawEl.textContent = LP.phrase
       ? '선택한 구절 ' + word.length + '자를 그대로 넣었습니다' + (opts.trunc ? ' (앞 ' + LP_SEL_MAX + '자만)' : '') +
-        (opts.narrowed ? ' · 여러 곳에 걸쳐 골라 가장 길게 고른 대화·문장 한 곳만 넣었습니다' : '') +
-        ' — 분류를 누르면 이 구절 전체가 그 색으로 바뀝니다'
+        (opts.narrowed ? ' · 여러 곳에 걸쳐 골라 가장 길게 고른 대화·문장 한 곳만 넣었습니다' : '')
       : ((word !== raw)
         ? '길게 누른 말 「' + raw + '」 에서 조사를 떼었습니다'
         : '길게 누른 말 「' + raw + '」 그대로입니다');
@@ -2345,16 +2405,43 @@
       back.hidden = LP.phrase || (word === raw);
       back.textContent = '「' + raw + '」 그대로';
     }
-    const wh = $('#lpSub');
-    if (wh) wh.textContent = dictRefLabel(ref) + ' · ' + (ref.v ? '이 절만' : '이 장만');
+    /* 1단계부터 — 2단계 범위를 거쳐야 3단계 색상이 열립니다 */
+    lpSetStep(1);
     openSheet('sheet-lp');
   }
 
-  function lpApply(cls) {
-    const wIn = $('#lpWord'), rIn = $('#lpRef'), sc = $('#lpScope');
+  /* 1단계 「다음」 — 단어와 책·장·절을 확인하고 2단계로 */
+  function lpGoStep2() {
+    const wIn = $('#lpWord'), rIn = $('#lpRef');
+    const w = String(wIn ? wIn.value : '').replace(/\s+/g, ' ').trim();
+    if (!w) { toast('색을 바꿀 단어를 먼저 넣어 주세요'); if (wIn) wIn.focus(); return; }
     const parsed = dictParseRef(rIn ? rIn.value : '');
     if (parsed && parsed.bad) { toast(parsed.bad); if (rIn) rIn.focus(); return; }
-    const scope = (sc && !sc.disabled) ? sc.value : 'all';
+    if (parsed && parsed.b && parsed.ch) LP.ref = { b: parsed.b, ch: parsed.ch, v: parsed.v || 0 };
+    else if (!String(rIn ? rIn.value : '').trim()) LP.ref = { scope: 'all' };
+    lpSetStep(2);
+  }
+
+  /* 2단계 — 범위를 고르면 바로 3단계로 (이 단계를 거치지 않으면 색을 고를 수 없습니다) */
+  function lpPickScope(scope) {
+    const btn = $('#lpScopes [data-lpscope="' + scope + '"]');
+    if (!btn || btn.disabled) {
+      toast('책·장·절을 먼저 확인해 주세요');
+      return;
+    }
+    LP.scope = scope;
+    const sc = $('#lpScope');
+    if (sc) sc.value = scope;
+    $$('#lpScopes .lp-scope').forEach(b => b.classList.toggle('on', b.dataset.lpscope === scope));
+    lpSetStep(3);
+  }
+
+  function lpApply(cls) {
+    const wIn = $('#lpWord'), rIn = $('#lpRef');
+    if (!LP.scope) { lpSetStep(2); toast('적용 범위를 먼저 골라 주세요'); return; }
+    const parsed = dictParseRef(rIn ? rIn.value : '');
+    if (parsed && parsed.bad) { toast(parsed.bad); if (rIn) rIn.focus(); lpSetStep(1); return; }
+    const scope = LP.scope;
     const ref = parsed ? { b: parsed.b, ch: parsed.ch, v: parsed.v, scope: scope } : { scope: 'all' };
     if (!dictSet(wIn ? wIn.value : '', cls, ref)) return;
     closeSheets();
@@ -2472,14 +2559,39 @@
     });
     const cl = $('#lp-close');
     if (cl) cl.onclick = () => closeSheets();
+    /* 1·2·3 단계 표시 — 앞 단계는 언제나 되돌아갈 수 있습니다 */
+    const steps = $('#lpSteps');
+    if (steps) steps.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-lpstep]');
+      if (!b || b.disabled) return;
+      const n = +b.dataset.lpstep;
+      if (n < LP.step) { lpSetStep(n); return; }
+      if (n === 2) lpGoStep2();
+    });
+    /* 1단계 「다음」·「이전」 */
+    const nx = $('#lpStepNext');
+    if (nx) nx.onclick = lpGoStep2;
+    const p2b = $('#lpStepPrev2');
+    if (p2b) p2b.onclick = () => lpSetStep(1);
+    const p3b = $('#lpStepPrev3');
+    if (p3b) p3b.onclick = () => lpSetStep(2);
+    /* 2단계 범위 — 큰 단추 하나를 직접 눌러야 3단계가 열립니다 */
+    const scopes = $('#lpScopes');
+    if (scopes) scopes.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-lpscope]');
+      if (b) lpPickScope(b.dataset.lpscope);
+    });
     /* 「손으로 범위 고르기」 — 팝업을 닫고 다음 한 번의 길게 누르기는 우리가 가로채지 않습니다 */
-    const sg = $('#lpSelGo');
-    if (sg) sg.onclick = () => {
+    const armSel = () => {
       LP.arm = Date.now();
       lpSelBtnHide();
       closeSheets();
       toast('본문을 길게 눌러 손잡이를 끌어 범위를 고르세요 · 고르면 ✏️ 단추가 뜹니다');
     };
+    const sg = $('#lpSelGo');
+    if (sg) sg.onclick = armSel;
+    const sg2 = $('#lpSelGo2');
+    if (sg2) sg2.onclick = armSel;
     /* 「… 그대로」 — 조사를 떼지 않은 원래 말로 되돌립니다 */
     const back = $('#lpRawBack');
     if (back) back.onclick = () => {
@@ -2488,22 +2600,16 @@
       back.hidden = true;
       const rawEl = $('#lpRaw');
       if (rawEl) rawEl.textContent = '길게 누른 말 「' + LP.raw + '」 그대로입니다';
-      if (LP.ref) lpPaintPicks(wIn ? wIn.value : '', LP.ref, LP.phrase);
+      if (LP.ref && LP.step === 3) lpPaintPicks(wIn ? wIn.value : '', LP.ref, LP.phrase);
     };
-    /* 입력칸에서 낱말을 고치면 지금 분류 표시도 따라 바뀝니다 */
+    /* 입력칸에서 낱말을 고치면 3단계 분류 표시도 따라 바뀝니다 */
     const wIn = $('#lpWord');
-    if (wIn) wIn.addEventListener('input', () => { if (LP.ref) lpPaintPicks(wIn.value, LP.ref, LP.phrase); });
-    const rIn = $('#lpRef'), sc = $('#lpScope');
-    if (rIn && sc) rIn.addEventListener('input', () => {
-      const has = !!String(rIn.value || '').trim();
-      if (!has) { sc.value = 'all'; sc.disabled = true; return; }
-      const was = sc.disabled;
-      sc.disabled = false;
-      if (was) {
-        const p = dictParseRef(rIn.value);
-        sc.value = (p && !p.bad && p.v) ? 'verse' : 'chap';
-      }
+    if (wIn) wIn.addEventListener('input', () => {
+      if (LP.step === 3) lpPaintPicks(wIn.value, LP.ref, LP.phrase);
     });
+    /* 책·장·절을 고치면 2단계 단추 이름이 따라 바뀝니다 (고른 범위는 그대로) */
+    const rIn = $('#lpRef');
+    if (rIn) rIn.addEventListener('input', () => { if (LP.step >= 2) lpPaintScopes(); });
     bindSelRange();
   }
 

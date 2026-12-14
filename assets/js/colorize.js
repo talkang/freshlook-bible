@@ -659,7 +659,9 @@
     ]},
     { grp: '때 · 수', items: [
       { cls: 'c-age', name: '나이', ex: '백 살, 서른 살', color: 'var(--c-age)' },
-      { cls: 'c-dur', name: '기간 · 시기', ex: '사백 년, 사십 일', color: 'var(--c-dur)' }
+      { cls: 'c-dur', name: '기간 · 시기', ex: '사백 년, 사십 일 · 해·달·일', color: 'var(--c-dur)' },
+      /* v1.11.20 — 규격·수량을 새 분류로 더했습니다. 자동 규칙 없이 사전으로만 칠합니다 */
+      { cls: 'c-qty', name: '규격·수량', ex: '규빗·자·마리·명 등 크기·개수', color: 'var(--c-qty)' }
     ]},
     { grp: '장소', items: [
       { cls: 'c-place', name: '지명', ex: '예루살렘, 갈릴리', color: 'var(--c-place)' }

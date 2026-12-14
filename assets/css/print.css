@@ -216,7 +216,8 @@ body.fl-open{overflow:hidden}
 .fl-doc[data-ink="soft"] .fl-cols{opacity:.6}
 .fl-doc[data-ink="deep"]{--ink:#000}
 .fl-doc[data-ink="deep"] .fl-text{-webkit-text-stroke:.12pt currentColor}
-.fl-page{position:relative;overflow:hidden;background:#fff;--dq-rule:#D2D2D2}
+.fl-page{position:relative;overflow:hidden;background:#fff;--dq-rule:#D2D2D2;--c-qty:#B8530E}
+/* 규격·수량 주황은 종이에서도 같은 결 — 흑백 인쇄(.fl-mono)에서만 회색으로 바뀝니다 (v1.11.20) */
 /* 대화 왼쪽 실 (v1.11.7) — 종이에서는 연한 회색 한 줄기로만 */
 .fl-doc .dq:not(.inl){border-left:1.4pt solid var(--dq-rule);padding:.1em 0 .1em .85em;margin:.3em 0 .35em 1.1em}
 /* 글자 없는 대화 블록에는 실·여백을 그리지 않습니다 (v1.11.9 안전망) */
@@ -341,7 +342,7 @@ body.fl-open{overflow:hidden}
 
 /* 흑백 인쇄 */
 .fl-page.fl-mono{
-  --c-place:#3C3C3C;--c-age:#3C3C3C;--c-dur:#3C3C3C;--c-speaker:#3C3C3C;
+  --c-place:#3C3C3C;--c-age:#3C3C3C;--c-dur:#3C3C3C;--c-qty:#3C3C3C;--c-speaker:#3C3C3C;
   --c-listener:#3C3C3C;--c-spirit:#3C3C3C;--c-god:#101010;--c-jesus:#101010;
   --c-angel:#3C3C3C;--tx-angel:#161616;--angel-rule:transparent;
   --dq-rule:#C4C4C4;
@@ -359,6 +360,7 @@ html[data-mode] .fl-page .c-spirit{color:var(--c-spirit)}
 html[data-mode] .fl-page .c-place{color:var(--c-place)}
 html[data-mode] .fl-page .c-age{color:var(--c-age)}
 html[data-mode] .fl-page .c-dur{color:var(--c-dur)}
+html[data-mode] .fl-page .c-qty{color:var(--c-qty)}
 html[data-mode] .fl-page .c-speaker{color:var(--c-speaker)}
 html[data-mode] .fl-page .c-listener{color:var(--c-listener)}
 html[data-mode] .fl-page .c-angel{color:var(--c-angel)}
