@@ -16,15 +16,21 @@
   const NT_FROM = 40;
   const RAIL_COLORS = ['#4A6B8A', '#6D5578', '#4E6E5B', '#7A6440', '#4B5275', '#7A4F52'];
 
-  const SPEECH_RE = /([가-힣\u4e00-\u9fff]{1,10})(이|가|께서)\s+([^"'.!?]{0,45}?)(말하였|말했|말하|물었|물어|대답하|대답했|이르되|이르시|외치|부르짖|여쭈|명하|명령하|일렀|전하|가르치|대답|말씀하|가로되|가라사대|일러)/g;
+  const SPEECH_RE = /([가-힣\u4e00-\u9fff]{1,10})(이|가|께서)\s+([^"'.!?]{0,45}?)(?<![가-힣])(?:말하였|말했|말하|물었|물어|대답하|대답했|이르되|이르시|외치|부르짖|여쭈|명하|명령하|일렀|전하|가르치|대답|말씀하|가로되|가라사대|일러)/g;
   /* '천사는 … 말하였다'처럼 주제 조사(은/는)를 쓴 화자 (v1.11.6) —
      낱말이 두 글자 이상이고 사람·천사 자리에 오는 말일 때만 화자로 봅니다 */
   const SPEECH_TOPIC_RE = new RegExp('([가-힣\u4e00-\u9fff]{2,10})(은|는)\\s+([^"\'.!?]{0,45}?)(?:' +
-    '말하였|말했|말하|말한다|말합니다|물었|물어|대답하|대답했|이르되|이르시|외치|부르짖|여쭈|' +
-    '명하|명령하|일렀|전하|가르치|대답|말씀하|가로되|가라사대)', 'g');
+    '(?<![가-힣])(?:말하였|말했|말하|말한다|말합니다|물었|물어|대답하|대답했|이르되|이르시|외치|부르짖|여쭈|' +
+    '명하|명령하|일렀|전하|가르치|대답|말씀하|가로되|가라사대))', 'g');
   const TOPIC_STOP = /^(것|이것|그것|저것|무엇|모든|오직|이에|그러나|그러므로|그런즉|이때|그때|이날|그날|오늘|내일|저녁|아침|말|말씀|이같|누구|어느|만일|진실로|무릇)$/;
   /* '여자에게는'·'남자에게는'처럼 여격·부사격에 주제 조사가 붙은 꼴은 주어가 아닙니다 */
   const TOPIC_OBJ = /(에게|께|더러|한테|에|로|으로|에서|부터|까지|처럼|보다)$/;
+  /* '말하는·가르치는·생각하는'처럼 동사 꼴이 주제 조사와 붙어 주어처럼 보이는 자리를
+     가립니다 (v1.11.14). 마 5:22 '얼간이라고 말하는 사람은 …'에서 화자가 '말하'로
+     바뀌어, 그 뒤부터 예수님 말씀의 빨강(.jw)이 풀리던 자리입니다. */
+  const TOPIC_VERB = /(하|치|되)$/;
+  const TOPIC_SPEECHWORD = /^(말하|말씀하|이르|대답하|가르치|물어|물었|외치|부르짖|여쭈|명하|전하|일러|일렀|묻)/;
+  function topicIsVerb(w) { return TOPIC_VERB.test(w) || TOPIC_SPEECHWORD.test(w); }
   const DIVINE_SUBJ = /하나님|하느님|주님|여호와|예수|그리스도|성령|주 하나님/;
   /* 천사 — 호칭·이름·모습 (v1.11.6). '사자'·'그룹'은 맹수·무리·지명과
      글자가 같아, 앞말이 여호와·하나님·주일 때만 천사로 봅니다. */
@@ -196,6 +202,15 @@
   const AUTO_ADDR = /(너희|너는|너를|너의|네가|네게|네|내가|내게|나를|나의|우리|당신|자네)/;
   // 계보·명단의 줄 — 대화가 열려 있어도 여기서는 서사로 돌립니다
   const AUTO_LIST = /(명이요|명이라|명이니|자손이요|아들이요|손자요|이상은|계보|명수는)/;
+  /* 말씀의 끝 — '예수께서 이 말씀을 마치시매'(마 7:28) · '명하기를 마치시고'(마 11:1)
+     · '이 모든 비유를 마치신 후에'(마 13:53)처럼 예수님이 말씀을 마치셨다는 서술이
+     나오면 그 자리에서 대화를 닫습니다 (v1.11.14). '마치시매'는 앞말 '마치'에 붙어
+     있어 종결구 목록(하시매…)으로는 잡히지 않습니다. */
+  const AUTO_DISC_END = /예수님?[^.!?]{0,60}?(?:마치|끝내)(?:시|셨|신)/;
+  function autoDiscourseEnd(mask) {
+    const m = AUTO_DISC_END.exec(mask || '');
+    return m ? m.index : -1;
+  }
 
   /* ⟦…⟧ 토큰을 같은 길이의 자리표로 가린 글자열 (패턴은 원문 위치 그대로 찾습니다) */
   function maskTokens(text) {
@@ -363,15 +378,24 @@
     if (AUTO_NEW.test(mask.slice(i))) return true;
     if (AUTO_LIST.test(mask.slice(i))) return true;      // …명이요 / …의 아들이요 같은 명단
     // 앞 절이 문장을 맺었고(…하시니라 · …하더라) 이 절이 인물 주어로 시작하면서
-    // 듣는 이에게 말하는 꼴(너희·내가)이 없으면 새 서사로 봅니다
-    if (prevEnd && !AUTO_CONN.test(prevEnd)) {
-      let k = i;
-      while (k < mask.length && mask[k] !== ' ') k++;
-      const w = mask.slice(i, k);
-      const w2 = w.replace(/\u0003+$/, '');
-      const mm = /^(.+?)(이|가|께서|은|는)$/.exec(w2);
-      if (mm && mm[1].length >= 2 && !AUTO_CONT.test(mm[1]) && !AUTO_CONT.test(w2) &&
-          !AUTO_ADDR.test(mask)) return true;
+    // 듣는 이에게 말하는 꼴(너희·내가)이 없으면 새 서사로 봅니다.
+    // 첫 낱말만 보면 '이스라엘 자손의 온 회중이 …'(민 25:6) 같은 서사를 놓쳐
+    // 하나님 말씀이 서사 위로 번집니다 — 첫 마디(8낱말)까지 봅니다 (v1.11.14)
+    if (prevEnd && !AUTO_CONN.test(prevEnd) && !AUTO_ADDR.test(mask)) {
+      let k = i, n = 0, subj = false;
+      while (k < mask.length && n < 8) {
+        while (k < mask.length && mask[k] === ' ') k++;
+        if (k >= mask.length) break;
+        let j = k;
+        while (j < mask.length && mask[j] !== ' ') j++;
+        const w = mask.slice(k, j).replace(/\u0003+$/, '').replace(/[.,?!;:'\"’”)\]}]+$/, '');
+        k = j; n++;
+        if (!w) continue;
+        const mm = /^(.+?)(이|가|께서|은|는)$/.exec(w);
+        if (mm && mm[1].length >= 2 && !AUTO_CONT.test(mm[1]) && !AUTO_CONT.test(w)) subj = true;
+        if (/-*(다|요|까|라|냐|지|고|며|니|서|면)$/.test(w)) break;   // 첫 마디 끝
+      }
+      if (subj) return true;
     }
     return false;
   }
@@ -493,15 +517,19 @@
       }
       if (cont) {
         const stop = autoClose(text, mask, 0, honorSpeaker(st));
+        const disc = autoDiscourseEnd(mask);          // '이 말씀을 마치시매' (v1.11.14)
+        const discCut = (disc >= 0 && disc < stop.at) ? disc : -1;
+        const closed = stop.closed || discCut >= 0;
+        const closeAt = discCut >= 0 ? discCut : stop.at;
         const turn = autoTurnSplit(mask, 0, st);      // 이 절에서 새 화자가 시작하는 자리
-        const spl = (turn >= 0 && turn < stop.at) ? turn : -1;
-        const cut = spl >= 0 ? spl : stop.at;
+        const spl = (turn >= 0 && turn < closeAt) ? turn : -1;
+        const cut = spl >= 0 ? spl : closeAt;
         if (cut > 0) {
           pieces.push({ k: 'a', s: 0, e: cut, open: !st.adqSpan });
           st.adqSpan = true;
         }
         if (spl >= 0) { pieces.push(seen); st.adq = false; st.adqSpan = false; st.honorOpen = false; i = spl; }
-        else if (stop.closed) { pieces.push(seen); st.adq = false; st.adqSpan = false; st.honorOpen = false; i = stop.at; }
+        else if (closed) { pieces.push(seen); st.adq = false; st.adqSpan = false; st.honorOpen = false; i = cut; }
         else i = text.length;
       }
     }
@@ -597,13 +625,16 @@
       const next = text[mk.i + 1] || '';
       const blank = mk.i === 0 || /\s/.test(prev) || QUOTE_OPEN_CTX.test(prev);
       const afterQ = !!prev && QUOTE_CH.test(prev);
+      /* 문장이 끝난 바로 뒤에 붙은 인용부호(…강요합니까?"g — 각주 글자)는 닫는 부호입니다 (v1.11.14).
+         이 자리를 여는 부호로 보면 그 인용이 책 끝까지 닫히지 않아, 그 뒤 모든 장이 대화로 덮입니다. */
+      const punctClose = /[.?!…]/.test(prev) && /[A-Za-z\d]/.test(next);
       const atEnd = !text.slice(mk.i + 1).replace(/^\s+/, '');   // 뒤에 아무 글자도 없음
       /* 붙어 있는 부호라도 뒤에 조사가 오면 닫는 부호, 낱말이 오면 여는 부호입니다
          (…훔쳐갔다'고 · …아니오?' 하고  ↔  …말하였다.'주께서 · …보여주며 '먼 궁')
          글 끝에 홀로 놓인 부호(…부를 것이다. ")는 닫는 부호입니다. */
       const opener = atEnd ? false
-        : (blank || afterQ ||
-           (!QUOTE_CLITIC.test(text.slice(mk.i + 1, mk.i + 4)) && /[가-힣A-Za-z]/.test(next)));
+        : (!punctClose && (blank || afterQ ||
+           (!QUOTE_CLITIC.test(text.slice(mk.i + 1, mk.i + 4)) && /[가-힣A-Za-z]/.test(next))));
       /* 앞 절에서 이어 온 인용의 머리에 다시 붙은 여는 부호 — 새로 열지 않고 잇습니다 */
       if (stack.length && k === 0 && mk.i <= 1 && opener) {
         out.push({ i: mk.i, act: 'lit', t: mk.t });
@@ -640,9 +671,10 @@
     return [];
   }
 
-  /** 장 전체의 인용부호 짝 → { 절 글자: [{i, act, t, lvl}] }
-      시 블록은 줄 단위로 그리므로 줄마다 따로 적습니다. */
-  function buildQuotePlan(chObj) {
+  /** 장 전체의 인용부호 짝 → { map: { 절 글자: [{i, act, t, lvl}] }, stack: 장 끝에 열린 인용 }
+      시 블록은 줄 단위로 그리므로 줄마다 따로 적습니다.
+      stackIn 을 넘기면 앞 장에서 이어 온 인용을 짝으로 봅니다 (v1.11.14). */
+  function buildQuotePlan(chObj, stackIn) {
     const items = [];
     for (const blk of (chObj && chObj.b) || []) {
       if (blk.k === 'po') {
@@ -652,13 +684,87 @@
       }
     }
     const map = Object.create(null);
-    const stack = [];
+    const stack = stackIn ? stackIn.map(q => ({ t: q.t, lvl: q.lvl })) : [];
     for (const text of items) {
       if (typeof text !== 'string' || !text) continue;
       const acts = quoteActs(quoteMarks(text), text, stack);
       if (acts.length && !(text in map)) map[text] = acts;
     }
-    return map;
+    return { map: map, stack: stack };
+  }
+
+  /* ---------- 장을 넘어 이어지는 대화 상태 (v1.11.14) ----------
+     산상수훈(마 5:3~7:27)처럼 담화가 장 경계를 넘어 계속되는 구간은, 6장·7장을
+     목차에서 바로 열어도 앞 장 끝의 화자·열린 인용을 이어받아야 빨강(.jw)과
+     왼쪽 수직선(.dq)이 제대로 그려집니다. 그래서 책 하나를 1장부터 차례로 훑어
+     각 장 첫머리의 상태(화자·인용부호 스택·자동 대화 상태)를 책당 한 번만 계산해
+     두고, makeCtx 가 그 장의 상태로 시작합니다. 화면에 그리는 것과 같은 함수
+     (autoRuns·parseRuns·updateSpeaker)를 쓰므로 이어 읽기와 결과가 같습니다. */
+  const BOOK_ENTRY = (typeof WeakMap === 'function') ? new WeakMap() : null;
+
+  function entryState() { return { dq: false, sq: false, lvl: 0, speaker: null }; }
+
+  /* 한 장의 상태만 훑기 — HTML 은 만들지 않습니다 */
+  function walkChapter(book, chObjIn, st, stackIn) {
+    const chObj = (global.FLStruct && global.FLStruct.ready())
+      ? global.FLStruct.apply(book, chObjIn, { mode: 'all' }) : chObjIn;
+    const auto = bookQuoteProfile(book).less || !chapterHasQuotes(chObj);
+    const plan = auto ? null : buildQuotePlan(chObj, stackIn);
+    const ctx = { state: st, bookId: book.id, autoDq: auto, qplan: plan ? plan.map : null };
+    for (const blk of chObj.b || []) {
+      if (blk.k === 'h') continue;
+      const inline = blk.k === 'lt';
+      const poem = blk.k === 'po';
+      for (const v of blk.vs || []) {
+        if (auto && !inline) closeAutoForList(ctx, book.id, chObj.n, v);
+        const items = poem ? (v.l || []) : [verseText(v)];
+        for (const text of items) {
+          if (!text) continue;
+          if (auto && !inline) { autoRuns(text, ctx); continue; }
+          const inQuote = (ctx.state.dq || ctx.state.sq);
+          const runs = parseRuns(text, ctx.state, ctx.qplan);
+          updateSpeaker(runs.filter(r => r.type === 'n').map(r => r.text).join(' '),
+            ctx.state, ctx.bookId, inQuote);
+        }
+      }
+      if (auto && !inline) ctx.state.adqSpan = false;   // 블록 경계에서 span 은 닫힙니다
+    }
+    return { state: ctx.state, stack: plan ? plan.stack : (stackIn || []) };
+  }
+
+  /* 책 하나의 장별 첫머리 상태 — 처음 필요할 때 한 번만 계산합니다 */
+  function bookEntries(book) {
+    if (!book || !book.ch) return null;
+    if (BOOK_ENTRY && BOOK_ENTRY.has(book)) return BOOK_ENTRY.get(book);
+    const out = [];
+    let st = entryState();
+    let stack = [];
+    for (const chObj of book.ch) {
+      out.push({ state: Object.assign({}, st), stack: stack.map(q => ({ t: q.t, lvl: q.lvl })) });
+      if (!chObj) continue;
+      const r = walkChapter(book, chObj, st, stack);
+      st = r.state;
+      stack = r.stack;
+    }
+    if (BOOK_ENTRY) BOOK_ENTRY.set(book, out);
+    return out;
+  }
+
+  function chapterEntry(book, ch) {
+    const n = Number(ch);
+    if (!book || !(n > 1)) return null;
+    const list = bookEntries(book);
+    return (list && list[n - 1]) || null;
+  }
+
+  /* 이어 온 인용을 여는 span 의 클래스 */
+  function contCls(st, inline) {
+    const lvl = (st && st.lvl) || 1;
+    const small = !(st && st.dq);
+    let cls = (lvl >= 2 ? 'dq dq2' : 'dq') + (small ? ' sq' : '') +
+      (lvl >= 2 ? '' : speakerCls(st));
+    if (inline) cls += ' inl';
+    return cls;
   }
 
   /* ---------- 텍스트 → 런(따옴표 상태 유지) ----------
@@ -669,8 +775,14 @@
     const src = toTokenText(text || '');
     const acts = (plan && typeof plan === 'object' && plan[text]) ||
       quoteActs(quoteMarks(src), src, stateStack(st));
-    let cur = { type: st.dq ? 'q' : (st.sq ? 's' : 'n'), lvl: st.dq ? (st.sq ? 2 : 1) : (st.sq ? 1 : 0), text: '' };
+    const typeOf = () => (st.dq ? 'q' : (st.sq ? 's' : 'n'));
+    const lvlOf = () => (st.dq ? (st.sq ? 2 : 1) : (st.sq ? 1 : 0));
+    let cur = { type: typeOf(), lvl: lvlOf(), text: '' };
     const flush = () => { if (cur.text) runs.push(cur); };
+    /* 겹인용 안쪽이 닫히면 바깥 인용 상태로 돌아갑니다 (v1.11.14) —
+       '"나더러 '주님, 주님' 하는 사람이라고 …"'(마 7:21)처럼 안쪽 작은따옴표가 닫힐 때
+       장 전체를 닫아 버려, 다음 절부터 예수님 말씀의 빨강이 풀리던 자리입니다. */
+    const stack = [];
     let pos = 0;
     for (const a of acts) {
       if (a.i > pos) cur.text += src.slice(pos, a.i);
@@ -679,11 +791,15 @@
       if (a.act === 'close') {
         flush();
         runs.push({ type: '/', lvl: st.lvl });
-        st.dq = false; st.sq = false; st.lvl = 0;
-        cur = { type: 'n', lvl: 0, text: '' };
+        const prev = stack.pop();
+        st.dq = prev ? prev.dq : false;
+        st.sq = prev ? prev.sq : false;
+        st.lvl = prev ? prev.lvl : 0;
+        cur = { type: typeOf(), lvl: st.lvl, text: '' };
         continue;
       }
       flush();
+      stack.push({ dq: st.dq, sq: st.sq, lvl: st.lvl });
       st.dq = a.t === 'q'; st.sq = a.t === 's'; st.lvl = a.lvl || 1;
       cur = { type: a.t, lvl: st.lvl, text: '', open: true };
     }
@@ -731,8 +847,16 @@
       .replace(/\u0005\d+\u0006/g, '');
   }
 
-  function updateSpeaker(narration, st, bookId) {
+  /* 대화 속의 1·2인칭 주어 — '내가 그들에게 말할 것이다'는 화자 자신의 말이지
+     새 화자가 아닙니다 (v1.11.14). 따옴표 역본에서 이 자리를 새 화자로 보면
+     예수님 말씀의 빨강이 거기서 끊깝니다(마 7:23). */
+  const PRONOUN_SUBJ = /^(내|나|너|너희|우리|저|제|당신|네|자네|그대|이|그|저들|여러분)(가|는|를|에게|게|의|도|와|과|께서)?$/;
+
+  function updateSpeaker(narration, st, bookId, inQuote) {
     if (!narration) return false;
+    /* 인용 안쪽의 서술은 화자 자신의 말입니다 — '그 날에 많은 사람이 나에게 말하기를'(마 7:22)
+       같은 자리에서 화자를 바꾸면 그 뒤 예수님 말씀의 빨강이 풀립니다 (v1.11.14). */
+    if (inQuote) return false;
     narration = speechText(narration);
     if (!narration) return false;
     SPEECH_RE.lastIndex = 0;
@@ -740,17 +864,22 @@
     while ((m = SPEECH_RE.exec(narration))) last = m;
     if (last) {
       const subj = last[1];
-      st.speaker = speakerKind(subj, narration.slice(Math.max(0, last.index - 12), last.index), bookId) || 'other';
-      return true;
+      if (!PRONOUN_SUBJ.test(subj)) {
+        st.speaker = speakerKind(subj, narration.slice(Math.max(0, last.index - 12), last.index), bookId) || 'other';
+        return true;
+      }
+      return false;
     }
     /* '천사는 … 말하였다' — 주제 조사(은/는)를 쓴 화자 */
     SPEECH_TOPIC_RE.lastIndex = 0;
     let t2 = null;
     while ((m = SPEECH_TOPIC_RE.exec(narration))) {
       if (TOPIC_STOP.test(m[1]) || TOPIC_OBJ.test(m[1])) continue;
+      if (topicIsVerb(m[1])) continue;          // '말하는 사람은' 같은 동사 꼴 (v1.11.14)
       t2 = m;
     }
     if (t2) {
+      if (PRONOUN_SUBJ.test(t2[1])) return false;
       st.speaker = speakerKind(t2[1], narration.slice(Math.max(0, t2.index - 12), t2.index), bookId) || 'other';
       return true;
     }
@@ -966,6 +1095,13 @@
     const stack = ctx.qstack;                  // [{cls, qm, open}]
     const plan = ctx.qplan || null;
 
+    /* 앞 장에서 이어 온 인용 — 이 장 첫머리에서 대화 span 을 다시 엽니다 (v1.11.14)
+       (6장으로 바로 들어와도 그 첫 절부터 빨강·수직선이 이어집니다) */
+    if (ctx.contOpen) {
+      ctx.contOpen = false;
+      if (!stack.length) stack.push({ cls: contCls(ctx.state, inline), qm: '', open: false });
+    }
+
     /* pre — 처음 열리는 대화 span 안쪽 맨 앞에 넣을 글자(절 번호) */
     const openAll = (pre) => {
       let put = false;
@@ -990,10 +1126,11 @@
 
     for (const v of vs) {
       ctx.curVerse = v.n;
+      const inQuote = !auto && (ctx.state.dq || ctx.state.sq);
       const runs = auto ? autoRuns(v.t || '', ctx) : parseRuns(v.t || '', ctx.state, plan);
       if (!auto) {
         const narration = runs.filter(r => r.type === 'n').map(r => r.text).join(' ');
-        updateSpeaker(narration, ctx.state, ctx.bookId);
+        updateSpeaker(narration, ctx.state, ctx.bookId, inQuote);
       }
 
       let pendingVn = (v.n !== prevN) ? '<sup class="vn" data-v="' + v.n + '">' + v.n + '</sup>' +
@@ -1040,7 +1177,10 @@
     // 따옴표 블록과 같이 다음 절로 이어 줍니다.
     // 도입어로 끝난 절(… 이르시되)은 다음 절·시 블록에서 대화가 열리므로 열어 둡니다 (v1.11.6)
     if (auto && !headless) {
-      if (!ctx.state.emptyOpen) { ctx.state.adq = false; ctx.state.adqSpan = false; }
+      /* 문단이 바뀌어도 대화는 이어집니다 (v1.11.14) — 새 서사인지는 다음 문단 첫
+         절에서 autoNewTurn 이 가리고, 말씀이 끝나는 자리는 종결구와 '마치시매'가
+         닫습니다. 이 블록에서 연 span 은 닫히므로 adqSpan 만 되돌립니다. */
+      ctx.state.adqSpan = false;
       stack.length = 0;
     }
     ctx.prevVerse = prevN;
@@ -1063,16 +1203,22 @@
     const auto = !!ctx.autoDq;
     const stack = ctx.qstack;
     const plan = ctx.qplan || null;
+    /* 앞 장에서 이어 온 인용 — 시 장 첫줄에서도 대화 span 을 다시 엽니다 (v1.11.14) */
+    if (ctx.contOpen) {
+      ctx.contOpen = false;
+      if (!stack.length) stack.push({ cls: contCls(ctx.state, false), qm: '', open: false });
+    }
     for (const v of vs) {
       ctx.curVerse = v.n;
       const lines = v.l || [];
       const stanza = (v.sb && prevN && v.n !== prevN) ? ' stanza' : '';
       let linesHtml = '';
       lines.forEach((ln) => {
+        const inQuote = !auto && (ctx.state.dq || ctx.state.sq);
         const runs = auto ? autoRuns(ln, ctx) : parseRuns(ln, ctx.state, plan);
         if (!auto) {
           const narration = runs.filter(r => r.type === 'n').map(r => r.text).join(' ');
-          updateSpeaker(narration, ctx.state, ctx.bookId);
+          updateSpeaker(narration, ctx.state, ctx.bookId, inQuote);
         }
         let lh = '';
         const openAll = () => {
@@ -1114,7 +1260,8 @@
     }
     stack.length = 0;
     if (auto) {
-      if (!ctx.state.emptyOpen) { ctx.state.adq = false; ctx.state.adqSpan = false; }
+      /* 문단이 바뀌어도 대화는 이어집니다 (v1.11.14) — span 은 줄마다 닫히므로 adqSpan 만 되돌립니다 */
+      ctx.state.adqSpan = false;
     }
     ctx.prevVerse = prevN;
     return html;
@@ -1125,9 +1272,15 @@
      출력 조판처럼 블록을 잘라 다시 그릴 때도 같은 문맥을 넘겨 씁니다. */
   function makeCtx(book, chObj, opts) {
     opts = opts || { mode: 'all' };
+    /* 앞 장에서 이어 온 화자·열린 인용 (v1.11.14) — 목차에서 6장을 바로 열어도
+       마 5:3 에서 시작한 예수님 말씀이 이어지도록 그 상태로 시작합니다. */
+    const entry = chapterEntry(book, chObj && chObj.n);
+    const plan = buildQuotePlan(chObj, entry ? entry.stack : null);
     const ctx = {
       bookId: book.id, chap: chObj && chObj.n, opts, fnTable: (chObj && chObj.fn) || [],
-      state: { dq: false, sq: false, lvl: 0, speaker: null }, prevVerse: 0, qstack: [],
+      state: entry ? Object.assign(entryState(), entry.state) : entryState(),
+      prevVerse: 0, qstack: [],
+      contOpen: !!(entry && (entry.state.dq || entry.state.sq)),
       xmap: null, showXref: opts.showXref !== false,
       strongMode: opts.strongMode || 'dot',
       showNotes: opts.showNotes !== false,
@@ -1137,8 +1290,9 @@
       // 장 하나에 남은 따옴표 자국 하나로 장이 뒤집히지 않도록, 그 책(역본)이
       // 따옴표를 거의 쓰지 않는 책이면 장과 상관없이 자동 분리를 켭니다 (v1.11.6)
       autoDq: opts.autoDq !== false && (bookQuoteProfile(book).less || !chapterHasQuotes(chObj)),
-      // 인용부호 짝 — 장 하나를 통째로 훑어 정해 둡니다 (v1.11.9)
-      qplan: buildQuotePlan(chObj),
+      // 인용부호 짝 — 장 하나를 통째로 훑어 정해 둡니다 (v1.11.9).
+      // 앞 장에서 열린 인용은 그 스택을 이어받아 짝을 맞춥니다 (v1.11.14)
+      qplan: plan.map,
       eraList: eraListFor(opts.chronology, book.id, chObj && chObj.n)
     };
     // 장의 구약 연결 주석 → 절 번호별 개수 (배지 표시용)
@@ -1157,6 +1311,17 @@
      은은한 교차 배경으로 묶습니다. 나머지 절은 지금처럼 문단으로 그립니다. */
   function hasGenealogy() {
     return !!(global.FLGenealogy && global.FLGenealogy.ready && global.FLGenealogy.ready());
+  }
+
+  /* 족보·명단은 말씀이 아닙니다 — 열려 있던 자동 대화를 여기서 닫습니다 (v1.11.14).
+     민 26장의 인구 조사처럼 '이르시되' 뒤에 명단이 길게 이어지는 곳에서
+     대화가 장 끝까지 번지던 자리를 막습니다. */
+  function closeAutoForList(ctx, bookId, ch, v) {
+    if (!ctx.autoDq || !hasGenealogy() || !bookId || !ch || !v) return;
+    if (!global.FLGenealogy.at(bookId, ch, v.n)) return;
+    ctx.state.adq = false;
+    ctx.state.adqSpan = false;
+    ctx.state.emptyOpen = false;
   }
 
   /* 한 블록의 절들을 [보통 문단 | 족보 구간] 으로 이어지는 대로 나눕니다 */
@@ -1221,6 +1386,7 @@
   }
 
   function genHtml(vs, ctx, cfg) {
+    if (vs && vs.length) closeAutoForList(ctx, ctx.bookId, ctx.chap, vs[0]);
     const units = genUnits(vs, ctx, cfg);
     if (!units.length) return '';
     // 전부 보통 문단(족보 표 앞뒤의 머리말)이면 표로 감싸지 않습니다

@@ -1348,12 +1348,15 @@
     const ok = window.FLStrong && FLStrong.state().ok;
     const notes = (window.FLRender && FLRender.notesOf)
       ? FLRender.notesOf(bid, ch, vn, noteKeyOf(tid, bid, ch)) : [];
-    if (!ok && !notes.length) {
+    const dictOn = !!DICT.admin;
+    if (!ok && !notes.length && !dictOn) {
       toast('설정 → 🔗 관주·원어팩을 불러오면 절 번호로 관주와 원어를 볼 수 있습니다');
       return;
     }
-    // 팩이 있으면 늘 보던 관주부터, 없으면 난외주부터 엽니다
-    VS.vn = vn; VS.tab = ok ? 'xr' : 'note'; VS.limit = 15; VS.refs = null; VS.rows = null; VS.xrc = null;
+    // 팩이 있으면 늘 보던 관주부터, 없으면 난외주부터 엽니다 (관리자 모드는 단어 색부터)
+    VS.vn = vn; VS.tab = ok ? 'xr' : (notes.length ? 'note' : 'dict'); VS.limit = 15;
+    VS.refs = null; VS.rows = null; VS.xrc = null;
+    DICT.sel = '';
     VS.tr = tid;
     $('#verseTitle').textContent = (b ? b.name : '') + ' ' + ch + ':' + vn;
     $('#verseSub').textContent = trName(tid) || '';
@@ -1381,10 +1384,11 @@
       xrc: VS.xrc.length,
       note: notes.length
     };
-    const LABEL = { xr: '관주', w: '원전분해', lex: '원어', xrc: '구약 연결', note: '난외주' };
+    const LABEL = { xr: '관주', w: '원전분해', lex: '원어', xrc: '구약 연결', note: '난외주', dict: '✏️ 단어 색' };
     $$('#verseTabs button').forEach(btn => {
       const k = btn.dataset.vtab;
-      btn.hidden = (k === 'xrc' && !counts.xrc) || (k === 'note' && !counts.note) || (!ok && k !== 'note');
+      btn.hidden = (k === 'xrc' && !counts.xrc) || (k === 'note' && !counts.note) ||
+        (k === 'dict' && !dictOn) || (!ok && k !== 'note' && k !== 'dict');
       btn.textContent = LABEL[k] + (counts[k] ? ' ' + counts[k] : '');
       btn.classList.toggle('on', k === VS.tab);
       btn.onclick = () => { VS.tab = k; renderVerseTab(); };
@@ -1401,6 +1405,7 @@
     if (VS.tab === 'w') return renderVerseWords(body);
     if (VS.tab === 'lex') return renderVerseLex(body);
     if (VS.tab === 'xrc') return renderVerseXrc(body);
+    if (VS.tab === 'dict') return renderVerseDict(body);
   }
 
   function renderVerseNote(body) {
@@ -1566,6 +1571,288 @@
       c = 1;
     }
     go(S.index.books[bi].id, c);
+  }
+
+  /* ---------------- 탈님 전용 인명·지명·색상 사전 (관리자 모드 · v1.11.14) ----------------
+     · 기본 상태에서는 수정 버튼이 하나도 보이지 않습니다(친구에게는 읽기 전용).
+     · ⚙ 읽기 설정 맨 아래 정보 줄(레마 바이블 · PWA v…)을 5번 연속 누르면 「관리자
+       사전 수정 모드」가 켜지고, 설정에 「✏️ 내 인명·지명·색상 사전」 줄과 절 정보
+       시트의 「✏️ 단어 색」 탭이 나타납니다. 다시 5번 누르면 꺼집니다.
+     · 정한 단어는 localStorage(fl.dict.v1)에 남고, FLColor.colorize 가 규칙보다 먼저
+       칠합니다. 추가·해제하는 순간 go() 로 본문을 다시 그려 바로 보입니다. */
+  const LS_DICT = 'fl.dict.v1';
+  const DICT_CLS = [
+    { v: 'c-name', n: '인명', d: '흰색 고딕' },
+    { v: 'c-place', n: '지명', d: '분홍' },
+    { v: 'c-god', n: '하나님', d: '보라' },
+    { v: 'c-jesus', n: '예수님', d: '빨강' },
+    { v: 'c-spirit', n: '성령님', d: '진분홍' },
+    { v: 'c-angel', n: '천사', d: '금색' },
+    { v: 'c-speaker', n: '화자', d: '파랑' },
+    { v: 'c-listener', n: '청자', d: '하늘' },
+    { v: 'plain', n: '색·고딕 해제', d: '보통 글씨' }
+  ];
+  const DICT = { admin: 0, map: {}, taps: 0, tapT: 0, sel: '' };
+
+  /* 조사 떼기 — 두 글자 이상 조사와, 이름 끝에 붙기 쉬운 한 글자 조사만 봅니다.
+     ('베드로'의 '로', '바울로'의 '로'처럼 이름 끝 글자를 조사로 떼지 않도록 '로'는 넣지 않았습니다) */
+  const JOSA_STRIP = ['에게서', '으로부터', '에게', '에서는', '으로서', '으로써', '부터', '까지',
+    '이며', '이라', '이요', '에는', '에도', '으로', '에서', '한테', '처럼', '보다', '께서',
+    '이나', '라고', '라는', '들이', '들을', '들은', '이란', '라는', '이', '가', '을', '를', '은', '는',
+    '의', '에', '와', '과', '도', '만', '들', '께'];
+
+  function stripJosa(w) {
+    for (const j of JOSA_STRIP) {
+      if (w.length > j.length + 1 && w.slice(-j.length) === j) return w.slice(0, -j.length);
+    }
+    return w;
+  }
+
+  function dictLoad() {
+    try {
+      const d = JSON.parse(localStorage.getItem(LS_DICT) || 'null');
+      if (d) { DICT.admin = d.admin ? 1 : 0; DICT.map = (d.map && typeof d.map === 'object') ? d.map : {}; }
+    } catch (e) { DICT.admin = 0; DICT.map = {}; }
+    pushDict();
+  }
+  function dictSave() {
+    try { localStorage.setItem(LS_DICT, JSON.stringify({ admin: DICT.admin, map: DICT.map })); } catch (e) {}
+  }
+  function pushDict() {
+    if (window.FLColor && FLColor.setDict) FLColor.setDict(DICT.map);
+  }
+
+  function dictGroups() {
+    const g = {};
+    for (const w in DICT.map) (g[DICT.map[w]] = g[DICT.map[w]] || []).push(w);
+    return g;
+  }
+
+  /* 단어 넣기·빼기 — 같은 분류를 다시 고르면 취소(빼기)입니다 */
+  function dictSet(word, cls) {
+    let w = String(word || '').trim();
+    w = w.replace(/^[\s,.;:!?'"“”‘’·()\[\]]+/, '').replace(/[\s,.;:!?'"“”‘’·()\[\]]+$/, '');
+    if (!w) { toast('단어를 입력해 주십시오'); return false; }
+    if (w.length > 14) { toast('14자까지 넣을 수 있습니다'); return false; }
+    if (!cls) cls = 'c-name';
+    let msg;
+    if (DICT.map[w] === cls) { delete DICT.map[w]; msg = '「' + w + '」 규칙을 뺐습니다'; }
+    else { DICT.map[w] = cls; msg = '「' + w + '」 → ' + dictClsName(cls); }
+    dictSave(); pushDict(); dictPaintList(); dictRerender();
+    toast(msg);
+    return true;
+  }
+
+  function dictClsName(v) {
+    const c = DICT_CLS.find(x => x.v === v);
+    return c ? c.n : v;
+  }
+
+  function dictPaintList() {
+    const box = $('#dictList');
+    if (!box) return;
+    const g = dictGroups();
+    let html = '';
+    for (const c of DICT_CLS) {
+      const list = g[c.v];
+      if (!list || !list.length) continue;
+      html += '<div class="dict-grp"><div class="dict-grp-h"><b class="' + c.v + '">' + c.n + '</b>' +
+        '<span>' + c.d + ' · ' + list.length + '개</span></div><div class="dict-chips">' +
+        list.map(w => '<button type="button" class="dict-chip" data-dw="' + esc(w) + '" title="눌러서 빼기">' +
+          esc(w) + '<i aria-hidden="true">✕</i></button>').join('') + '</div></div>';
+    }
+    box.innerHTML = html || '<div class="empty">아직 정한 단어가 없습니다 — 위에 단어를 넣고 분류를 골라 「추가」를 누르면 본문에 바로 칠해집니다</div>';
+  }
+
+  /* 사전을 바꾸면 지금 화면을 다시 그립니다 (비교 보기 포함) */
+  function dictRerender() {
+    if (!S.index || !S.index.books || !S.index.books.length) return;
+    try { go(S.bookId, S.chap, { keepScroll: true, quiet: true }); } catch (e) {}
+    if (sheetOpen && $('#sheet-verse').classList.contains('on') && VS.tab === 'dict') {
+      setTimeout(() => { try { renderVerseTab(); } catch (e) {} }, 60);
+    }
+  }
+
+  function setAdmin(on, quiet) {
+    DICT.admin = on ? 1 : 0;
+    dictSave();
+    const row = $('#row-dict');
+    if (row) row.hidden = !on;
+    document.documentElement.setAttribute('data-admin', on ? '1' : '0');
+    /* 절 정보 시트의 「✏️ 단어 색」 탭 — 관리자 모드에서만 보입니다 */
+    const tab = document.querySelector('#verseTabs button[data-vtab="dict"]');
+    if (tab) tab.hidden = !on || !VS.vn;
+    if (!quiet) toast(on ? '관리자 사전 수정 모드 켜짐 — 다시 5번 누르면 꺼집니다' : '관리자 사전 수정 모드 꺼짐');
+  }
+
+  /* 정보 줄 5번 연타 */
+  function bindAdminTap() {
+    const el = $('#appInfoLine');
+    if (!el) return;
+    el.style.cursor = 'default';
+    el.addEventListener('click', () => {
+      const now = Date.now();
+      if (now - DICT.tapT > 1400) DICT.taps = 0;
+      DICT.tapT = now;
+      DICT.taps++;
+      if (DICT.taps >= 5) { DICT.taps = 0; setAdmin(!DICT.admin); }
+    });
+  }
+
+  /* 사전 시트 */
+  function openDictSheet() {
+    dictPaintList();
+    const share = $('#dictShare');
+    if (share) share.hidden = !(navigator.share && navigator.canShare);
+    openSheet('sheet-dict');
+  }
+
+  function dictCopyText() {
+    const g = dictGroups();
+    const d = new Date();
+    const pad = (n) => (n < 10 ? '0' + n : '' + n);
+    let out = '[레마 바이블 인명·지명·색상 수정 목록]';
+    out += '\n(' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' · ' +
+      (trName(S.trId) || '본문') + ')\n';
+    let any = false;
+    for (const c of DICT_CLS) {
+      const list = g[c.v];
+      if (!list || !list.length) continue;
+      any = true;
+      out += '\n· ' + c.n + '(' + c.d + ', ' + list.length + '): ' + list.join(', ');
+    }
+    if (!any) out += '\n\n(아직 수정한 단어가 없습니다)';
+    return out;
+  }
+
+  async function copyToClipboard(tx) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(tx);
+        return true;
+      }
+    } catch (e) {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = tx;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  /* 절 하나의 낱말 목록 — 토큰·문장부호를 걷고 조사를 떼어 냅니다 */
+  function dictWordsOf(raw) {
+    const plain = String(raw || '')
+      .replace(/⟦[^⟧]*⟧/g, ' ')
+      .replace(/[“‘”’'"「」『』()\[\]{}]/g, ' ')
+      .replace(/[.,;:!?·…·]/g, ' ');
+    const out = [], seen = {};
+    for (const piece of plain.split(/\s+/)) {
+      let w = piece.trim();
+      if (!w || w.length < 2) continue;
+      if (!/^[가-힣]+$/.test(w)) continue;
+      w = stripJosa(w);
+      if (!w || w.length < 2 || w.length > 8 || seen[w]) continue;
+      if (/다$/.test(w) && w.length >= 4) continue;      // '말씀하셨다' 같은 서술 꼴
+      if (/(요|까|니|며|면|고)$/.test(w)) continue;
+      seen[w] = 1;
+      out.push(w);
+      if (out.length >= 80) break;
+    }
+    return out;
+  }
+
+  function dictClassOf(w) {
+    if (DICT.map[w]) return DICT.map[w];
+    if (window.FLColor && FLColor.classify) return FLColor.classify(w);
+    return '';
+  }
+
+  function renderVerseDict(body) {
+    const book = colBook(VS.tr || S.trId) || S.book;
+    const words = dictWordsOf(verseTextIn(book, S.chap, VS.vn));
+    if (!words.length) {
+      body.innerHTML = '<div class="empty">이 절에서 고를 낱말이 없습니다</div>';
+      return;
+    }
+    const sel = DICT.sel && words.indexOf(DICT.sel) >= 0 ? DICT.sel : '';
+    let html = '<p class="note-hint">낱말을 누르면 그 낱말의 색·고딕을 바로 바꿉니다 — 같은 분류를 다시 고르면 취소됩니다</p>' +
+      '<div class="dict-words">' + words.map(w => {
+        const cls = dictClassOf(w);
+        return '<button type="button" class="dict-w' + (cls && cls !== 'plain' ? ' ' + cls : '') +
+          (w === sel ? ' on' : '') + '" data-dw2="' + esc(w) + '">' + esc(w) + '</button>';
+      }).join('') + '</div>';
+    if (sel) {
+      html += '<div class="dict-pick"><div class="dict-pick-h">「' + esc(sel) + '」 은(는)</div><div class="dict-picks">' +
+        DICT_CLS.map(c => '<button type="button" class="dict-pk' + (DICT.map[sel] === c.v ? ' on' : '') +
+          '" data-pk="' + c.v + '">' + c.n + '</button>').join('') + '</div></div>';
+    }
+    body.innerHTML = html;
+  }
+
+  function bindDict() {
+    dictLoad();
+    setAdmin(!!DICT.admin, true);
+    bindAdminTap();
+
+    const btn = $('#btn-dict');
+    if (btn) btn.onclick = openDictSheet;
+    const cl = $('#dict-close');
+    if (cl) cl.onclick = closeSheets;
+
+    const add = $('#dictAdd');
+    const input = $('#dictWord');
+    const pick = $('#dictCls');
+    if (add) add.onclick = () => {
+      if (dictSet(input.value, pick.value) && input) { input.value = ''; input.focus(); }
+    };
+    if (input) input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); add && add.click(); }
+    });
+
+    const list = $('#dictList');
+    if (list) list.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-dw]');
+      if (!chip) return;
+      const w = chip.dataset.dw;
+      delete DICT.map[w];
+      dictSave(); pushDict(); dictPaintList(); dictRerender();
+      toast('「' + w + '」 규칙을 뺐습니다');
+    });
+
+    const cp = $('#dictCopy');
+    if (cp) cp.onclick = async () => {
+      const tx = dictCopyText();
+      const ok = await copyToClipboard(tx);
+      toast(ok ? '복사했습니다 — Pickle 채팅창에 붙여넣으면 임마누엘에게 전달됩니다'
+        : '복사하지 못했습니다 — 아래 공유를 눌러 주십시오');
+      if (!ok && navigator.share) { try { await navigator.share({ text: tx }); } catch (e) {} }
+    };
+    const sh = $('#dictShare');
+    if (sh) {
+      sh.hidden = !(navigator.share && navigator.canShare);
+      sh.onclick = async () => {
+        try { await navigator.share({ title: '레마 바이블 수정 목록', text: dictCopyText() }); }
+        catch (e) {}
+      };
+    }
+    const off = $('#dictOff');
+    if (off) off.onclick = () => { setAdmin(false); closeSheets(); };
+
+    /* 절 정보 시트 — 낱말 누르기 · 분류 누르기 */
+    const vb = $('#verseBody');
+    if (vb) vb.addEventListener('click', (e) => {
+      const w = e.target.closest('[data-dw2]');
+      if (w) { DICT.sel = (DICT.sel === w.dataset.dw2) ? '' : w.dataset.dw2; renderVerseTab(); return; }
+      const pk = e.target.closest('[data-pk]');
+      if (pk && DICT.sel) { dictSet(DICT.sel, pk.dataset.pk); DICT.sel = ''; renderVerseTab(); }
+    });
   }
 
   /* ---------------- 시트 ---------------- */
@@ -2606,6 +2893,7 @@
     }
     S.trId = active;
     S.books = {};
+    bindDict();         // 탈님 전용 사전 (관리자 모드 · localStorage)
     loadCmp();          // 지난번에 비교하던 칸이 있으면 이어서
     await loadIndex();
     updateTrUI();

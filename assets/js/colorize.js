@@ -56,7 +56,7 @@
   /* 조사가 붙은 꼴까지 같은 낱말로 봅니다 — '예루살렘에', '애굽에서', '요단을'
      (긴 이름을 앞에 두고 찾으므로 '엘리에셀'은 '엘리에셀'로, '요나단'은 '요나단'으로 먼저 잡힙니다) */
   const TAIL = '에게|에게서|으로서|으로써|으로|에서|부터|까지|이라|이란|이며|이요|이니|이었|이고|' +
-               '이나|이여|이오|이시|이에|란|라|며|니|여|요|나|이|가|은|는|을|를|과|와|의|에|도|만|로|아(?![가-힣])|께서';
+               '이나|이여|이오|이시|이에|란|라|며|니|여|요|나|이|가|은|는|을|를|과|와|의|에|도|만|로|아(?![가-힣])|께|께서';
   const TAIL_RE = '(?=(?:' + TAIL + ')|[^가-힣]|$)';
 
   /* 낱말 첫머리에서만 지명을 잡습니다 (v1.11.4).
@@ -217,22 +217,42 @@
     // 성령님
     { cls: 'c-spirit', re: /(성령님|성령|하나님의 영|주님의 영|보혜사|진리의 영)/g },
     // 하나님
-    { cls: 'c-god', re: /(주 하나님|하나님|하느님|여호와|전능하신 하나님|전능자|만군의 주|지극히 높으신 분|지극히 높으신|주님|주께서)/g },
-    // 나이 (예: 백 살, 서른 살, 아흔아홉 살)
+    { cls: 'c-god', re: /(주 하나님|하나님|하느님|여호와|전능하신 하나님|전능자|만군의 주|지극히 높으신 분|지극히 높으신|주님|주께서)/g }
+  ];
+
+  /* ---------- 나이 · 기간 (v1.11.14) ----------
+     '칠 년이 지나서 야곱이 … 말하였다'처럼 수사+단위가 화자 규칙에 먼저 걸리면
+     '년'이 화자(파랑)로 칠해지고 기간색이 통째로 빠집니다. 수사는 사람 이름·화자와
+     겹칠 수 없으니, 나이·기간은 다른 어떤 표시보다 먼저 칩니다. */
+  const NUM_RULES = [
+    // 나이 — 붙여 쓴 꼴 (백서른 살에 · 구백삼십 세에)
     {
       cls: 'c-age',
-      re: /([가-힣]{1,7})\s?살(?=[이가을에쯤도]|[\s,.)]|$)/g,
-      test: (m) => isNumeral(m.replace(/\s?살$/, ''))
+      re: /(?<![가-힣])([가-힣]{1,7}|\d[\d,.]{0,7})(살|세)(?=[이가을에쯤도라를부터]|[\s,.)·]|$)/g,
+      test: (m, g) => isAgeNumeral(g[1], g[2])
     },
-    // 기간 · 시기 (예: 사백 년, 사십 일, 이레)
+    // 나이 — 띄어 쓴 꼴 (백서른 살에 · 일백삼십 세에)
+    {
+      cls: 'c-age',
+      re: /(?<![가-힣])([가-힣]{1,7}|\d[\d,.]{0,7})\s(살|세)(?=[이가을에쯤도라를부터]|[\s,.)·]|$)/g,
+      test: (m, g) => isAgeNumeral(g[1], g[2])
+    },
+    // 기간 — 붙여 쓴 꼴 (사십일 · 이레 · 엿새)
     {
       cls: 'c-dur',
-      re: /([가-힣]{1,7})(년|개월|주일|시간|세대|이레|사흘|나흘|닷새|엿새|이틀|하루|열흘|보름|달)(?=[\s,.)가-힣]|$)/g,
-      test: (m, g) => isNumeral(g[1])
+      re: /(?<![가-힣])([가-힣]{1,7}|\d[\d,.]{0,7})(년|개월|주일|시간|세대|이레|사흘|나흘|닷새|엿새|이틀|하루|열흘|보름|달)(?=[\s,.)가-힣·]|$)/g,
+      test: (m, g) => isDurNumeral(g[1])
     },
+    // 기간 — 띄어 쓴 꼴 (팔백 년을 · 삼백육십오 년을 · 일 주일)
     {
       cls: 'c-dur',
-      re: /([가-힣]{1,7})\s(일)(?=\s*(?:동안|만|후|뒤|째|이나|이|을|에|,|\.|$))/g,
+      re: /(?<![가-힣])([가-힣]{1,7}|\d[\d,.]{0,7})\s(년|개월|주일|시간|세대|달)(?=[\s,.)가-힣·]|$)/g,
+      test: (m, g) => isDurNumeral(g[1])
+    },
+    // 기간 — 띄어 쓴 '일'(사십 일 · 삼 일)
+    {
+      cls: 'c-dur',
+      re: /(?<![가-힣])([가-힣]{1,7}|\d[\d,.]{0,7})\s(일)(?=\s*(?:동안|만|후|뒤|째|이나|이|을|에|,|\.|$))/g,
       test: (m, g) => isNumeral(g[1])
     }
   ];
@@ -247,6 +267,9 @@
   const TOPIC_STOP = /^(것|이것|그것|저것|무엇|모든|오직|이에|그러나|그러므로|그런즉|이때|그때|이날|그날|오늘|내일|저녁|아침|말|말씀|이같|누구|어느|만일|진실로|무릇)$/;
   /* '여자에게는'·'남자에게는'처럼 여격·부사격에 주제 조사가 붙은 꼴은 주어가 아닙니다 */
   const TOPIC_OBJ = /(에게|께|더러|한테|에|로|으로|에서|부터|까지|처럼|보다)$/;
+  /* '말하는·가르치는'처럼 동사 꼴이 주제 조사와 붙어 주어처럼 보이는 자리를 가립니다 (v1.11.14) */
+  const TOPIC_VERB = /(하|치|되)$/;
+  const TOPIC_SPEECHWORD = /^(말하|말씀하|이르|대답하|가르치|물어|물었|외치|부르짖|여쭈|명하|전하|일러|일렀|묻)/;
   /* '함께'의 '께'는 여격 조사가 아닙니다 — '함'(Ham)이 듣는 대상이 되던 것을 막습니다 (v1.11.4) */
   const DATIVE = new RegExp('([가-힣\u4e00-\u9fff]{1,10})(에게서|에게|더러|(?<!함)께(?!서))\\s*[^"\'.!?]{0,30}?' + VERB, 'g');
 
@@ -264,13 +287,61 @@
   const ANGEL_ONLY = { '그룹': /^(들|을|이|은|는|의|사이|위|아래|앞|두|하나|둘|날개|얼굴)/ };
   const ANGEL_SUBJ = /^(천사|천사들|천사장|天使|天使들|使者|가브리엘|미가엘|그룹|스랍)$/;
 
+  /* 수사 단위(년·살·세…)는 주어가 아닙니다 — '칠 년이 지나서 야곱이 … 말하였다'에서
+     '년'이 화자로 칠해지던 자리를 막습니다 (v1.11.14) */
+  const COUNTER_SUBJ = /^(년|살|세|달|일|명|번|개|마리|그루|째|가지)$/;
+
   const DIVINE = /^(하나님|하느님|주님|여호와|예수|그리스도|예수님|성령|성령님|주|만군의 주|나|우리|너|당신|그|그들|그분)$/;
 
   const NUMERAL_CHARS = /^[일이삼사오육칠팔구십백천만억한두세네다섯여섯일곱여덟아홉열스물서른마흔쉰예순일흔여든아흔몇여러]+$/;
+  const DIGITS = /^[\d][\d,.]*$/;
   function isNumeral(prefix) {
     if (!prefix) return false;
     const core = prefix.trim();
+    if (DIGITS.test(core)) return true;              // 아라비아 숫자 (130세 · 800년)
     return !!core && NUMERAL_CHARS.test(core);
+  }
+  /* 나이 앞 숫자 (v1.11.14) — '백서른 살'·'구백삼십 세'·'일백삼십 세에'
+     '세'는 '이 세 가지'·'몇 세기'처럼 셈·연대와 글자가 겹쳐, 두 글자 이상 수사일 때만 나이로 봅니다. */
+  function isAgeNumeral(prefix, unit) {
+    const core = (prefix || '').trim();
+    if (!core || !isNumeral(core)) return false;
+    if (unit === '세' && !DIGITS.test(core) && core.length < 2) return false;
+    return true;
+  }
+  /* 기간 앞 숫자 — '이 세대'·'이 달'처럼 수사가 아닌 지시어를 가려 냅니다 (v1.11.14) */
+  function isDurNumeral(prefix) {
+    const core = (prefix || '').trim();
+    if (!core || !isNumeral(core)) return false;
+    if (!DIGITS.test(core) && core.length === 1 && /^(이|그|저)$/.test(core)) return false;
+    return true;
+  }
+
+  /* ---------- 탈님이 직접 정한 단어 사전 (v1.11.14) ----------
+     관리자 모드에서 넣은 단어는 규칙(사전·색)보다 먼저, 가장 세게 칩니다.
+     'plain' 은 색·고딕을 걷어 내라는 뜻입니다(규칙이 잘못 칠한 자리 되돌리기). */
+  const USER = { map: null, re: null, cls: null };
+
+  function setDict(map) {
+    USER.map = (map && typeof map === 'object') ? map : null;
+    USER.re = null;
+    USER.cls = Object.create(null);
+    const words = Object.keys(USER.map || {}).filter(w => w && w.length).sort((a, b) => b.length - a.length);
+    if (!words.length) return;
+    const safe = words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    try {
+      USER.re = new RegExp('(?<![가-힣])(' + safe.join('|') + ')' + TAIL_RE, 'g');
+    } catch (e) { USER.re = null; }
+    for (const w of words) USER.cls[w] = USER.map[w];
+  }
+
+  /* 낱말 하나의 지금 색 분류 (절 정보 시트의 '단어 색' 탭이 씁니다) */
+  function classify(word) {
+    const w = String(word || '');
+    if (!w) return '';
+    const html = colorize(w, {});
+    const m = /<span class="([^"]*)">/.exec(html);
+    return m ? m[1] : '';
   }
 
   function esc(s) {
@@ -297,7 +368,39 @@
     const marks = [];
     let m;
 
-    // 0) 천사 — 화자·청자 자리보다 먼저 잡습니다 (파랑·하늘보다 금색이 먼저, v1.11.6)
+    // 0) 탈님이 정한 단어 — 규칙보다 먼저, 가장 세게 (v1.11.14)
+    if (USER.re) {
+      USER.re.lastIndex = 0;
+      let mu;
+      while ((mu = USER.re.exec(raw))) {
+        const w = mu[1];
+        const s = mu.index, e = s + w.length;
+        const cls = USER.cls[w];
+        if (!cls) continue;
+        marks.push({ s, e, cls: cls === 'plain' ? '__plain' : cls });
+      }
+      if (marks.length) {
+        // 긴 단어가 이김 — 앞에서부터 짧은 것이 먼저 잡히면 겹침으로 버려집니다
+        marks.sort((x, y) => x.s - y.s || (y.e - y.s) - (x.e - x.s));
+        const keep = [];
+        for (const mk of marks) if (!overlaps(keep, mk.s, mk.e)) keep.push(mk);
+        marks.length = 0;
+        for (const mk of keep) marks.push(mk);
+      }
+    }
+
+    // 1) 나이·기간 — 수사+단위는 다른 표시와 겹치지 않으므로 가장 먼저 칩니다 (v1.11.14)
+    for (const rule of NUM_RULES) {
+      rule.re.lastIndex = 0;
+      while ((m = rule.re.exec(raw))) {
+        const s = m.index, e = s + m[0].length;
+        if (rule.test && !rule.test(m[0], m)) continue;
+        if (overlaps(marks, s, e)) continue;
+        marks.push({ s, e, cls: rule.cls });
+      }
+    }
+
+    // 1) 천사 — 화자·청자 자리보다 먼저 잡습니다 (파랑·하늘보다 금색이 먼저, v1.11.6)
     ANGEL.lastIndex = 0;
     while ((m = ANGEL.exec(raw))) {
       const word = m[1];
@@ -323,6 +426,7 @@
     while ((m = SPEECH.exec(raw))) {
       const name = m[1];
       if (DIVINE.test(name)) continue;
+      if (COUNTER_SUBJ.test(name)) continue;    // '칠 년이 … 말하였다' — 수사 단위
       if (ANGEL_SUBJ.test(name)) continue;      // 천사는 금색으로 먼저 칠해 두었습니다
       const s = m.index, e = m.index + name.length;
       if (!overlaps(marks, s, e)) marks.push({ s, e, cls: 'c-speaker' });
@@ -334,6 +438,8 @@
       if (DIVINE.test(name)) continue;
       if (TOPIC_STOP.test(name)) continue;
       if (TOPIC_OBJ.test(name)) continue;
+      if (TOPIC_VERB.test(name) || TOPIC_SPEECHWORD.test(name)) continue;   // '말하는 사람은' (v1.11.14)
+      if (COUNTER_SUBJ.test(name)) continue;                                  // '칠 년이' 같은 수사 단위
       if (ANGEL_SUBJ.test(name)) continue;
       const s = m.index, e = m.index + name.length;
       if (!overlaps(marks, s, e)) marks.push({ s, e, cls: 'c-speaker' });
@@ -388,6 +494,7 @@
     }
     for (const mk of marks) {
       if (mk.s < pos) continue;
+      if (mk.cls === '__plain') { flush(mk.e, true); continue; }   // 색·고딕 해제 — 막기만 합니다
       flush(mk.s, true);
       out += '<span class="' + mk.cls + '">';
       flush(mk.e, false);
@@ -415,5 +522,5 @@
     ]}
   ];
 
-  global.FLColor = { colorize, LEGEND, esc };
+  global.FLColor = { colorize, LEGEND, esc, setDict, classify };
 })(window);

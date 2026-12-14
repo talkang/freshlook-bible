@@ -14,7 +14,7 @@
 <meta property="og:description" content="레마 바이블 — 내 성경 TXT로 읽는 대화·시·편지 조판과 8색 코드, 다크·화이트, 책별 여백성경 PDF.">
 <meta property="og:url" content="https://talkang.github.io/rhema-bible/">
 <meta property="og:image" content="https://talkang.github.io/rhema-bible/assets/icons/icon-512.png">
-<meta name="app-version" content="1.11.13">
+<meta name="app-version" content="1.11.14">
 <meta name="description" content="가지고 있는 성경 TXT를 불러와 대화·시·편지 조판과 8색 코드, 다크/화이트로 읽는 한국어 성경 앱(PWA). 앱에는 본문이 들어 있지 않으며 불러온 본문은 기기에만 저장됩니다.">
 <script>
 /* 저장된 테마·글꼴을 첫 화면 전에 적용합니다 (저장소가 막히면 무시하고 기본값) */
@@ -34,10 +34,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..800&family=Noto+Serif+KR:wght@300..800&display=swap">
-<link rel="manifest" href="manifest.webmanifest?v=1.11.13">
-<link rel="icon" href="assets/icons/favicon-32.png?v=1.11.13" sizes="32x32" type="image/png">
-<link rel="icon" href="assets/icons/favicon.svg?v=1.11.13" type="image/svg+xml">
-<link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=1.11.13">
+<link rel="manifest" href="manifest.webmanifest?v=1.11.14">
+<link rel="icon" href="assets/icons/favicon-32.png?v=1.11.14" sizes="32x32" type="image/png">
+<link rel="icon" href="assets/icons/favicon.svg?v=1.11.14" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=1.11.14">
 <link rel="stylesheet" href="assets/css/app.css">
 <link rel="stylesheet" href="assets/css/print.css">
 <link rel="stylesheet" href="assets/css/appendix.css">
@@ -216,6 +216,10 @@
     <div><div class="lab">🖨️ 출력 / PDF</div><div class="hint">책별 여백성경으로 조판해 인쇄하거나 PDF로 저장합니다</div></div>
     <button class="chipbtn" id="btn-print">열기</button>
   </div>
+  <div class="row" id="row-dict" hidden>
+    <div><div class="lab">✏️ 내 인명·지명·색상 사전</div><div class="hint" id="dictHint">규칙이 놓친 이름·지명을 직접 정하고, 잘못 칠해진 단어를 되돌립니다</div></div>
+    <button class="chipbtn" id="btn-dict" type="button">열기</button>
+  </div>
   <div class="trsec" id="trSection">
     <button class="trhead" id="trHead" type="button" aria-expanded="false" aria-controls="trBody">
       <span class="trhead-lab">📚 번역본</span>
@@ -240,7 +244,7 @@
   </div>
   <div class="row">
     <div class="lab">정보</div>
-    <div class="hint" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.11.13</div>
+    <div class="hint" id="appInfoLine" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.11.14</div>
   </div>
   <input type="file" id="file-input" accept=".txt,text/plain" hidden>
 </section>
@@ -344,8 +348,40 @@
     <button type="button" data-vtab="lex" role="tab">원어</button>
     <button type="button" data-vtab="note" role="tab" hidden>난외주</button>
     <button type="button" data-vtab="xrc" role="tab" hidden>구약 연결</button>
+    <button type="button" data-vtab="dict" role="tab" hidden>✏️ 단어 색</button>
   </div>
   <div id="verseBody" class="vbody"></div>
+</section>
+
+<!-- 탈님 전용 사전 수정 (관리자 모드에서만 열립니다) -->
+<section class="sheet" id="sheet-dict">
+  <div class="grab"></div>
+  <h2>
+    <span class="h2tx">내 인명·지명·색상 사전 <span class="sub">관리자</span></span>
+    <button type="button" class="sheet-x" id="dict-close" aria-label="사전 닫기">✕</button>
+  </h2>
+  <p class="dict-lead">여기서 정한 단어가 규칙보다 먼저 칠해집니다 · 추가·해제·색 변경이 본문에 바로 보입니다</p>
+  <div class="dict-add">
+    <input id="dictWord" type="text" placeholder="단어 (예: 베드로, 갈릴리)" autocomplete="off" spellcheck="false" aria-label="단어">
+    <select id="dictCls" aria-label="분류">
+      <option value="c-name">인명 (흰색 고딕)</option>
+      <option value="c-place">지명 (분홍)</option>
+      <option value="c-god">하나님 (보라)</option>
+      <option value="c-jesus">예수님 (빨강)</option>
+      <option value="c-spirit">성령님 (진분홍)</option>
+      <option value="c-angel">천사 (금색)</option>
+      <option value="c-speaker">화자 (파랑)</option>
+      <option value="c-listener">청자 (하늘)</option>
+      <option value="plain">색·고딕 해제 (보통 글씨)</option>
+    </select>
+    <button class="chipbtn" id="dictAdd" type="button">추가</button>
+  </div>
+  <div id="dictList" class="dict-list"></div>
+  <div class="dict-acts">
+    <button class="chipbtn" id="dictCopy" type="button">📤 임마누엘에게 보낼 내용 복사</button>
+    <button class="chipbtn" id="dictShare" type="button" hidden>공유</button>
+    <button class="chipbtn" id="dictOff" type="button">관리자 모드 끄기</button>
+  </div>
 </section>
 
 <!-- 원어 카드 -->
