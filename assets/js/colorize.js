@@ -324,7 +324,7 @@
        · map   성경 전체에 적용하는 단어 (v1.11.14 형식 그대로 — 하위 호환)
        · refs  [{ w, c, b, ch, v? }] 그 책·장(·절)에서만 적용/해제
      범위가 좁은 것부터 칩니다 — 그 절 → 그 장 → 성경 전체. */
-  const USER = { map: null, refs: null, gsel: null, vers: null, chaps: null, cache: null, allWords: null };
+  const USER = { map: null, refs: null, gsel: null, vers: null, chaps: null, cache: null };
 
   function escRe(w) { return String(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
   function pad2(b) { return String(b == null ? '' : b).padStart(2, '0'); }
