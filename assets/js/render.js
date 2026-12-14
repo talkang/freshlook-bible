@@ -31,7 +31,8 @@
   const TOPIC_VERB = /(하|치|되)$/;
   const TOPIC_SPEECHWORD = /^(말하|말씀하|이르|대답하|가르치|물어|물었|외치|부르짖|여쭈|명하|전하|일러|일렀|묻)/;
   function topicIsVerb(w) { return TOPIC_VERB.test(w) || TOPIC_SPEECHWORD.test(w); }
-  const DIVINE_SUBJ = /하나님|하느님|주님|여호와|예수|그리스도|성령|주 하나님/;
+  /* v1.11.27 — 공동번역·가톨릭의 '야훼'·'그분'도 하나님으로 봅니다 (창 18:29 대화 주인) */
+  const DIVINE_SUBJ = /하나님|하느님|주님|여호와|야훼|예수|그리스도|성령|주 하나님|그분/;
   /* 천사 — 호칭·이름·모습 (v1.11.6). '사자'·'그룹'은 맹수·무리·지명과
      글자가 같아, 앞말이 여호와·하나님·주일 때만 천사로 봅니다. */
   const ANGEL_SUBJ = /^(천사|천사들|천사장|天使|天使들|使者|가브리엘|미가엘|그룹|그룹들|스랍)$/;
@@ -1199,6 +1200,8 @@
        이 자리에서만 규칙보다 세게 칠해지도록 (v1.11.15) */
     let html = colorize(src, Object.assign({}, ctx.opts,
       { scope: { b: ctx.bookId, ch: ctx.chap, v: ctx.curVerse } },
+      /* 그 절 전체 글 — 긴 말씀 줄을 다른 역본에서도 같은 색으로 칠할 때 씁니다 (v1.11.27) */
+      ctx.curVerseText ? { vt: ctx.curVerseText } : null,
       /* 「이 단어만」— 같은 절의 앞 토막이 센 등장 수를 넘겨 이어 셉니다 (v1.11.24) */
       ctx.occBase ? { occBase: ctx.occBase } : null,
       toks.length ? { tokens: toks } : null));
@@ -1266,6 +1269,7 @@
 
     for (const v of vs) {
       ctx.curVerse = v.n;
+      ctx.curVerseText = v.t || '';
       if (ctx.occVerse !== v.n) { ctx.occVerse = v.n; ctx.occBase = Object.create(null); }
       const inQuote = !auto && (ctx.state.dq || ctx.state.sq);
       const runs = auto ? autoRuns(v.t || '', ctx) : parseRuns(v.t || '', ctx.state, plan);
@@ -1357,6 +1361,7 @@
     }
     for (const v of vs) {
       ctx.curVerse = v.n;
+      ctx.curVerseText = v.t || '';
       if (ctx.occVerse !== v.n) { ctx.occVerse = v.n; ctx.occBase = Object.create(null); }
       const lines = v.l || [];
       const stanza = (v.sb && prevN && v.n !== prevN) ? ' stanza' : '';
