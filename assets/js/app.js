@@ -1594,8 +1594,9 @@
      · 정한 단어는 localStorage(fl.dict.v1)에 남고, FLColor.colorize 가 규칙보다 먼저
        칠합니다. 추가·해제하는 순간 go() 로 본문을 다시 그려 바로 보입니다. */
   const LS_DICT = 'fl.dict.v1';
+  /* 분류 이름 — 검정(사람·족속 이름)은 v1.11.23 부터 「이름」으로 부릅니다 (옛 「인명」). */
   const DICT_CLS = [
-    { v: 'c-name', n: '인명', d: '흰색 고딕' },
+    { v: 'c-name', n: '이름', d: '사람·족속 이름' },
     { v: 'c-place', n: '지명', d: '분홍' },
     { v: 'c-god', n: '하나님', d: '보라' },
     { v: 'c-jesus', n: '예수님', d: '빨강' },
@@ -1611,7 +1612,7 @@
     { v: 'c-qty', n: '규격·수량', d: '규빗·자·마리·명' },
     { v: 'plain', n: '색·고딕 해제', d: '보통 글씨' }
   ];
-  const DICT = { admin: 0, map: {}, memo: {}, refs: [], taps: 0, tapT: 0, sel: '', scopeAuto: true };
+  const DICT = { admin: 0, map: {}, memo: {}, refs: [], fonts: {}, taps: 0, tapT: 0, sel: '', scopeAuto: true };
 
   /* 장·절 표기 도우미 (v1.11.15) — 사전의 모든 항목에 책·장·절을 붙일 수 있습니다 */
   function p2(b) { return String(b == null ? '' : b).padStart(2, '0'); }
@@ -1716,7 +1717,7 @@
   }
 
   function dictLoad() {
-    DICT.admin = 0; DICT.map = {}; DICT.memo = {}; DICT.refs = [];
+    DICT.admin = 0; DICT.map = {}; DICT.memo = {}; DICT.refs = []; DICT.fonts = {};
     try {
       const d = JSON.parse(localStorage.getItem(LS_DICT) || 'null') || {};
       DICT.admin = d.admin ? 1 : 0;
@@ -1727,6 +1728,7 @@
         /* 중간에 개체({c, r})로 저장된 판이 있어도 읽습니다 — v1.11.14 저장소 호환 */
         if (v && typeof v === 'object' && typeof v.c === 'string') {
           if (w && v.c) DICT.map[w] = v.c;
+          if (v.f === 'gothic' || v.f === 'serif') DICT.fonts[w] = v.f;   // v1.11.23 글꼴
           const r = v.r || v;
           if (r && r.b && r.ch) DICT.memo[w] = { b: p2(r.b), ch: +r.ch, v: +r.v || 0 };
         }
@@ -1737,26 +1739,37 @@
           const e = { w: String(r.w), c: String(r.c), b: p2(r.b), ch: +r.ch };
           if (+r.v) e.v = +r.v;
           if (r.a) e.a = 1;
+          if (r.f === 'gothic' || r.f === 'serif') e.f = r.f;               // v1.11.23 글꼴
           DICT.refs.push(e);
         }
+      }
+      /* 낱말별 글꼴 — 옛 판에 없으면 비어 있고, 그때는 규칙의 자동 글꼴을 따릅니다 */
+      const fs = (d.fonts && typeof d.fonts === 'object') ? d.fonts : {};
+      for (const w in fs) {
+        if (!DICT.map[w]) continue;
+        if (fs[w] === 'gothic' || fs[w] === 'serif') DICT.fonts[w] = fs[w];
       }
       const mm = (d.memo && typeof d.memo === 'object') ? d.memo : {};
       for (const w in mm) {
         const r = mm[w];
         if (r && r.b && r.ch && DICT.map[w]) DICT.memo[w] = { b: p2(r.b), ch: +r.ch, v: +r.v || 0 };
       }
-    } catch (e) { DICT.admin = 0; DICT.map = {}; DICT.memo = {}; DICT.refs = []; }
+    } catch (e) { DICT.admin = 0; DICT.map = {}; DICT.memo = {}; DICT.refs = []; DICT.fonts = {}; }
     pushDict();
   }
   function dictSave() {
     try {
       localStorage.setItem(LS_DICT, JSON.stringify({ admin: DICT.admin, map: DICT.map,
-        memo: DICT.memo, refs: DICT.refs }));
+        memo: DICT.memo, refs: DICT.refs, fonts: DICT.fonts }));
     } catch (e) {}
   }
   function pushDict() {
-    if (window.FLColor && FLColor.setDict) FLColor.setDict(DICT.map, DICT.refs);
+    if (window.FLColor && FLColor.setDict) FLColor.setDict(DICT.map, DICT.refs, DICT.fonts);
   }
+
+  /* 글꼴 이름 — 고딕·명조 (색상 화면·복사 목록·사전 칩이 같은 말을 씁니다) */
+  function dictFontName(f) { return f === 'serif' ? '명조' : '고딕'; }
+  function dictFontOf(w) { return DICT.fonts[w] === 'serif' ? 'serif' : DICT.fonts[w] === 'gothic' ? 'gothic' : ''; }
 
   /* 분류별로 성경 전체 단어(g)와 장·절 단어(r: refs 의 자리 번호)를 모읍니다 */
   function dictGroups() {
@@ -1768,13 +1781,14 @@
   }
   function dictGroupCount(grp) { return grp ? grp.g.length + grp.r.length : 0; }
 
-  /* 단어 넣기·빼기 — 같은 자리(같은 범위·같은 분류)를 다시 고르면 취소(빼기)입니다.
+  /* 단어 넣기·빼기 — 같은 자리(같은 범위·같은 분류·같은 글꼴)를 다시 고르면 취소(빼기)입니다.
      ref: { b, ch, v, scope } — scope 는 'verse'(그 절) · 'chap'(그 장) · 'all'(성경 전체).
      ref 가 없거나 비면 성경 전체입니다.
-     v1.11.17 — 선택 범위로 고른 여러 낱말·문장 구절도 넣을 수 있습니다(공백이 있으면 구절로 봅니다). */
+     v1.11.17 — 선택 범위로 고른 여러 낱말·문장 구절도 넣을 수 있습니다(공백이 있으면 구절로 봅니다).
+     v1.11.23 — 색상 화면에서 고른 글꼴(font: 'gothic'|'serif')을 함께 남깁니다. 비우면 규칙 그대로. */
   const DICT_WORD_MAX = 14;
   const DICT_PHRASE_MAX = 200;
-  function dictSet(word, cls, ref) {
+  function dictSetOne(word, cls, ref, font) {
     let w = String(word || '').replace(/\s+/g, ' ').trim();
     const phrase = /[\s\u00b7]/.test(w) || w.length > DICT_WORD_MAX;
     if (phrase) {
@@ -1783,25 +1797,28 @@
     } else {
       w = w.replace(/^[\s,.;:!?'"“”‘’·()\[\]]+/, '').replace(/[\s,.;:!?'"“”‘’·()\[\]]+$/, '');
     }
-    if (!w) { toast('단어를 입력해 주십시오'); return false; }
+    if (!w) { toast('단어를 입력해 주십시오'); return ''; }
     if (w.length > (phrase ? DICT_PHRASE_MAX : DICT_WORD_MAX)) {
       toast((phrase ? DICT_PHRASE_MAX : DICT_WORD_MAX) + '자까지 넣을 수 있습니다');
-      return false;
+      return '';
     }
     if (!cls) cls = 'c-name';
+    const f = (font === 'gothic' || font === 'serif') ? font : '';
+    const fontTag = f ? ' · ' + dictFontName(f) : '';
     const scope = (ref && ref.scope) || 'all';
     const b = (ref && ref.b) ? p2(ref.b) : '';
     const ch = (ref && ref.ch) ? +ref.ch : 0;
     const v = (ref && ref.v) ? +ref.v : 0;
     let msg;
     if (scope === 'all' || !b || !ch) {
-      if (DICT.map[w] === cls) {
-        delete DICT.map[w]; delete DICT.memo[w];
+      if (DICT.map[w] === cls && dictFontOf(w) === f) {
+        delete DICT.map[w]; delete DICT.memo[w]; delete DICT.fonts[w];
         msg = '「' + w + '」 규칙을 뺐습니다';
       } else {
         DICT.map[w] = cls;
+        if (f) DICT.fonts[w] = f; else delete DICT.fonts[w];
         if (b && ch) DICT.memo[w] = { b: b, ch: ch, v: v }; else delete DICT.memo[w];
-        msg = '「' + w + '」 → ' + dictClsName(cls) +
+        msg = '「' + w + '」 → ' + dictClsName(cls) + fontTag +
           (b && ch ? ' (성경 전체 · ' + dictRefLabel({ b: b, ch: ch, v: v }) + ' 기록)' : '');
       }
     } else {
@@ -1810,22 +1827,44 @@
       const where = vv ? '이 절' : '이 장';
       const idx = DICT.refs.findIndex(r => r.w === w && !r.a && p2(r.b) === b && +r.ch === ch && (+r.v || 0) === vv);
       if (idx >= 0) {
-        if (DICT.refs[idx].c === cls) {
+        if (DICT.refs[idx].c === cls && (DICT.refs[idx].f || '') === f) {
           DICT.refs.splice(idx, 1);
           msg = '「' + w + '」 ' + label + ' 규칙을 뺐습니다';
         } else {
           DICT.refs[idx].c = cls;
-          msg = '「' + w + '」 → ' + dictClsName(cls) + ' (' + label + ' ' + where + '만)';
+          if (f) DICT.refs[idx].f = f; else delete DICT.refs[idx].f;
+          msg = '「' + w + '」 → ' + dictClsName(cls) + fontTag + ' (' + label + ' ' + where + '만)';
         }
       } else {
         const e = { w: w, c: cls, b: b, ch: ch };
         if (vv) e.v = vv;
+        if (f) e.f = f;
         DICT.refs.push(e);
-        msg = '「' + w + '」 → ' + dictClsName(cls) + ' (' + label + ' ' + where + '만)';
+        msg = '「' + w + '」 → ' + dictClsName(cls) + fontTag + ' (' + label + ' ' + where + '만)';
       }
     }
+    return msg;
+  }
+
+  function dictSet(word, cls, ref, font) {
+    const msg = dictSetOne(word, cls, ref, font);
+    if (!msg) return false;
     dictSave(); pushDict(); dictPaintList(); dictRerender();
     toast(msg);
+    return true;
+  }
+
+  /* 여러 조각(여러 절·대화 블록)을 한 번에 — 저장·다시 그리기·알림을 한 번만 합니다 (v1.11.23) */
+  function dictSetMany(items, cls, font) {
+    const msgs = [];
+    for (const it of (items || [])) {
+      const m = dictSetOne(it.w, cls, it.ref, font);
+      if (m) msgs.push(m);
+    }
+    if (!msgs.length) return false;
+    dictSave(); pushDict(); dictPaintList(); dictRerender();
+    toast(msgs.length === 1 ? msgs[0]
+      : msgs.length + '곳을 ' + dictClsName(cls) + ((font === 'serif' || font === 'gothic') ? ' · ' + dictRo(dictFontName(font)) : '로') + ' 정했습니다');
     return true;
   }
 
@@ -1846,14 +1885,18 @@
         '<span>' + c.d + ' · ' + dictGroupCount(grp) + '개</span></div><div class="dict-chips">';
       html += grp.g.map(w => {
         const memo = DICT.memo[w];
+        const tag = [memo ? dictRefLabel(memo) + ' · 성경 전체' : '',
+                     dictFontOf(w) ? dictFontName(dictFontOf(w)) : ''].filter(Boolean).join(' · ');
         return '<button type="button" class="dict-chip" data-dw="' + esc(w) + '" title="눌러서 빼기">' +
-          esc(w) + (memo ? '<em class="dict-cr">' + esc(dictRefLabel(memo)) + ' · 성경 전체</em>' : '') +
+          esc(w) + (tag ? '<em class="dict-cr">' + esc(tag) + '</em>' : '') +
           '<i aria-hidden="true">✕</i></button>';
       }).join('');
       html += grp.r.map(it => {
         const r = DICT.refs[it.ri];
+        const tag = [dictRefLabel(r) + ' · ' + dictScopeLabel(r),
+                     (r.f === 'serif' || r.f === 'gothic') ? dictFontName(r.f) : ''].filter(Boolean).join(' · ');
         return '<button type="button" class="dict-chip scoped" data-ri="' + it.ri + '" title="눌러서 빼기">' +
-          esc(it.w) + '<em class="dict-cr">' + esc(dictRefLabel(r)) + ' · ' + esc(dictScopeLabel(r)) + '</em>' +
+          esc(it.w) + '<em class="dict-cr">' + esc(tag) + '</em>' +
           '<i aria-hidden="true">✕</i></button>';
       }).join('');
       html += '</div></div>';
@@ -1989,11 +2032,15 @@
       const items = [];
       for (const w of grp.g) {
         const memo = DICT.memo[w];
-        items.push(memo ? w + ' [' + dictRefLabel(memo) + ' · 성경 전체]' : w);
+        const f = dictFontOf(w);
+        items.push(w + (f ? ' [' + dictFontName(f) + ']' : '') +
+          (memo ? ' [' + dictRefLabel(memo) + ' · 성경 전체]' : ''));
       }
       for (const it of grp.r) {
         const r = DICT.refs[it.ri];
-        items.push(it.w + ' [' + dictRefLabel(r) + ' · ' + dictScopeLabel(r) + ']');
+        const f = (r.f === 'serif' || r.f === 'gothic') ? r.f : '';
+        items.push(it.w + (f ? ' [' + dictFontName(f) + ']' : '') +
+          ' [' + dictRefLabel(r) + ' · ' + dictScopeLabel(r) + ']');
       }
       if (!items.length) continue;
       any = true;
@@ -2214,7 +2261,11 @@
      · 누른 채로 9px 넘게 움직이면(스크롤) 취소합니다. */
   const LP_HOLD = 470;
   const LP_SLOP = 9;
-  const LP = { t: 0, x: 0, y: 0, box: null, swallow: 0, phrase: false, arm: 0, step: 1, scope: '' };
+  const LP = { t: 0, x: 0, y: 0, box: null, swallow: 0, phrase: false, arm: 0, step: 1, scope: '',
+    /* v1.11.23 — 색상 화면에서 고른 색·글꼴. 한 번 누르면 고딕, 한 번 더 누르면 명조. */
+    pick: { cls: '', font: 'gothic' },
+    /* 선택 범위를 조각(대화 블록·절)으로 나눠 둔 것 — 여러 절을 골라도 절마다 적용합니다 */
+    pieces: null, selShown: '', selText: '' };
   /* 선택 범위 (v1.11.17) — 본문에서 글자를 골라 둔 채로 길게 누르거나
      「✏️ 선택 범위 색 수정」 단추를 누르면 고른 구절 전체가 팝업에 들어갑니다. */
   const LP_SEL_MAX = 200;
@@ -2330,7 +2381,9 @@
     if (LP.t) { clearTimeout(LP.t); LP.t = 0; }
   }
 
-  /* 팝업 — 채워진 낱말·책장절 + 모든 지정색(11개 분류) */
+  /* 팝업 — 채워진 낱말·책장절 + 모든 지정색(12개 분류)
+     v1.11.23 — 색을 눌러 고르고(한 번=고딕, 한 번 더=명조) 아래 「적용하기」로 한 번에 저장합니다.
+     이미 정해 둔 분류(cur)는 옅게 표시하고, 지금 고른 것(pick)은 금색 테두리와 글꼴 배지로 보입니다. */
   function lpPaintPicks(word, ref, phrase) {
     const box = $('#lpPicks');
     if (!box) return;
@@ -2340,10 +2393,27 @@
       const loc = dictLocalEntry(word, ref);
       cur = loc ? loc.c : (DICT.map[word] || '');
     }
-    box.innerHTML = DICT_CLS.map(c =>
-      '<button type="button" class="lp-pk' + (cur === c.v ? ' on' : '') + '" data-lp="' + c.v +
-      '" aria-pressed="' + (cur === c.v ? 'true' : 'false') + '"><b class="' + c.v + '">' + c.n +
-      '</b><em>' + c.d + '</em></button>').join('');
+    box.innerHTML = DICT_CLS.map(c => {
+      const on = LP.pick.cls === c.v;
+      const badge = on && c.v !== 'plain'
+        ? '<i class="lp-font">' + dictFontName(LP.pick.font) + '</i>' : '';
+      const wasCur = !on && cur === c.v ? ' was' : '';
+      return '<button type="button" class="lp-pk' + (on ? ' on' : '') + wasCur + '" data-lp="' + c.v +
+        '" aria-pressed="' + (on ? 'true' : 'false') + '"><b class="' + c.v + '">' + c.n +
+        '</b><em>' + c.d + '</em>' + badge + '</button>';
+    }).join('');
+    const ap = $('#lpApply');
+    if (ap) {
+      if (!LP.pick.cls) {
+        ap.disabled = true;
+        ap.textContent = '✓ 색을 골라 주세요';
+      } else {
+        ap.disabled = false;
+        ap.textContent = LP.pick.cls === 'plain'
+          ? '✓ 보통 글씨로 적용'
+          : '✓ ' + dictClsName(LP.pick.cls) + ' · ' + dictRo(dictFontName(LP.pick.font)) + ' 적용';
+      }
+    }
   }
 
   /* 범위 값 → 화면 이름 */
@@ -2368,7 +2438,8 @@
       const wIn = $('#lpWord');
       lpPaintPicks(wIn ? wIn.value : '', LP.ref, LP.phrase);
       const lead = $('#lpPickLead');
-      if (lead) lead.textContent = (lpScopeName(LP.scope) || '범위') + '에 넣을 색을 고르세요 · 누르면 바로 저장되고 본문이 다시 그려집니다';
+      if (lead) lead.textContent = (lpScopeName(LP.scope) || '범위') +
+        '에 넣을 색을 고르세요 · 한 번 누르면 고딕, 한 번 더 누르면 명조 — 아래 「적용하기」로 저장합니다';
     }
     lpPaintSub();
   }
@@ -2392,6 +2463,11 @@
       if (vs) vs.textContent = '책·장·절이 없습니다';
       if (cs) cs.textContent = '책·장·절이 없습니다';
     }
+    /* 여러 절을 골라 왔으면(조각 여러 개) 「이 절만」이 「고른 N개 절마다」가 됩니다 (v1.11.23) */
+    if (LP.pieces && LP.pieces.length > 1) {
+      if (verseBtn) verseBtn.disabled = false;
+      if (vs) vs.textContent = '고른 ' + LP.pieces.length + '개 절마다';
+    }
     const warn = $('#lpScopeWarn');
     if (warn) warn.hidden = has;
     $$('#lpScopes .lp-scope').forEach(b => b.classList.toggle('on', b.dataset.lpscope === LP.scope));
@@ -2401,6 +2477,10 @@
     opts = opts || {};
     LP.raw = raw; LP.ref = ref; LP.phrase = !!opts.phrase;
     LP.scope = '';                       // 범위는 언제나 사용자가 직접 고릅니다 (기본값 없음)
+    LP.pick = { cls: '', font: 'gothic' };   // 색·글꼴은 새로 고릅니다 (v1.11.23)
+    LP.pieces = (opts.pieces && opts.pieces.length) ? opts.pieces.slice() : null;
+    LP.selText = opts.selText || String(word || '');
+    LP.selShown = String(word || '');
     const wIn = $('#lpWord');
     const rIn = $('#lpRef');
     const sc = $('#lpScope');
@@ -2409,8 +2489,9 @@
     if (sc) { sc.disabled = false; sc.value = ''; }
     const rawEl = $('#lpRaw');
     if (rawEl) rawEl.textContent = LP.phrase
-      ? '선택한 구절 ' + word.length + '자를 그대로 넣었습니다' + (opts.trunc ? ' (앞 ' + LP_SEL_MAX + '자만)' : '') +
-        (opts.narrowed ? ' · 여러 곳에 걸쳐 골라 가장 길게 고른 대화·문장 한 곳만 넣었습니다' : '')
+      ? ((LP.pieces && LP.pieces.length > 1)
+          ? '고른 ' + LP.pieces.length + '곳을 절마다 나누어 넣었습니다 — 한 번에 모두 적용됩니다'
+          : '선택한 구절 ' + word.length + '자를 그대로 넣었습니다' + (opts.trunc ? ' (앞 ' + LP_SEL_MAX + '자만)' : ''))
       : ((word !== raw)
         ? '길게 누른 말 「' + raw + '」 에서 조사를 떼었습니다'
         : '길게 누른 말 「' + raw + '」 그대로입니다');
@@ -2451,7 +2532,7 @@
     lpSetStep(2);
   }
 
-  function lpApply(cls) {
+  function lpApply(cls, font) {
     const wIn = $('#lpWord'), rIn = $('#lpRef');
     const parsed = dictParseRef(rIn ? rIn.value : '');
     if (parsed && parsed.bad) { toast(parsed.bad); if (rIn) rIn.focus(); lpSetStep(1); return; }
@@ -2464,8 +2545,22 @@
       return;
     }
     const scope = LP.scope;
+    const typed = String(wIn ? wIn.value : '').replace(/\s+/g, ' ').trim();
+    /* 여러 조각(여러 절·서사+대화)을 골라 왔고 입력칸을 손대지 않았으면 — 조각마다 그 절에 적용합니다.
+       한 구절로는 어느 절의 본문과도 맞지 않아 아무 데도 칠해지지 않던 자리입니다 (v1.11.23) */
+    const same = typed === String(LP.selShown || '').replace(/\s+/g, ' ').trim();
+    if (LP.phrase && same && LP.pieces && LP.pieces.length > 1) {
+      const items = LP.pieces.slice(0, 60).map(p => ({
+        w: p.text,
+        ref: scope === 'all' ? { scope: 'all' }
+          : { b: p.b, ch: p.ch, v: scope === 'verse' ? p.v : 0, scope: scope }
+      }));
+      if (!dictSetMany(items, cls, font)) return;
+      closeSheets();
+      return;
+    }
     const ref = has ? { b: parsed.b, ch: parsed.ch, v: parsed.v, scope: scope } : { scope: 'all' };
-    if (!dictSet(wIn ? wIn.value : '', cls, ref)) return;
+    if (!dictSet(typed, cls, ref, font)) return;
     closeSheets();
   }
 
@@ -2574,11 +2669,24 @@
       e.preventDefault(); e.stopPropagation();
     }, true);
 
+    /* 색상(2단계) — 한 번 누르면 그 색의 고딕, 같은 색을 한 번 더 누르면 명조로 바뀝니다 (v1.11.23).
+       저장은 아래 「✓ …로 적용」 단추를 눌렀을 때 한 번만 합니다. */
     const picks = $('#lpPicks');
     if (picks) picks.addEventListener('click', (e) => {
       const b = e.target.closest('[data-lp]');
-      if (b) lpApply(b.dataset.lp);
+      if (!b) return;
+      const v = b.dataset.lp;
+      if (LP.pick.cls === v && v !== 'plain') {
+        LP.pick.font = LP.pick.font === 'gothic' ? 'serif' : 'gothic';
+      } else {
+        LP.pick.cls = v;
+        LP.pick.font = 'gothic';
+      }
+      const wIn2 = $('#lpWord');
+      lpPaintPicks(wIn2 ? wIn2.value : '', LP.ref, LP.phrase);
     });
+    const ap = $('#lpApply');
+    if (ap) ap.onclick = () => { if (LP.pick.cls) lpApply(LP.pick.cls, LP.pick.font); };
     const cl = $('#lp-close');
     if (cl) cl.onclick = () => closeSheets();
     /* 1단계 범위 — 큰 단추 하나를 누르면 바로 색상(2단계)이 열립니다 */
@@ -2648,22 +2756,36 @@
     return c || node;
   }
 
-  /* 고른 범위를 「한 번에 칠할 수 있는 덩어리」로 나눕니다 (v1.11.17)
+  /* 고른 범위를 「한 번에 칠할 수 있는 덩어리」로 나눕니다 (v1.11.17 → v1.11.23)
      색은 화면에서 서술 한 마디·대화 한 토막 단위로 칠해지므로, 여러 절이나 서술+대화에
      걸쳐 고르면 한 구절로는 어디에도 맞지 않습니다. 그래서 고른 글자를 그 덩어리
-     (대화 블록 .dq, 그 밖은 절·시 줄·족보 칸)별로 모아, 가장 길게 고른 덩어리 하나를
-     팝업에 넣습니다 — 들어간 글자는 반드시 본문에서 칠해집니다.
-     돌려주는 것: [{ key, text, verse, node }] */
+     (대화 블록 .dq, 그 밖은 절·시 줄·족보 칸)별로 모읍니다.
+     v1.11.23 — 덩어리 안에서도 «절이 바뀌는 자리»와 «글자가 빠진 자리(사이에 다른 블록)»에서
+     한 번 더 나뉘니다. 예전에는 창 6:18~19처럼 한 대화 블록(.dq.dw)이 여러 절을 덮으면
+     두 절의 글자가 한 구절로 묶여 어느 절에서도 찾지 못했습니다.
+     돌려주는 것: [{ text, verse, node, box }] */
   function lpSelGroups(r) {
     const ch = $('#chapter');
     if (!ch) return [];
-    const groups = [], order = Object.create(null);
+    const marks = Array.from(ch.querySelectorAll('sup.vn, .po .gutter'));
+    const verseOf = (m) => {
+      const n = Number(m.dataset.v || (m.textContent || '').trim().split(/\s/)[0]);
+      return n || 0;
+    };
+    const groups = [];
     const walk = document.createTreeWalker(ch, NodeFilter.SHOW_TEXT);
-    let tn;
+    let tn, mi = 0, verse = 0, last = null, gap = true;
     while ((tn = walk.nextNode())) {
+      /* 이 글자 앞에 놓인 마지막 절 번호 (시의 여백 번호 .gutter 도 함께) */
+      while (mi < marks.length &&
+             (marks[mi].compareDocumentPosition(tn) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+        verse = verseOf(marks[mi]); mi++;
+      }
       if (!tn.data) continue;
       if (tn.parentElement && tn.parentElement.closest('sup.vn,.gutter,.qm,.fn,.xr,.nb,.kb,.tp-banner,.era,.rail,.hdot')) continue;
-      try { if (!r.intersectsNode(tn)) continue; } catch (e) { continue; }
+      let inside = false;
+      try { inside = r.intersectsNode(tn); } catch (e) { inside = false; }
+      if (!inside) { gap = true; continue; }
       const rr = document.createRange();
       rr.selectNodeContents(tn);
       if (rr.compareBoundaryPoints(Range.START_TO_START, r) < 0) {
@@ -2673,17 +2795,15 @@
         try { rr.setEnd(r.endContainer, r.endOffset); } catch (e) {}
       }
       const piece = rr.toString();
-      if (!piece) continue;
+      if (!piece) { gap = true; continue; }
       const box = (tn.parentElement && (tn.parentElement.closest('.dq') ||
         tn.parentElement.closest('.v, .po .ln, .gen, .gen-u, .gen-l, .po'))) || ch;
-      let g = order[box.__lpKey || (box.__lpKey = Math.random())];
-      if (!g) {
-        g = { key: box, text: '', node: tn };
-        order[box.__lpKey] = g;
-        groups.push(g);
+      if (!last || last.box !== box || last.verse !== verse || gap) {
+        last = { text: '', verse: verse, node: tn, box: box };
+        groups.push(last);
       }
-      g.text += piece;
-      if (!g.verse) g.verse = lpVerseOf(tn);
+      gap = false;
+      last.text += piece;
     }
     for (const g of groups) {
       g.text = String(g.text || '').replace(/\s+/g, ' ').trim()
@@ -2711,14 +2831,23 @@
     } catch (e) {}
     const groups = lpSelGroups(r).filter(g => g.text.length > 1);
     if (!groups.length) return null;
-    /* 가장 길게 고른 덩어리 — 보통 사용자가 노린 구절입니다 */
+    /* 가장 길게 고른 덩어리 — 한 곳만 골랐을 때 팝업의 낱말이 됩니다 */
     let pick = groups[0];
     for (const g of groups) if (g.text.length > pick.text.length) pick = g;
     const ref = lpRefOf(pick.node);
     if (!ref.b || !ref.ch) return null;
     if (!ref.v && pick.verse) ref.v = pick.verse;
-    return { text: pick.text.slice(0, LP_SEL_MAX), trunc: pick.text.length > LP_SEL_MAX,
-             narrowed: groups.length > 1, ref: ref, rect: rect, first: first, last: last, multi: !ref.v };
+    /* 조각마다 그 책·장·절 — 여러 절을 골랐으면 절마다 따로 적용합니다 (v1.11.23) */
+    const pieces = groups.map(g => {
+      const rf = lpRefOf(g.node);
+      return { text: g.text.slice(0, LP_SEL_MAX), b: rf.b, ch: rf.ch, v: g.verse || rf.v };
+    }).filter(p => p.text && p.v);
+    const selText = groups.map(g => g.text).join(' ').slice(0, LP_SEL_MAX);
+    if (!pieces.length) return null;
+    return { text: pick.text.slice(0, LP_SEL_MAX), pieces: pieces,
+             selText: selText, selField: (pieces.length > 1) ? selText : pick.text.slice(0, LP_SEL_MAX),
+             trunc: groups.map(g => g.text).join(' ').length > LP_SEL_MAX,
+             narrowed: pieces.length > 1, ref: ref, rect: rect, first: first, last: last, multi: !ref.v };
   }
 
   function lpSelBtnHide() {
@@ -2749,13 +2878,15 @@
     b.style.top = Math.round(top) + 'px';
   }
 
-  /* 선택 범위 팝업 열기 — 여러 절에 걸치면 「이 장 전체」로 시작합니다 */
+  /* 선택 범위 팝업 열기 — 여러 절에 걸치면 절마다 나누어 넣습니다 (v1.11.23) */
   function lpOpenSel(info) {
     if (!info) return;
     LP.arm = 0;
     lpSelBtnHide();
-    const ref = { b: info.ref.b, ch: info.ref.ch, v: info.multi ? 0 : info.ref.v };
-    openLpSheet(info.text, info.text, ref, { phrase: true, trunc: !!info.trunc, narrowed: !!info.narrowed });
+    const ref = { b: info.ref.b, ch: info.ref.ch, v: info.pieces.length > 1 ? info.pieces[0].v : info.ref.v };
+    const field = info.selField || info.text;
+    openLpSheet(field, field, ref, { phrase: true, trunc: !!info.trunc, narrowed: !!info.narrowed,
+      pieces: info.pieces, selText: info.selText });
   }
 
   function bindSelRange() {

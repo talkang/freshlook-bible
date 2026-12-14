@@ -14,7 +14,7 @@
 <meta property="og:description" content="레마 바이블 — 내 성경 TXT로 읽는 대화·시·편지 조판과 8색 코드, 다크·화이트, 책별 여백성경 PDF.">
 <meta property="og:url" content="https://talkang.github.io/rhema-bible/">
 <meta property="og:image" content="https://talkang.github.io/rhema-bible/assets/icons/icon-512.png">
-<meta name="app-version" content="1.11.22">
+<meta name="app-version" content="1.11.23">
 <meta name="description" content="가지고 있는 성경 TXT를 불러와 대화·시·편지 조판과 8색 코드, 다크/화이트로 읽는 한국어 성경 앱(PWA). 앱에는 본문이 들어 있지 않으며 불러온 본문은 기기에만 저장됩니다.">
 <script>
 /* 저장된 테마·글꼴을 첫 화면 전에 적용합니다 (저장소가 막히면 무시하고 기본값) */
@@ -35,10 +35,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..800&family=Noto+Serif+KR:wght@300..800&display=swap">
-<link rel="manifest" href="manifest.webmanifest?v=1.11.22">
-<link rel="icon" href="assets/icons/favicon-32.png?v=1.11.22" sizes="32x32" type="image/png">
-<link rel="icon" href="assets/icons/favicon.svg?v=1.11.22" type="image/svg+xml">
-<link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=1.11.22">
+<link rel="manifest" href="manifest.webmanifest?v=1.11.23">
+<link rel="icon" href="assets/icons/favicon-32.png?v=1.11.23" sizes="32x32" type="image/png">
+<link rel="icon" href="assets/icons/favicon.svg?v=1.11.23" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=1.11.23">
 <link rel="stylesheet" href="assets/css/app.css">
 <link rel="stylesheet" href="assets/css/print.css">
 <link rel="stylesheet" href="assets/css/appendix.css">
@@ -283,7 +283,7 @@
   </div>
   <div class="row">
     <div class="lab">정보</div>
-    <div class="hint" id="appInfoLine" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.11.22</div>
+    <div class="hint" id="appInfoLine" style="text-align:right">본문 미포함 · 불러온 본문 © 해당 권리자<br>레마 바이블 · PWA v1.11.23</div>
   </div>
   <input type="file" id="file-input" accept=".txt,text/plain" hidden>
 </section>
@@ -403,7 +403,7 @@
   <div class="dict-add">
     <input id="dictWord" type="text" placeholder="단어 (예: 베드로, 갈릴리)" autocomplete="off" spellcheck="false" aria-label="단어">
     <select id="dictCls" aria-label="분류">
-      <option value="c-name">인명 (흰색 고딕)</option>
+      <option value="c-name">이름 (사람·족속 이름)</option>
       <option value="c-place">지명 (분홍)</option>
       <option value="c-god">하나님 (보라)</option>
       <option value="c-jesus">예수님 (빨강)</option>
@@ -439,8 +439,9 @@
      v1.11.20 — 1. 단어·장절 → 2. 범위(이 절만/이 장만/성경 전체) → 3. 색상 세 단계로
      거쳐 가도록 나눴습니다. 2단계는 반드시 사용자가 직접 눌러야 3단계가 열립니다. -->
 <!-- 본문 낱말 길게 누르기 — 사전 팝업 (관리자)
-     v1.11.22 — 위쪽 단계 표시(1 단어 → 2 범위 → 3 색상)를 없애고, 단어·책·장·절 칸 바로 아래에
-     「이 절만·이 장만·성경 전체」 큰 단추 셋을 두었습니다. 하나를 누르면 바로 색상 12개로 넘어갑니다. -->
+     v1.11.23 — 위쪽 단계 표시(1 단어 → 2 범위 → 3 색상)를 없애고, 단어·책·장·절 칸 바로 아래에
+     「이 절만·이 장만·성경 전체」 큰 단추 셋을 두었습니다. 하나를 누르면 바로 색상 12개로 넘어갑니다.
+     v1.11.23 — 색은 한 번 누르면 고딕, 한 번 더 누르면 명조. 아래 「✓ …로 적용」으로 한 번에 저장합니다. -->
 <section class="sheet" id="sheet-lp">
   <div class="grab"></div>
   <h2>
@@ -476,10 +477,11 @@
 
   <!-- 2단계 — 색상 분류 (12개). 범위를 누르면 바로 이 화면이 열립니다 -->
   <div class="lp-stage" data-stage="2" hidden>
-    <p class="dict-lead" id="lpPickLead">누르면 바로 저장되고 본문이 다시 그려집니다</p>
+    <p class="dict-lead" id="lpPickLead">한 번 누르면 고딕, 한 번 더 누르면 명조 — 아래 「적용하기」로 저장합니다</p>
     <div class="lp-picks" id="lpPicks"></div>
-    <p class="dict-hint">같은 분류를 다시 누르면 그 자리의 규칙이 빠집니다 · 「색·고딕 해제」는 잘못 칠해진 낱말·구절을 보통 글씨로 되돌립니다(뱀이 한 말처럼 대화 블록이 물려준 보라·빨강도 걷어 냅니다)</p>
+    <p class="dict-hint">같은 색을 다시 누르면 고딕 ↔ 명조가 바뀝니다 · 이미 그 색·글꼴로 정해 둔 자리에 다시 적용하면 규칙이 빠집니다 · 「색·고딕 해제」는 잘못 칠해진 낱말·구절을 보통 글씨로 되돌립니다(뱀이 한 말처럼 대화 블록이 물려준 보라·빨강도 걷어 냅니다)</p>
     <div class="dict-acts lp-acts">
+      <button class="chipbtn lp-apply" id="lpApply" type="button" disabled>✓ 색을 골라 주세요</button>
       <button class="chipbtn" id="lpRangeBack" type="button">← 범위 다시 고르기</button>
     </div>
   </div>

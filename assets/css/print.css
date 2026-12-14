@@ -364,7 +364,7 @@ html[data-mode] .fl-page .c-qty{color:var(--c-qty)}
 html[data-mode] .fl-page .c-speaker{color:var(--c-speaker)}
 html[data-mode] .fl-page .c-listener{color:var(--c-listener)}
 html[data-mode] .fl-page .c-angel{color:var(--c-angel)}
-html[data-mode] .fl-page .c-name{color:inherit}
+html[data-mode] .fl-page .c-name{color:var(--ink)}
 /* 호칭·천사·인명·지명·화자 굵기·글꼴 (v1.11.21 · 화자 v1.11.22) — 인쇄도 화면과 같은 결입니다.
    하나님·예수님·성령님·천사·인명·지명·화자는 고딕 + 강조 굵기, '명조'를 고르면 삼위 호칭만 본문 글꼴로.
    청자·나이·기간·규격·수량은 본문 글꼴(명조) 그대로이고 색만 바뀝니다.
@@ -379,6 +379,9 @@ html[data-divine-font="serif"] .fl-page .c-spirit{font-family:var(--fam);font-we
 .fl-page .c-jesus.c-speech,
 .fl-page .c-spirit.c-speech,
 .fl-page .c-angel.c-speech{font-family:var(--fam);font-weight:inherit;letter-spacing:inherit}
+/* 사용자가 고른 글꼴 (v1.11.23) — 인쇄도 화면과 같습니다 */
+.fl-page .c-force-gothic{font-family:var(--fam-name,var(--fam))!important}
+.fl-page .c-force-serif{font-family:var(--fam)!important;font-weight:var(--fw,450)!important;letter-spacing:0!important}
 html[data-nameemph="0"] .fl-page .c-name,
 html[data-nameemph="0"] .fl-page .c-place,
 html[data-nameemph="0"] .fl-page .c-angel,

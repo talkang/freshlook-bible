@@ -172,6 +172,10 @@
   ].sort((a, b) => b.length - a.length);
 
   const nameRe = new RegExp('(?<![가-힣])(' + NAMES.join('|') + ')' + TAIL_RE, 'g');
+  /* 낱말 하나가 사람 이름인가 — render.js 의 화자 전환 판정이 함께 씁니다 (v1.11.23).
+     '롯이 간청하매'처럼 한 글자 이름이 주어인 서사를 알아보려면 이름 표가 필요합니다. */
+  const NAME_SET = (typeof Set === 'function') ? new Set(NAMES) : null;
+  function isName(w) { return !!(NAME_SET && w && NAME_SET.has(String(w))); }
 
   /* ---------- 동형어 규칙 (v1.11.4) ----------
      같은 글자라도 이 자리에서는 이름이 아닙니다. next/prev 는 잡힌 낱말 바로 뒤/앞 글자열입니다. */
@@ -360,7 +364,10 @@
        · map   성경 전체에 적용하는 단어 (v1.11.14 형식 그대로 — 하위 호환)
        · refs  [{ w, c, b, ch, v? }] 그 책·장(·절)에서만 적용/해제
      범위가 좁은 것부터 칩니다 — 그 절 → 그 장 → 성경 전체. */
-  const USER = { map: null, refs: null, gsel: null, vers: null, chaps: null, cache: null };
+  /* v1.11.23 — 규칙마다 글꼴(fonts: 낱말→'gothic'|'serif', refs[].f)을 함께 받습니다.
+     사용자가 색상 화면에서 고른 글꼴은 규칙·부모 색보다 언제나 먼저입니다. */
+  const USER = { map: null, refs: null, fonts: null, gsel: null, vers: null, chaps: null, cache: null };
+  const dictFont = (f) => (f === 'gothic' || f === 'serif') ? f : '';
 
   function escRe(w) { return String(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
   function pad2(b) { return String(b == null ? '' : b).padStart(2, '0'); }
@@ -385,7 +392,7 @@
      v1.11.17 — 선택 범위 구절(공백 포함)도 같은 묶음에 넣습니다. 구절은 그대로 찾고,
      낱말마다 다른 꼬리 규칙을 쓰기 위해 대안을 각각 포획군으로 감싸 어느 것이 맞았는지 봅니다. */
   function buildSel(list) {
-    const sel = { re: null, words: [], cls: Object.create(null), one: Object.create(null) };
+    const sel = { re: null, words: [], cls: Object.create(null), one: Object.create(null), ent: Object.create(null) };
     const items = list.filter(e => e && e.w);
     if (!items.length) return sel;
     items.sort((a, b) => b.w.length - a.w.length);
@@ -394,13 +401,15 @@
       sel.re = new RegExp(alts.map(a => '(' + a + ')').join('|'), 'g');
     } catch (e) { sel.re = null; }
     sel.words = items.map(e => e.w);
-    for (const e of items) sel.cls[e.w] = e.cls;
+    /* 같은 낱말이 여러 범위에 정해져 있으면 좁은 범위(절→장→전체)가 나중에 덮어씁니다 */
+    for (const e of items) { sel.cls[e.w] = e.cls; sel.ent[e.w] = { cls: e.cls, f: dictFont(e.f) }; }
     return sel;
   }
 
-  function setDict(map, refs) {
+  function setDict(map, refs, fonts) {
     USER.map = (map && typeof map === 'object') ? map : null;
     USER.refs = Array.isArray(refs) ? refs : [];
+    USER.fonts = (fonts && typeof fonts === 'object') ? fonts : null;
     USER.vers = Object.create(null);
     USER.chaps = Object.create(null);
     USER.cache = Object.create(null);
@@ -409,11 +418,11 @@
     for (const w of Object.keys(USER.map || {})) {
       const cls = USER.map[w];
       if (!w || typeof cls !== 'string' || !cls) continue;
-      glob.push({ w: w, cls: cls });
+      glob.push({ w: w, cls: cls, f: USER.fonts ? dictFont(USER.fonts[w]) : '' });
     }
     for (const r of USER.refs) {
       if (!r || !r.w || !r.c || !r.b || !r.ch) continue;
-      const e = { w: String(r.w), cls: String(r.c) };
+      const e = { w: String(r.w), cls: String(r.c), f: dictFont(r.f) };
       if (r.a) { glob.push(e); continue; }          // 성경 전체 + 장·절은 참고 기록
       const box = r.v ? USER.vers : USER.chaps;
       const k = r.v ? refKey(r.b, r.ch, r.v) : chapKey(r.b, r.ch);
@@ -443,10 +452,16 @@
      호칭이 아니라 그분의 '말씀'이므로, 본문 글꼴(명조)·본문 굵기를 지키도록 c-speech 를 함께 붙입니다.
      낱말 하나짜리 호칭(「여호와」·「하나님」)은 그대로 고딕입니다. */
   const SPEECHY = { 'c-god': 1, 'c-jesus': 1, 'c-spirit': 1, 'c-angel': 1 };
-  function markCls(w, cls) {
+  /* v1.11.23 — 사용자가 색상 화면에서 고른 글꼴(고딕·명조)은 .c-force-* 로 가장 세게 붙입니다.
+     부모 대화 블록(.dq.dw·.dq.jw·.dq.aw)의 글꼴·색, 규칙의 자동 글꼴, 읽기 설정의 삼위 호칭
+     글꼴보다 먼저입니다 — 사용자가 직접 고른 자리는 그대로 나와야 하기 때문입니다. */
+  function markCls(w, cls, font) {
     if (cls === 'plain') return '__plain';
-    if (SPEECHY[cls] && /\s/.test(String(w || ''))) return cls + ' c-speech';
-    return cls;
+    let out = (SPEECHY[cls] && /\s/.test(String(w || ''))) ? cls + ' c-speech' : cls;
+    const f = dictFont(font);
+    if (f === 'gothic') out += ' c-force-gothic';
+    else if (f === 'serif') out += ' c-force-serif';
+    return out;
   }
 
   function userMarks(raw, sel, marks) {
@@ -457,11 +472,12 @@
       let gi = 1;
       while (gi < mu.length && mu[gi] === undefined) gi++;
       const w = sel.words[gi - 1];
-      if (w === undefined || !sel.cls[w]) continue;
+      const ent = w === undefined ? null : sel.ent[w];
+      if (!ent || !ent.cls) continue;
       const s = mu.index, e = s + w.length;
       if (s === e) continue;
       if (overlaps(marks, s, e)) continue;
-      marks.push({ s, e, cls: markCls(w, sel.cls[w]) });
+      marks.push({ s, e, cls: markCls(w, ent.cls, ent.f) });
     }
     /* 두 번째 훑기 — 이미 칠한 넓은 자리 안쪽의 더 좁은 낱말.
        안쪽 낱말을 모은 뒤, 넓은 표시를 그 좌우로 갈라 끼워 넣어 표시가 서로 겹치지 않게 합니다.
@@ -472,8 +488,9 @@
     for (const m of wide) {
       const span = m.e - m.s;
       for (const w of sel.words) {
-        if (!sel.cls[w] || w.length >= span) continue;
-        const cls = markCls(w, sel.cls[w]);
+        const ent2 = sel.ent[w];
+        if (!ent2 || !ent2.cls || w.length >= span) continue;
+        const cls = markCls(w, ent2.cls, ent2.f);
         if (cls === m.cls) continue;
         const re = sel.one[w] || (sel.one[w] = new RegExp(altSrc(w), 'g'));
         re.lastIndex = m.s;
@@ -711,10 +728,12 @@
          사전·롱프레스로 정한 자리도 그대로 씁니다 */
       { cls: 'c-qty', name: '규격·수량', ex: '규빗·세겔·달란트·마리 등 크기·무게·개수', color: 'var(--c-qty)' }
     ]},
-    { grp: '장소', items: [
+    /* v1.11.23 — 사람·족속의 '이름'(검정 고딕)을 범례에도 세웁니다. 색 이름은 '이름'만 씁니다. */
+    { grp: '이름 · 장소', items: [
+      { cls: 'c-name', name: '이름', ex: '아브람, 모세 · 사람·족속 이름', color: 'var(--ink)' },
       { cls: 'c-place', name: '지명', ex: '예루살렘, 갈릴리', color: 'var(--c-place)' }
     ]}
   ];
 
-  global.FLColor = { colorize, LEGEND, esc, setDict, classify };
+  global.FLColor = { colorize, LEGEND, esc, setDict, classify, isName };
 })(window);

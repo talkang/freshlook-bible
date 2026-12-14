@@ -894,8 +894,10 @@ html[data-headfont="1"] .h3{font-family:var(--fam-gothic)}
 .c-angel{color:var(--c-angel)}
 /* 지명 — 색(분홍) + 고딕·굵기. 인명과 같은 결로 도드라집니다 (v1.11.20) */
 .c-place{color:var(--c-place)}
-/* 인명 — 색은 본문색 그대로. 8색 코드의 약속을 건드리지 않고 글꼴·굵기만 도드라집니다. */
-.c-name{color:inherit}
+/* 이름 — 색은 본문 글자색 그대로. 대화 블록(.dq·.dq.dw·.dq.jw·.dq.aw)이 물려주는
+   색에도 묻히지 않도록 자기 색을 가집니다 (v1.11.23 — 하나님 말씀 속 인명이 보라로,
+   인용 블록 속 인명이 인용색으로 보이던 자리). 글꼴·굵기만 도드라집니다. */
+.c-name{color:var(--ink)}
 /* 삼위 호칭 글꼴 선택 (v1.11.21 · 읽기 설정 「하나님·예수님·성령님 호칭」)
    기본(속성 없음·"gothic")은 위 고딕 규칙 그대로이고, '명조'를 고르면 하나님·예수님·성령님만
    본문 글꼴(var(--fam))로 돌아갑니다 — 표준(혼합)에서는 명조, 전체 고딕/전체 명조 글꼴에서는
@@ -910,6 +912,12 @@ html[data-divine-font="serif"] .c-spirit{font-family:var(--fam);font-weight:var(
 .c-jesus.c-speech,
 .c-spirit.c-speech,
 .c-angel.c-speech{font-family:var(--fam);font-weight:inherit;letter-spacing:inherit}
+/* 사용자가 고른 글꼴 (v1.11.23) — 색상 화면에서 「고딕」·「명조」를 고른 자리는
+   규칙의 자동 글꼴·삼위 호칭 글꼴 설정·대화 블록의 글꼴보다 언제나 먼저입니다. */
+.c-force-gothic{font-family:var(--fam-name,var(--fam))!important}
+.c-force-serif{font-family:var(--fam)!important;font-weight:var(--fw,450)!important;letter-spacing:0!important}
+.c-force-gothic.c-speech{font-family:var(--fam-name,var(--fam))!important;font-weight:var(--fw-emph,600);letter-spacing:0}
+html[data-nameemph="0"] .c-force-gothic{font-weight:var(--fw,450)}
 /* 색·고딕 해제 — 잘못 칠해진 자리를 보통 글씨로 되돌립니다. 부모 대화 블록
    (.dq.dw·.dq.jw·.dq.aw·.dq.sq)이 물려주는 색까지 걷어 내야 하므로 자기 색을 갖습니다 (v1.11.17) */
 .plain{color:var(--ink);font-weight:inherit;font-family:var(--fam);font-style:normal}
@@ -923,7 +931,7 @@ html[data-nameemph="0"] .c-jesus,
 html[data-nameemph="0"] .c-spirit,
 html[data-nameemph="0"] .c-speaker{font-weight:var(--fw,450)}
 
-/* ---------- 색상 모드 : 흑백·핵심에서도 인명은 고딕·굵기 그대로 ----------
+/* ---------- 색상 모드 : 흑백·핵심에서도 이름은 고딕·굵기 그대로 ----------
    span 은 늘 만들고 색만 본문색으로 돌립니다. 그래서 표준(혼합) 글꼴을 쓰면
    어떤 모드로 읽어도 사람 이름은 고딕으로 구분됩니다. */
 html[data-mode="plain"] .c-god,
@@ -936,7 +944,7 @@ html[data-mode="plain"] .c-dur,
 html[data-mode="plain"] .c-qty,
 html[data-mode="plain"] .c-speaker,
 html[data-mode="plain"] .c-listener,
-html[data-mode="plain"] .c-name{color:inherit}
+html[data-mode="plain"] .c-name{color:var(--ink)}
 
 html[data-mode="essential"] .c-place,
 html[data-mode="essential"] .c-age,
@@ -945,7 +953,7 @@ html[data-mode="essential"] .c-qty,
 html[data-mode="essential"] .c-speaker,
 html[data-mode="essential"] .c-listener,
 html[data-mode="essential"] .c-angel,
-html[data-mode="essential"] .c-name{color:inherit}
+html[data-mode="essential"] .c-name{color:var(--ink)}
 
 /* 절 링크/탭 */
 .v.cur{background:linear-gradient(90deg,var(--field-hover) 0%,transparent 70%);border-radius:6px}
@@ -2093,7 +2101,9 @@ html[data-divine-font="serif"] .dict-pk[data-pk="c-spirit"]{font-family:var(--fa
 
 /* 본문 낱말 길게 누르기 팝업 (v1.11.16) — 분류 12개를 3×4 로 */
 .lp-picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 0}
-.lp-pk{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+.lp-pk{
+  position:relative;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
   min-height:54px;padding:7px 4px;border-radius:12px;background:var(--field);
   border:1px solid var(--border);font-family:var(--ui);line-height:1.2}
 .lp-pk b{font-family:inherit;font-size:13px;font-weight:600;letter-spacing:.02em}
@@ -2106,6 +2116,14 @@ html[data-divine-font="serif"] .lp-pk b.c-spirit{font-family:var(--fam)}
 .lp-pk em{font-style:normal;font-size:9.5px;color:var(--ink-faint);letter-spacing:.02em}
 .lp-pk.on{background:var(--accent-bg);border-color:var(--accent-line)}
 .lp-pk:active{background:var(--press-2)}
+/* 지금 고른 색의 글꼴 표시 (v1.11.23) — 고딕 / 명조 */
+.lp-pk .lp-font{position:absolute;top:4px;right:5px;font-style:normal;font-family:var(--ui);
+  font-size:8.5px;line-height:1;padding:2px 4px;border-radius:5px;
+  background:var(--accent);color:var(--panel);letter-spacing:.01em}
+/* 이미 이 자리에 정해 둔 분류 — 금색 테두리 없이 결만 남깁니다 */
+.lp-pk.was{background:var(--field-hover,var(--field));border-style:dashed}
+.lp-apply{flex:1 1 100%;justify-content:center;font-size:13px;font-weight:600}
+.lp-apply[disabled]{opacity:.45}
 .lp-raw{margin:6px 2px 0;font-family:var(--ui);font-size:11px;line-height:1.5;
   color:var(--ink-faint)}
 .lp-back{flex:0 0 auto;height:38px;padding:0 12px;font-size:12px}
