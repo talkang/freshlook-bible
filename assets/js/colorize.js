@@ -362,7 +362,7 @@
      v1.11.17 — 선택 범위 구절(공백 포함)도 같은 묶음에 넣습니다. 구절은 그대로 찾고,
      낱말마다 다른 꼬리 규칙을 쓰기 위해 대안을 각각 포획군으로 감싸 어느 것이 맞았는지 봅니다. */
   function buildSel(list) {
-    const sel = { re: null, words: [], cls: Object.create(null) };
+    const sel = { re: null, words: [], cls: Object.create(null), one: Object.create(null) };
     const items = list.filter(e => e && e.w);
     if (!items.length) return sel;
     items.sort((a, b) => b.w.length - a.w.length);
@@ -429,7 +429,9 @@
       marks.push({ s, e, cls: sel.cls[w] === 'plain' ? '__plain' : sel.cls[w] });
     }
     /* 두 번째 훑기 — 이미 칠한 넓은 자리 안쪽의 더 좁은 낱말.
-       안쪽 낱말을 모은 뒤, 넓은 표시를 그 좌우로 갈라 끼워 넣어 표시가 서로 겹치지 않게 합니다. */
+       안쪽 낱말을 모은 뒤, 넓은 표시를 그 좌우로 갈라 끼워 넣어 표시가 서로 겹치지 않게 합니다.
+       (낱말 수가 적으면 훑지 않고, 낱말별 규칙은 한 번 만들어 둡니다 — 사전이 커져도 느려지지 않게) */
+    if (sel.words.length < 2) return;
     const wide = marks.slice();
     const inner = [];
     for (const m of wide) {
@@ -438,7 +440,7 @@
         if (!sel.cls[w] || w.length >= span) continue;
         const cls = sel.cls[w] === 'plain' ? '__plain' : sel.cls[w];
         if (cls === m.cls) continue;
-        const re = new RegExp(altSrc(w), 'g');
+        const re = sel.one[w] || (sel.one[w] = new RegExp(altSrc(w), 'g'));
         re.lastIndex = m.s;
         let mm;
         while ((mm = re.exec(raw))) {
