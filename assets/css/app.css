@@ -646,6 +646,13 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
   .gen-l[data-lay="v"] > .gf-verb,
   .gen-l[data-lay="c"] > .gf-count{text-align:right;white-space:nowrap}
 }
+@container (min-width:30em){
+  .gen-l[data-lay="e"]{
+    display:grid;grid-template-columns:var(--w1,9em) auto minmax(0,1fr);
+    column-gap:.45em;align-items:baseline;
+  }
+  .gen-l[data-lay="e"] > .gf-begat{white-space:nowrap;color:var(--ink-dim)}
+}
 @container (min-width:22em){
   .gen-l[data-lay="a"]{
     display:grid;grid-template-columns:var(--w1,7em) var(--w2,8em) minmax(0,1fr);
@@ -656,11 +663,6 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
     display:grid;grid-template-columns:var(--w1,9em) minmax(0,1fr);
     column-gap:.5em;align-items:baseline;
   }
-  .gen-l[data-lay="e"]{
-    display:grid;grid-template-columns:var(--w1,9em) auto minmax(0,1fr);
-    column-gap:.45em;align-items:baseline;
-  }
-  .gen-l[data-lay="e"] > .gf-begat{white-space:nowrap;color:var(--ink-dim)}
 }
 
 /* 넓은 화면에서 상자 안 표는 상자 폭을 그대로 씁니다 */

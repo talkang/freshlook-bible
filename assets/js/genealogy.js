@@ -339,9 +339,9 @@
       const c = ch.codePointAt(0);
       if ((c >= 0xAC00 && c <= 0xD7A3) || (c >= 0x3131 && c <= 0x318E)) w += 1;
       else if (ch === ' ') w += 0.28;
-      else if (c >= 0x30 && c <= 0x39) w += 0.56;
-      else if (c >= 0x41 && c <= 0x5A) w += 0.66;
-      else if (c >= 0x61 && c <= 0x7A) w += 0.5;
+      else if (c >= 0x30 && c <= 0x39) w += 0.58;
+      else if (c >= 0x41 && c <= 0x5A) w += 0.76;
+      else if (c >= 0x61 && c <= 0x7A) w += 0.56;
       else if (',.;:!?()[]·…-'.includes(ch)) w += 0.3;
       else w += 0.6;
     }
@@ -482,7 +482,7 @@
      @return {plain: [item], units: [{lines: [{n, t, lv}]}]}
        plain — 족보 표 앞뒤의 보통 문단(창 5:1-2 같은 머리말) */
   function plan(items, cfg) {
-    const out = { plain: [], units: [] };
+    const out = { plain: [], units: [], mode: cfg ? cfg.m : null };
     if (!items || !items.length || !cfg) return out;
 
     if (cfg.m === 'block') {
@@ -534,7 +534,7 @@
     else if (cnt['lead|verb'] >= 2) lay = 'v';
     else if (cnt['label|names'] >= 2) lay = 'l';
     else if (cnt['prefix|names'] >= 2) lay = 'p';
-    else if (cnt['lead|begat|rest'] >= 1) lay = 'e';
+    else if (cnt['lead|begat|rest'] >= 1 && out.mode === 'gen') lay = 'e';   // begat 은 한 세대씩 놓는 표에서만
     if (!lay) {
       for (const u of units) for (const l of u.lines || []) delete l.fs;
       return out;
@@ -550,9 +550,11 @@
       if (lay === 'a') w2 = Math.max(w2, emOf(l.fs[1].t));
       if (lay === 'e') w1 = Math.max(w1, emOf(l.fs[0].t));
     }
-    /* 목록형(list)은 절 번호가 칸 안에 서므로 그만큼 더 잡습니다 */
+    /* 목록형(list)은 절 번호가 칸 안에 서므로 그만큼 더 잡습니다.
+       영문(begat·which was the son of)은 글자 폭이 넉넉해야 하므로 조금 더 둡니다. */
     const supW = (lay === 'l' || lay === 'p') ? 0.9 : 0;
-    w1 = Math.min(12, Math.round((w1 + 0.35 + supW) * 10) / 10);
+    const latW = (lay === 'e') ? 0.5 : 0;
+    w1 = Math.min(12, Math.round((w1 + 0.35 + supW + latW) * 10) / 10);
     w2 = Math.min(12, Math.round((w2 + 0.35) * 10) / 10);
     for (const u of units) for (const l of u.lines || []) {
       if (l.lay) { l.w1 = w1; l.w2 = w2; }
