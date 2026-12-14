@@ -1639,13 +1639,22 @@
   }
   function dictScopeLabel(r) { return r && r.a ? '성경 전체' : (r && r.v ? '이 절만' : '이 장만'); }
 
-  /* 책 이름 뒤 조사 — '창세기는' / '마태복음은' */
-  function dictJosa(name) {
-    const s = String(name || '');
+  /* 받침에 맞는 조사 — '창세기는' / '마태복음은' / '청자로' / '예수님으로' */
+  function dictHasJong(word) {
+    const s = String(word || '');
     const c = s.charCodeAt(s.length - 1);
-    if (c < 0xAC00 || c > 0xD7A3) return s + '은(는)';
-    return s + ((c - 0xAC00) % 28 === 0 ? '는' : '은');
+    if (!s || c < 0xAC00 || c > 0xD7A3) return null;
+    return (c - 0xAC00) % 28 !== 0;
   }
+  function dictEun(word) {
+    const j = dictHasJong(word);
+    return word + (j === null ? '은(는)' : (j ? '은' : '는'));
+  }
+  function dictRo(word) {
+    const j = dictHasJong(word);
+    return word + (j === null ? '(으)로' : (j ? '으로' : '로'));
+  }
+  function dictJosa(name) { return dictEun(name); }
 
   /* '창 5:3' · '창5:3' · '창 5장 3절' · '마 5장' · '5:3'(지금 책) → {b, ch, v} (v=0 이면 그 장)
      알아보지 못하면 {bad: '안내'} 를 돌려줍니다. */
@@ -2092,7 +2101,16 @@
       if (w) { DICT.sel = (DICT.sel === w.dataset.dw2) ? '' : w.dataset.dw2; renderVerseTab(); return; }
       const pk = e.target.closest('[data-pk]');
       if (pk && DICT.sel) {
-        dictSet(DICT.sel, pk.dataset.pk, { b: S.bookId, ch: S.chap, v: VS.vn, scope: 'verse' });
+        /* 이 장에 이미 같은 분류로 정해 두었으면 그 절에 또 넣지 않고 알려 줍니다
+           (빼는 것은 사전 목록의 칩에서 — 한 장 전체 규칙을 절 시트에서 지우지 않도록) */
+        const w = DICT.sel, b = p2(S.bookId), ch = +S.chap;
+        const wide = DICT.refs.find(r => !r.a && r.w === w && p2(r.b) === b && +r.ch === ch && !r.v);
+        if (wide && wide.c === pk.dataset.pk) {
+          toast('「' + w + '」' + (dictHasJong(w) === false ? '는' : '은') + ' 이 장에 이미 ' +
+            dictRo(dictClsName(wide.c)) + ' 정해져 있습니다');
+        } else {
+          dictSet(w, pk.dataset.pk, { b: S.bookId, ch: S.chap, v: VS.vn, scope: 'verse' });
+        }
         DICT.sel = '';
         renderVerseTab();
       }
