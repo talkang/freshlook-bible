@@ -2224,6 +2224,37 @@
         : '복사하지 못했습니다 — 아래 공유를 눌러 주십시오');
       if (!ok && navigator.share) { try { await navigator.share({ text: tx }); } catch (e) {} }
     };
+    /* 🗑 보낸 목록 비우기 (v1.11.25)
+       낮 동안 정해 보낸 규칙은 앱의 기본 사전(v1.11.25)에 이미 들어갔으니,
+       기기에는 남겨 두지 않고 한 번에 비울 수 있게 합니다. 실수로 지우지 않도록
+       한 번 더 눌러야 비워집니다(5초 안에). */
+    const clr = $('#dictClear');
+    if (clr) {
+      let armT = 0;
+      const disarm = () => {
+        clearTimeout(armT);
+        clr.textContent = '🗑 보낸 목록 비우기';
+        clr.classList.remove('armed');
+        armT = 0;
+      };
+      clr.onclick = () => {
+        if (!armT) {
+          clr.textContent = '한 번 더 누르면 비워져요';
+          clr.classList.add('armed');
+          armT = setTimeout(disarm, 5000);
+          return;
+        }
+        disarm();
+        const had = Object.keys(DICT.map).length + DICT.refs.length + Object.keys(DICT.fonts).length;
+        DICT.map = {};
+        DICT.memo = {};
+        DICT.refs = [];
+        DICT.fonts = {};
+        DICT.sel = '';
+        dictSave(); pushDict(); dictPaintList(); dictRerender();
+        toast(had ? '보낸 목록을 비웠어요' : '보낸 목록이 이미 비어 있어요');
+      };
+    }
     const sh = $('#dictShare');
     if (sh) {
       sh.hidden = !(navigator.share && navigator.canShare);

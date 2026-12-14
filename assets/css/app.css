@@ -2074,6 +2074,9 @@ body.cmp-on #reader{padding-bottom:14px}
 .lp-acts .chipbtn{flex:1 1 100%;justify-content:center}
 .dict-acts .chipbtn{height:38px;padding:0 14px;font-size:12.5px}
 #dictCopy{flex:1 1 100%;justify-content:center;font-size:13px}
+/* 🗑 보낸 목록 비우기 (v1.11.25) — 한 번 더 눌러야 비워집니다 */
+#dictClear{flex:1 1 100%;justify-content:center;color:var(--ink-dim,#8a8a8a)}
+#dictClear.armed{color:#e0533d;border-color:#e0533d;background:rgba(224,83,61,.10)}
 .dict-words{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
 .dict-w{height:32px;padding:0 11px;border-radius:9px;background:var(--field);
   border:1px solid var(--border);color:var(--ink);font-size:13.5px;cursor:pointer}
