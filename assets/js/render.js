@@ -396,13 +396,19 @@
        keep       이 절 첫머리에서 앞 대화를 닫지 않습니다 (이어지는 말)
        close a    a 글자 뒤(after:false 이면 앞)에서 대화를 닫습니다
        nest on/off a  a 앞뒤에서 겹인용(안쪽 수직선 .dq2)을 열거나 닫습니다
+                  nest on 에 spk:'divine' 을 적으면 안쪽 인용이 「하나님 말씀」 색(.dw)입니다
        cut a      a 앞뒤에서 문단을 나눕니다 (같은 <p> 안의 빈 줄)
        closeEnd   이 절 끝에서 대화를 닫습니다
 
      낱말은 개역개정 본문 기준입니다 — 같은 낱말을 쓰는 개역한글·난외주·원어판에도
      같이 걸리고, 표기가 다른 역본(국한문 등)에서는 걸리지 않습니다. */
   const DQ_FIX = {
-    '01|3|3':   [{ k: 'close', a: '하셨느니라' }],
+    /* v1.11.29 — 창 3:3 「하나님의 말씀에 …하노라」는 여자의 말(.dq) «안에» 든 하나님의 말씀입니다.
+       그래서 「말씀에」 뒤에서 안쪽 수직선(.dq2, 하나님 말씀 색 .dw)을 열고 「하노라」 뒤에서 닫습니다
+       (자동 분리가 「하노라」를 인용의 끝으로 보고 대화를 닫아 두므로, 안쪽 인용은 그 앞에서 닫아야 합니다).
+       「하셨느니라」는 예전처럼 close 로 여자의 말(.dq) 안에 도로 당겨 옵니다. */
+    '01|3|3':   [{ k: 'nest', a: '말씀에', on: 1, spk: 'divine' }, { k: 'nest', a: '하노라', on: 0, after: 1 },
+                 { k: 'close', a: '하셨느니라' }],
     '01|12|12': [{ k: 'keep' }, { k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '아내라', on: 0, after: 1 }],
     '01|14|24': [{ k: 'keep' }],
     '01|24|7':  [{ k: 'keep' }, { k: 'nest', a: '이르시기를', on: 1 }, { k: 'nest', a: '하셨으니', on: 0 }],
@@ -478,7 +484,15 @@
           if (!head) return;
           if (!keepType) {
             /* 대화 밖 서사 런의 글자를 대화 안으로 당겨 오는 자리 (창 3:3 「하셨느니라」).
-               자동 분리가 바로 앞에서 대화를 닫아 둔 「/」는 함께 걷어 냅니다. */
+               자동 분리가 바로 앞에서 대화를 닫아 둔 「/」는 함께 걷어 냅니다.
+               v1.11.29 — 앞에 «겹인용을 닫는「/」»가 또 있으면(창 3:3 하나님 말씀 .dq2) 그것은
+               그대로 두고 «대화를 닫은「/」»만 걷어 내, 하셨느니라가 바깥 대화(.dq)로 이어집니다. */
+            const n = out.length;
+            if (n >= 2 && out[n - 1].type === '/' && out[n - 2].type === '/') {
+              out.pop();
+              out.push({ type: 'a2', lvl: 1, text: head });
+              return;
+            }
             const last = out[out.length - 1];
             const prev = (last && last.type === '/') ? out[out.length - 2] : last;
             if (prev && isDq(prev.type)) {
@@ -519,10 +533,14 @@
         if (doCut) out.push({ type: '¶' });
         if (nestOn) {
           /* 안쪽 인용: 바깥 대화는 그대로 열린 채 안에 한 줄 더 (.dq2).
-             안쪽 인용 안에서 또 자를 자리(닫기)가 있으므로 같은 토막으로 이어 봅니다. */
+             안쪽 인용 안에서 또 자를 자리(닫기)가 있으므로 같은 토막으로 이어 봅니다.
+             v1.11.29 — 표에 spk 가 적혀 있으면 그 화자의 색(divine → .dw)을 안쪽 인용에 답니다. */
+          const nop = group.find(x => x.k === 'nest') || {};
+          const ispk = nop.spk || r.spk;
+          const spkSet = nop.spk ? 1 : 0;
           if (st) { st.nest = 1; st.adq = true; st.adqSpan = true; }
-          if (!tail) { out.push({ type: 'an', lvl: 2, spk: r.spk }); break; }   // 다음 글자부터 안쪽
-          r = { type: 'a', lvl: 2, open: true, spk: r.spk, text: tail };
+          if (!tail) { out.push({ type: 'an', lvl: 2, spk: ispk, spkSet: spkSet }); break; }   // 다음 글자부터 안쪽
+          r = { type: 'a', lvl: 2, open: true, spk: ispk, spkSet: spkSet, text: tail };
           continue;
         }
         /* 닫은 뒤 남은 글자 — 대화가 닫혔으면 서사(자동 분리)로, 안쪽 인용이면 이어짐으로 */
@@ -1475,15 +1493,17 @@
           continue;
         }
         /* v1.11.28 — 글자 없이 «안쪽 대화»만 여는 표지(창 27:6 끝 「이르시기를」).
-           다음 글자부터 .dq2 가 열리도록 자리만 잡아 둡니다. */
-        if (r.type === 'an') { stack.push({ cls: 'dq dq2', qm: '', open: false }); continue; }
+           다음 글자부터 .dq2 가 열리도록 자리만 잡아 둡니다.
+           v1.11.29 — 표가 화자를 정했으면 그 색을 함께 답니다. */
+        if (r.type === 'an') { stack.push({ cls: 'dq dq2' + (r.spkSet ? speakerCls({ speaker: r.spk }) : ''), qm: '', open: false }); continue; }
         /* 인용부호만 남은 대화(…「' 」)는 블록을 만들지 않습니다 */
         const plain = (r.text || '').replace(/[\s'"\u201c\u201d\u2018\u2019]/g, '');
         if (r.type !== 'n' && r.open && plain) {
           let cls, qm = '';
           if (r.type === 'a') {
-            /* v1.11.28 — 겹인용(안쪽 수직선, .dq2) */
-            cls = (r.lvl >= 2 ? 'dq dq2' : 'dq' + runSpkCls(r, ctx));
+            /* v1.11.28 — 겹인용(안쪽 수직선, .dq2)
+               v1.11.29 — 표가 화자를 정한 안쪽 인용은 그 색까지(창 3:3 하나님 말씀 .dw) */
+            cls = (r.lvl >= 2 ? 'dq dq2' + (r.spkSet ? speakerCls({ speaker: r.spk }) : '') : 'dq' + runSpkCls(r, ctx));
           } else if (r.type === 'q') {
             cls = (r.lvl >= 2 ? 'dq dq2' : 'dq') + (r.lvl >= 2 ? '' : runSpkCls(r, ctx));
             qm = '"';
@@ -1582,7 +1602,7 @@
           if (r.type === '/') { closeTop(); continue; }
           const plain = (r.text || '').replace(/[\s'"\u201c\u201d\u2018\u2019]/g, '');
           if (r.type !== 'n' && r.open && plain) {
-            const spk = (r.lvl >= 2) ? '' : runSpkCls(r, ctx);
+            const spk = (r.lvl >= 2) ? (r.spkSet ? speakerCls({ speaker: r.spk }) : '') : runSpkCls(r, ctx);
             const cls = r.type === 'a'
               ? ('dq inl' + spk)
               : ('dq inl' + (r.lvl >= 2 ? ' dq2' : '') + (r.type === 's' ? ' sq' : '') + spk);

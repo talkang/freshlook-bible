@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=5">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark light">
-<meta name="app-version" content="1.11.28">
+<meta name="app-version" content="1.11.29">
 <meta name="description" content="레마 바이블 — 대화·시·편지 조판과 8색 코드, 다크/화이트로 읽는 표준새번역 성경 앱(PWA).">
 <script>
 /* 저장된 테마·글꼴을 첫 화면 전에 적용합니다 (저장소가 막히면 무시하고 기본값) */
@@ -27,10 +27,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..800&family=Noto+Serif+KR:wght@300..800&display=swap">
-<link rel="manifest" href="manifest.webmanifest?v=1.11.28">
-<link rel="icon" href="assets/icons/favicon-32.png?v=1.11.28" sizes="32x32" type="image/png">
-<link rel="icon" href="assets/icons/favicon.svg?v=1.11.28" type="image/svg+xml">
-<link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=1.11.28">
+<link rel="manifest" href="manifest.webmanifest?v=1.11.29">
+<link rel="icon" href="assets/icons/favicon-32.png?v=1.11.29" sizes="32x32" type="image/png">
+<link rel="icon" href="assets/icons/favicon.svg?v=1.11.29" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/icon-192.png?v=1.11.29">
 <link rel="stylesheet" href="assets/css/app.css">
 <link rel="stylesheet" href="assets/css/print.css">
 <link rel="stylesheet" href="assets/css/appendix.css">
@@ -256,7 +256,7 @@
   </div>
   <div class="row">
     <div class="lab">정보</div>
-    <div class="hint" id="appInfoLine" style="text-align:right">불러온 본문의 저작권은 해당 권리자에게 있습니다<br>레마 바이블 · PWA v1.11.28</div>
+    <div class="hint" id="appInfoLine" style="text-align:right">불러온 본문의 저작권은 해당 권리자에게 있습니다<br>레마 바이블 · PWA v1.11.29</div>
   </div>
   <input type="file" id="file-input" accept=".txt,text/plain" hidden>
 </section>
@@ -421,7 +421,9 @@
      v1.11.26 — 색상 화면의 「✓ … 적용」 단추를 12색 바로 아래로 올리고, 안내 설명은 확인칸 뒤(맨 아래)로 내렸습니다.
      v1.11.27 — 탈님이 개역개정에서 정한 색·대화가 다른 번역본에서도 같게 나오도록 다역본 대응표를 넣었습니다.
      v1.11.28 — 창세기 단락·대화·겹인용(.dq2) 수정, 일반 절 들여쓰기 제거,
-                창세기 29장~요한계시록 지명 분홍 명조, 230건 색상·사전 반영. -->
+                창세기 29장~요한계시록 지명 분홍 명조, 230건 색상·사전 반영.
+     v1.11.29 — 색상 화면에서 안내 글을 단추 위로 올리고, 작은 화면에서도 「✓ 적용」 단추가
+                화면 밖으로 나가지 않게 시트 안에서 12색 격자만 스크롤합니다. -->
 <section class="sheet" id="sheet-lp">
   <div class="grab"></div>
   <h2>
@@ -462,11 +464,11 @@
   <div class="lp-stage" data-stage="2" hidden>
     <p class="dict-lead" id="lpPickLead">한 번 누르면 고딕, 한 번 더 누르면 명조 — 아래 「적용하기」로 저장합니다</p>
     <div class="lp-picks" id="lpPicks"></div>
+    <p class="dict-hint lp-hint">같은 색을 다시 누르면 고딕 ↔ 명조가 바뀝니다 · 이미 그 색·글꼴로 정해 둔 자리에 다시 적용하면 규칙이 빠집니다 · 「색·고딕 해제」는 잘못 칠해진 낱말·구절을 보통 글씨로 되돌립니다(뱀이 한 말처럼 대화 블록이 물려준 보라·빨강도 걷어 냅니다)</p>
     <div class="dict-acts lp-acts">
       <button class="chipbtn lp-apply" id="lpApply" type="button" disabled>✓ 색을 골라 주세요</button>
       <button class="chipbtn" id="lpRangeBack" type="button">← 범위 다시 고르기</button>
     </div>
-    <p class="dict-hint lp-hint">같은 색을 다시 누르면 고딕 ↔ 명조가 바뀝니다 · 이미 그 색·글꼴로 정해 둔 자리에 다시 적용하면 규칙이 빠집니다 · 「색·고딕 해제」는 잘못 칠해진 낱말·구절을 보통 글씨로 되돌립니다(뱀이 한 말처럼 대화 블록이 물려준 보라·빨강도 걷어 냅니다)</p>
   </div>
 </section>
 

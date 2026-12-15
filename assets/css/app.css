@@ -2180,6 +2180,49 @@ html.lp-hold #chapter{-webkit-user-select:none;user-select:none}
 .lp-selbtn:active{background:var(--press-2)}
 @media (max-width:360px){.lp-pk b{font-size:12px}.lp-pk em{font-size:9px}}
 
+/* v1.11.29 — 본문 낱말 색 시트가 작은 화면에서도 «마지막 적용 단추»까지 한 화면에 들어오게
+   탈님이 "아래에서 올라오는 색상 팝업의 마지막 체크·적용 단추가 화면 밖으로 살짝 나간다"고
+   알려 왔습니다. 시트를 세로 flex 로 두고 12색 격자만 안에서 스크롤하며, 안내 글과 적용 단추는
+   늘 아래에 붙어 있습니다(390×844 · 360×640 · 320×568 에서 확인). */
+#sheet-lp{
+  max-height:92dvh;overflow:hidden;
+  display:flex;flex-direction:column;
+  padding-bottom:calc(10px + env(safe-area-inset-bottom));
+}
+#sheet-lp .grab,#sheet-lp h2{flex:0 0 auto}
+#sheet-lp h2{margin-bottom:6px}
+#sheet-lp .lp-stage:not([hidden]){display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
+/* 1단계(단어·범위)는 내용이 길면 시트 안에서 통째로 스크롤합니다 */
+#sheet-lp .lp-stage[data-stage="1"]{display:block;overflow-y:auto;overscroll-behavior:contain}
+#sheet-lp .lp-stage[hidden]{display:none}
+#sheet-lp .dict-lead{flex:0 0 auto;margin-bottom:4px}
+/* 2단계 — 12색 격자만 줄어들며 스크롤, 안내와 단추는 그 아래에 붙어 있습니다 */
+#sheet-lp .lp-picks{
+  flex:1 1 auto;min-height:80px;overflow-y:auto;overscroll-behavior:contain;
+  margin-top:8px;padding:2px 1px 2px 0;
+}
+#sheet-lp .lp-picks::-webkit-scrollbar{width:0;height:0}
+#sheet-lp .lp-hint{flex:0 0 auto;margin:6px 2px 0;font-size:10.5px}
+#sheet-lp .lp-acts{flex:0 0 auto;margin-top:8px}
+/* 1단계가 아주 짧은 화면(320×568)에서 길어질 때도 「🖐 손으로 범위 고르기」가 늘 보이게 */
+#sheet-lp .lp-stage[data-stage="1"] .lp-acts{
+  position:sticky;bottom:-2px;z-index:4;
+  background:var(--panel);padding:6px 0 2px;
+}
+#sheet-lp .lp-stage[data-stage="1"] .lp-acts::before{
+  content:'';position:absolute;left:0;right:0;top:-12px;height:12px;pointer-events:none;
+  background:linear-gradient(to bottom,transparent,var(--panel));
+}
+/* 짧은 화면(640px 이하) — 단추를 조금 줄여 스크롤 없이 들어가게 */
+@media (max-height:700px){
+  #sheet-lp .lp-picks{gap:6px;margin-top:6px}
+  #sheet-lp .lp-pk{min-height:46px;padding:6px 3px}
+  #sheet-lp .lp-pk b{font-size:12.5px}
+  #sheet-lp .lp-pk em{font-size:9px}
+  #sheet-lp .lp-hint{font-size:10px}
+  #sheet-lp .lp-apply,#sheet-lp .lp-back{height:36px}
+}
+
 /* ---------- 흐름 (v1.11.22) — 단어·장절 아래에 범위 세 단추, 누르면 바로 색상 ----------
    v1.11.20 의 위쪽 단계 표시(1 단어 → 2 범위 → 3 색상)와 「다음: 범위 고르기」 단추를 없애고
    한 화면에 모았습니다. */

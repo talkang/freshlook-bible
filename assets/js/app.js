@@ -1706,8 +1706,10 @@
     '이며', '이라', '이요', '에는', '에도', '으로', '에서', '한테', '처럼', '보다', '께서',
     '이나', '라고', '라는', '들이', '들을', '들은', '이란', '라는', '이', '가', '을', '를', '은', '는',
     '의', '에', '와', '과', '도', '만', '들', '께'];
-  /* 끝 글자가 조사와 같은 꼴이지만 낱말 자체인 것 — 길게 누르기 팝업에서 떼지 않습니다 */
-  const LP_KEEP = { '여호와': 1, '여호와의': 1 };
+  /* 끝 글자가 조사와 같은 꼴이지만 낱말 자체인 것 — 길게 누르기 팝업에서 떼지 않습니다
+     v1.11.29 — 「함께」·「누이」·「사이」·「하나」·「이에」를 더했습니다. 끝 글자가 조사 꼴이라
+     「함께」를 「함」으로, 「하나」를 「하」로 떼어 엉뚱한 낱말에 색이 정해지던 자리입니다. */
+  const LP_KEEP = { '여호와': 1, '여호와의': 1, '함께': 1, '누이': 1, '사이': 1, '하나': 1, '이에': 1 };
 
   function stripJosa(w) {
     for (const j of JOSA_STRIP) {
@@ -2417,7 +2419,13 @@
     if (LP_KEEP[s]) return s;
     for (const j of JOSA_STRIP) {
       if (s.length < j.length + 1) continue;
-      if (s.slice(-j.length) === j) return s.slice(0, -j.length);
+      if (s.slice(-j.length) !== j) continue;
+      const stem = s.slice(0, -j.length);
+      /* v1.11.29 — 떼고 난 낱말이 정말 그 낱말의 꼴인지, 칠하기와 «같은 규칙»으로 확인합니다.
+         「함께」는 「함」+「께」가 아니라 다른 낱말이고, 「누이」도 「누」+「이」가 아닙니다.
+         규칙이 칠하지 못하는 꼴이면 떼지 않고 누른 그대로 둡니다. */
+      if (window.FLColor && FLColor.countOcc && FLColor.countOcc(s, stem) === 0) return s;
+      return stem;
     }
     return s;
   }
