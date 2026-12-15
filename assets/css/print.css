@@ -273,7 +273,8 @@ body.fl-open{overflow:hidden}
 .fl-doc .v,.fl-doc .po .ln{font-size:var(--fs);line-height:var(--lh)}
 .fl-doc .p{margin:0 0 .82em}
 .fl-doc .p:last-child{margin-bottom:0}
-.fl-doc .p .v{text-indent:1.05em}
+.fl-doc .p .v{text-indent:0}
+.fl-doc .p .v.pb{margin-top:.55em}
 .fl-doc .vn{font-size:.5em;vertical-align:.6em}
 .fl-doc .h1{
   margin:.95em 0 .38em;font-size:1.04em;font-weight:600;line-height:1.45;

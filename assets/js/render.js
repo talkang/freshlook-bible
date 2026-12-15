@@ -1471,7 +1471,7 @@
            열린 span 을 닫고 새 <p> 를 열면, 다음 글에서 같은 span 이 다시 열립니다. */
         if (r.type === '¶') {
           for (const e of stack) if (e.open) { html += '</span>'; e.open = false; }
-          html += (inline || headless) ? ' ' : '</p><p class="v">';
+          html += (inline || headless) ? ' ' : '</p><p class="v pb">';
           continue;
         }
         /* v1.11.28 — 글자 없이 «안쪽 대화»만 여는 표지(창 27:6 끝 「이르시기를」).
