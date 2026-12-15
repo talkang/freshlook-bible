@@ -171,11 +171,22 @@
   }
   const SENT_END = ['.', '?', '!', '다', '요', '니', '오', '까', '죠', '"', "'", ')', ':'];
 
+  /* v1.11.30 — 본문 원자료에 «?»로 깨져 들어온 글자
+     개역개정 TXT의 창 46:21 「뭅빔과 ?빔」 → 「뭅빔과 훕빔」.
+     탈님이 2026-12-15 16:14 화면(46:15~20 족보 표)에서 짚어 주셨습니다. */
+  const BROKEN = [['?빔', '훕빔'], ['?빕', '훕빔']];
+  function repairBroken(t) {
+    let s = String(t);
+    for (const [a, b] of BROKEN) if (s.indexOf(a) >= 0) s = s.split(a).join(b);
+    return s;
+  }
+
   function norm(s) {
-    return s
+    return repairBroken(s
       .replace(/[\u201c\u201d\u2033]/g, '"')
       .replace(/[\u2018\u2019\u2032]/g, "'")
       .replace(/\u00a0/g, ' ')
+      .replace(/[ \t]{2,}/g, ' '))
       .replace(/[ \t]{2,}/g, ' ')
       .trim();
   }

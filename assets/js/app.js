@@ -2438,7 +2438,7 @@
      길게 누르거나 드라그로 고른 딱 그 1곳만 색·글골을 바꾸려면, 그 자리가 그 절 안에서
      같은 말의 몇 번째 등장인지 알아야 합니다. 절 번호표(sup.vn·.gutter) 사이의 본문 글자만
      차례대로 모아 «누른 자리 앞까지»를 만들고, 칠하기(FLColor.countOcc)와 같은 규칙으로 셉니다. */
-  const LP_VSKIP = 'sup.vn,.gutter,.qm,.fn,.xr,.nb,.kb,.tp-banner,.era,.rail,.hdot';
+  const LP_VSKIP = 'sup.vn,.gutter,.qm,.fn,.xr,.nb,.kb,.wst,.st,.tp-banner,.era,.rail,.hdot';
 
   /* 절 표시 사이 «누른 자리 앞까지»의 본문 글자. 절 밖이면 null */
   function lpVersePrefix(node, off) {

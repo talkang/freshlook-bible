@@ -234,6 +234,10 @@
     '옥': { prev: /(왕|바산)\s*$/ }
   };
   function skipHit(word, raw, s, e) {
+    /* v1.11.30 — 한 글자 지명 뒤의 「께」는 여격 조사가 아니라 «다른 낱말»입니다.
+       「함」(Ham) + 「께」로 보면 창 14:5 「그와 함께 한 왕들이」의 「함께」가 지명 함으로
+       칠해집니다(탈님이 두 번 보내 온 화면). 한 글자 낱말은 께를 꼬리로 보지 않습니다. */
+    if (String(word).length < 2 && raw.slice(e, e + 1) === '께') return true;
     const sk = SKIP[word];
     if (sk) {
       if (sk.next && sk.next.test(raw.slice(e, e + 10))) return true;
@@ -943,6 +947,282 @@
     ['아들들이','plain','01',25,0,'gothic'],
     ['사람들','plain','01',26,0,'gothic'],
     ['사이','plain','01',26,28,'gothic'],
+    /* ── v1.11.30 — 탈님이 2026-12-15 16:56에 보낸 [인명·지명·색상 수정 목록] 277건 ── */
+    ['둘째 달','c-dur','01',7,11,'gothic'],
+    ['열이렛날','c-dur','01',7,11,'gothic'],
+    ['일곱째 달','c-dur','01',8,4,'gothic'],
+    ['곧 그 달','plain','01',8,4,'gothic'],
+    ['열이렛날','c-dur','01',8,4,'gothic'],
+    ['곧 그 달','plain','01',8,5,'gothic'],
+    ['열째 달','c-dur','01',8,5,'gothic'],
+    ['초하룻날','c-dur','01',8,5,'gothic'],
+    ['육백일 년','c-dur','01',8,13,'gothic'],
+    ['첫째 달','c-dur','01',8,13,'gothic'],
+    ['초하룻날','c-dur','01',8,13,'gothic'],
+    ['둘째 달 스무이렛날에','plain','01',8,14,'gothic'],
+    ['둘째 달 스무이렛날','c-dur','01',8,14,'gothic'],
+    ['에','plain','01',8,14,'gothic'],
+    ['마므레','c-place','01',13,18,'gothic'],
+    ['엘라살','c-place','01',14,1,'serif'],
+    ['고임','c-place','01',14,1,'serif'],
+    ['벨라','c-place','01',14,2,'serif'],
+    ['함','c-place','01',14,5,'gothic', 1],
+    ['열두 두령','c-qty','01',17,20,'serif'],
+    ['권속에게','c-god','01',18,19,'serif'],
+    ['아비멜렉','c-speaker','01',21,22,'gothic'],
+    ['아비멜렉의 종들','c-name','01',21,25,'gothic'],
+    ['일곱','c-qty','01',21,29,'serif'],
+    ['내','c-god','01',22,2,'serif', 0],
+    ['제삼일','c-dur','01',22,4,'serif'],
+    ['이 일','plain','01',22,20,'gothic'],
+    ['밀가','c-name','01',22,20,'gothic'],
+    ['가나안','c-place','01',23,19,'serif'],
+    ['이 일','plain','01',24,50,'gothic'],
+    ['마므레','c-place','01',25,9,'serif'],
+    ['그랄','c-place','01',26,1,'gothic'],
+    ['백 배','c-qty','01',26,12,'serif'],
+    ['아브라함의','c-god','01',26,24,'gothic'],
+    ['아훗삿','c-name','01',26,26,'gothic'],
+    ['비골','c-name','01',26,26,'gothic'],
+    ['하란','c-place','01',28,10,'serif'],
+    ['아브라함의','c-god','01',28,13,'gothic'],
+    ['이삭의','c-god','01',28,13,'gothic'],
+    ['하나님의 집','c-god','01',28,17,'serif'],
+    ['야곱','c-name','01',29,25,'gothic'],
+    ['단','c-name','01',30,6,'gothic'],
+    ['사흘 길','c-dur','01',30,36,'serif'],
+    ['열 번','c-qty','01',31,7,'gothic'],
+    ['대답하기를','plain','01',31,11,'gothic'],
+    ['하기로','plain','01',31,11,'gothic'],
+    ['내가','plain','01',31,11,'gothic'],
+    ['내','plain','01',31,11,'gothic'],
+    ['벧엘의','c-god','01',31,13,'gothic'],
+    ['라헬','c-speaker','01',31,14,'gothic'],
+    ['길르앗 산','c-place','01',31,21,'gothic'],
+    ['삼','c-god','01',31,24,'serif'],
+    ['너는 삼가 야곱에게 선악간에 말하지 말라','c-god','01',31,29,'serif'],
+    ['야곱','c-name','01',31,29,'gothic'],
+    ['야곱','c-name','01',31,36,'gothic'],
+    ['열 번','c-qty','01',31,41,'serif'],
+    ['아브라함의','c-god','01',31,42,'gothic'],
+    ['아브라함의','c-god','01',31,53,'gothic'],
+    ['나홀의','c-god','01',31,53,'gothic'],
+    ['마하나임','c-place','01',32,2,'gothic'],
+    ['이삭의','c-god','01',32,9,'gothic'],
+    ['이백','c-qty','01',32,14,'serif'],
+    ['이십','c-qty','01',32,14,'serif'],
+    ['사십','c-qty','01',32,15,'serif'],
+    ['삼십','c-qty','01',32,15,'serif'],
+    ['이십','c-qty','01',32,15,'serif'],
+    ['열','c-qty','01',32,15,'serif'],
+    ['앞선','c-listener','01',32,17,'serif'],
+    ['따라가는','c-listener','01',32,19,'serif'],
+    ['브니엘','c-place','01',32,31,'gothic'],
+    ['사백 명','c-qty','01',33,1,'serif'],
+    ['일곱 번','c-qty','01',33,3,'gothic'],
+    ['에서','c-speaker','01',33,5,'gothic'],
+    ['하나님의 얼굴','c-god','01',33,10,'serif'],
+    ['숙곳','c-place','01',33,17,'gothic'],
+    ['세겜','c-place','01',33,18,'gothic'],
+    ['엘엘로헤이스라엘','c-name','01',33,20,'gothic'],
+    ['세겜','c-name','01',34,2,'gothic'],
+    ['하몰','c-listener','01',34,4,'serif'],
+    ['제삼일','c-dur','01',34,25,'serif'],
+    ['가나안','c-name','01',34,30,'gothic'],
+    ['브리스','c-name','01',34,30,'gothic'],
+    ['시므온','c-listener','01',34,30,'serif'],
+    ['벧엘','c-place','01',35,6,'gothic'],
+    ['알론바굿','c-name','01',35,8,'gothic'],
+    ['베들레헴','c-place','01',35,19,'gothic'],
+    ['에브랏','c-place','01',35,19,'gothic'],
+    ['단','c-name','01',35,25,'gothic'],
+    ['마므레','c-place','01',35,27,'gothic'],
+    ['헤브론','c-place','01',35,27,'gothic'],
+    ['에돔','c-name','01',36,1,'gothic'],
+    ['세일','c-place','01',36,8,'gothic'],
+    ['데만','c-name','01',36,11,'gothic'],
+    ['딤나','c-name','01',36,12,'gothic'],
+    ['미사','c-name','01',36,13,'gothic'],
+    ['데만','c-name','01',36,15,'gothic'],
+    ['세일','c-name','01',36,20,'gothic'],
+    ['세일','c-name','01',36,21,'gothic'],
+    ['딤나','c-name','01',36,22,'gothic'],
+    ['미디안','c-name','01',36,35,'gothic'],
+    ['유브라데','c-place','01',36,37,'serif'],
+    ['므헤다벨','c-name','01',36,39,'gothic'],
+    ['메사합','c-name','01',36,39,'gothic'],
+    ['십칠 세','c-age','01',37,2,'gothic'],
+    ['요셉','c-name','01',37,5,'gothic'],
+    ['요셉','c-name','01',37,9,'gothic'],
+    ['세겜','c-place','01',37,12,'gothic'],
+    ['이스라엘','c-speaker','01',37,13,'gothic'],
+    ['헤브론','c-place','01',37,14,'gothic'],
+    ['세겜','c-place','01',37,14,'gothic'],
+    ['도단','c-place','01',37,17,'gothic'],
+    ['이십','c-qty','01',37,28,'serif'],
+    ['애굽','c-place','01',37,36,'gothic'],
+    ['히라','c-name','01',38,1,'gothic'],
+    ['엘','c-name','01',38,3,'gothic'],
+    ['셀라','c-name','01',38,5,'gothic'],
+    ['거십','c-place','01',38,5,'gothic'],
+    ['엘','c-name','01',38,6,'gothic'],
+    ['엘','c-name','01',38,7,'gothic'],
+    ['딤나','c-place','01',38,12,'gothic'],
+    ['에나임','c-place','01',38,14,'serif'],
+    ['에나임','c-place','01',38,21,'serif'],
+    ['석 달쯤','c-dur','01',38,24,'serif'],
+    ['애굽','c-place','01',39,1,'gothic'],
+    ['애굽','c-place','01',39,1,'serif'],
+    ['주인의','c-listener','01',39,8,'serif'],
+    ['집 사람들','c-listener','01',39,14,'serif'],
+    ['떡 굽는 자','c-name','01',40,1,'gothic'],
+    ['바로의 신하들','c-listener','01',40,7,'serif'],
+    ['요셉','c-speaker','01',40,7,'gothic'],
+    ['술 맡은','c-speaker','01',40,9,'gothic'],
+    ['세 가지','c-qty','01',40,10,'serif'],
+    ['떡 굽는','c-speaker','01',40,16,'gothic'],
+    ['술 맡은 관원장','c-name','01',40,20,'gothic'],
+    ['떡 굽는 관원장','c-name','01',40,20,'gothic'],
+    ['제삼일','c-dur','01',40,20,'gothic'],
+    ['술 맡은 관원장','c-name','01',40,21,'gothic'],
+    ['떡 굽는 관원장','c-name','01',40,22,'gothic'],
+    ['술 맡은 관원장','c-name','01',40,23,'gothic'],
+    ['만 이 년 후','c-dur','01',41,1,'gothic'],
+    ['술 맡은','c-speaker','01',41,9,'gothic'],
+    ['바로','c-name','01',41,44,'gothic'],
+    ['사브낫바네아','c-name','01',41,45,'gothic'],
+    ['온','c-place','01',41,45,'serif', 1],
+    ['온','plain','01',41,45,'gothic', 1],
+    ['일곱','c-dur','01',41,47,'serif'],
+    ['보디베라','c-name','01',41,50,'gothic'],
+    ['아스낫','c-name','01',41,50,'gothic'],
+    ['온','c-place','01',41,50,'serif'],
+    ['일곱','c-dur','01',41,53,'serif'],
+    ['일곱','c-dur','01',41,54,'serif'],
+    ['열 사람','c-qty','01',42,3,'serif'],
+    ['요셉','c-name','01',42,24,'gothic'],
+    ['사람이','plain','01',43,3,'gothic'],
+    ['아버지','plain','01',43,7,'gothic'],
+    ['베냐민','c-name','01',43,16,'gothic'],
+    ['요셉','c-name','01',43,16,'gothic'],
+    ['다섯 배','c-qty','01',43,34,'serif'],
+    ['아버지','plain','01',45,3,'gothic'],
+    ['바로','c-speaker','01',45,17,'gothic'],
+    ['한 벌씩','c-qty','01',45,22,'serif'],
+    ['다섯 벌','c-qty','01',45,22,'serif'],
+    ['삼백','c-qty','01',45,22,'serif'],
+    ['열 필','c-qty','01',45,23,'serif'],
+    ['가나안','c-place','01',45,25,'gothic'],
+    ['야곱','c-listener','01',45,25,'serif'],
+    ['브엘세바','c-place','01',46,1,'gothic'],
+    ['이삭의','c-god','01',46,1,'gothic'],
+    ['이스라엘','c-listener','01',46,2,'serif'],
+    ['스할','c-name','01',46,10,'gothic'],
+    ['게르손','c-name','01',46,11,'gothic'],
+    ['엘','c-name','01',46,12,'gothic'],
+    ['보디베라','c-name','01',46,20,'gothic'],
+    ['에브라임','c-name','01',46,20,'gothic'],
+    ['온','c-place','01',46,20,'serif'],
+    ['로스','c-name','01',46,21,'gothic'],
+    ['뭅빔','c-name','01',46,21,'gothic'],
+    ['단','c-name','01',46,23,'gothic'],
+    ['고센','c-place','01',46,28,'gothic'],
+    ['라암셋','c-place','01',47,11,'serif'],
+    ['애굽 백성이','c-speaker','01',47,15,'gothic'],
+    ['새 해','c-dur','01',47,18,'gothic'],
+    ['해','c-dur','01',47,18,'gothic'],
+    ['오분의 일','c-qty','01',47,26,'serif'],
+    ['애굽 고센','c-place','01',47,27,'gothic'],
+    ['이스라엘','c-speaker','01',48,21,'gothic'],
+    ['헷','c-name','01',49,32,'gothic'],
+    ['바로','c-name','01',50,7,'gothic'],
+    ['아닷','c-place','01',50,10,'serif'],
+    ['아벨미스라임','c-name','01',50,11,'gothic'],
+    ['가나안','c-speaker','01',50,11,'gothic'],
+    ['아닷','c-place','01',50,11,'serif'],
+    ['가나안','c-place','01',50,13,'gothic'],
+    ['애굽','c-place','01',50,14,'gothic'],
+    ['아버지','plain','01',50,16,'gothic'],
+    /* ── 그 장 전체 (v1.11.30) ── */
+    ['내','plain','01',24,0,'gothic'],
+    ['내','plain','01',27,0,'gothic'],
+    ['말','plain','01',27,0,'gothic'],
+    ['브엘세바','c-place','01',28,0,'serif'],
+    ['자기','plain','01',29,0,'gothic'],
+    ['아들','plain','01',30,0,'gothic'],
+    ['능력','plain','01',31,0,'gothic'],
+    ['아브라함의','c-god','01',32,0,'gothic'],
+    ['이스라엘','c-name','01',32,0,'gothic'],
+    ['주께서','plain','01',32,0,'gothic'],
+    ['이같','plain','01',32,0,'gothic'],
+    ['너희','plain','01',32,0,'gothic'],
+    ['하몰','c-name','01',34,0,'gothic'],
+    ['세겜','c-name','01',34,0,'gothic'],
+    ['너희','plain','01',34,0,'gothic'],
+    ['이스라엘','c-name','01',35,0,'gothic'],
+    ['이스라엘','c-name','01',36,0,'gothic'],
+    ['에서','c-name','01',36,0,'gothic'],
+    ['에돔','c-name','01',36,0,'gothic'],
+    ['데만','c-name','01',36,0,'gothic'],
+    ['딤나','c-name','01',36,0,'gothic'],
+    ['하달','c-name','01',36,0,'gothic'],
+    ['브올','c-name','01',36,0,'gothic'],
+    ['메사','plain','01',36,0,'gothic'],
+    ['이스라엘','c-name','01',37,0,'gothic'],
+    ['보디발','c-name','01',37,0,'gothic'],
+    ['사람','plain','01',37,0,'gothic'],
+    ['히라','c-name','01',38,0,'gothic'],
+    ['사람','plain','01',38,0,'gothic'],
+    ['아우','plain','01',38,0,'gothic'],
+    ['떡 굽는 자','c-name','01',40,0,'gothic'],
+    ['술 맡은 자','c-name','01',40,0,'gothic'],
+    ['세 광주리','c-qty','01',40,0,'serif'],
+    ['세 가지','c-qty','01',40,0,'serif'],
+    ['사흘','c-dur','01',40,0,'serif'],
+    ['에브라임','c-name','01',41,0,'gothic'],
+    ['므낫세','c-name','01',41,0,'gothic'],
+    ['일곱','c-qty','01',41,0,'serif'],
+    ['땅','plain','01',41,0,'gothic'],
+    ['이스라엘','c-name','01',42,0,'gothic'],
+    ['사흘','c-dur','01',42,0,'serif'],
+    ['사람들','plain','01',43,0,'gothic'],
+    ['우리가 내 주께 아뢰되 우리에게 아버지가 있으니 노인이요 또 그가 노년에 얻은 아들 청년이 있으니 그의 형은 죽고 그의 어머니가 남긴 것은 그뿐이므로 그의 아버지가 그를 사랑하나이다 하였더니','plain','01',44,0,'gothic'],
+    ['너희는 아버지가 있느냐 아우가 있느냐 하시기에','plain','01',44,0,'gothic'],
+    ['주께서','plain','01',44,0,'gothic'],
+    ['삼십삼 명','c-qty','01',46,0,'serif'],
+    ['이스라엘','c-name','01',46,0,'gothic'],
+    ['십육 명','c-qty','01',46,0,'serif'],
+    ['십사 명','c-qty','01',46,0,'serif'],
+    ['칠십 명','c-qty','01',46,0,'serif'],
+    ['아로디','c-name','01',46,0,'gothic'],
+    ['아스낫','c-name','01',46,0,'gothic'],
+    ['므낫세','c-name','01',46,0,'gothic'],
+    ['그핫','c-name','01',46,0,'gothic'],
+    ['돌라','c-name','01',46,0,'gothic'],
+    ['부와','c-name','01',46,0,'gothic'],
+    ['시뵨','c-name','01',46,0,'gothic'],
+    ['수니','c-name','01',46,0,'gothic'],
+    ['임나','c-name','01',46,0,'gothic'],
+    ['에히','c-name','01',46,0,'gothic'],
+    ['주께서','plain','01',47,0,'gothic'],
+    ['돈','plain','01',47,0,'gothic'],
+    ['해','plain','01',47,0,'gothic'],
+    ['에브라임','c-name','01',48,0,'gothic'],
+    ['이스라엘','c-name','01',48,0,'gothic'],
+    ['므낫세','c-name','01',48,0,'gothic'],
+    ['이스라엘','c-name','01',50,0,'gothic'],
+    ['에브라임','c-name','01',50,0,'gothic'],
+    ['므낫세','c-name','01',50,0,'gothic'],
+    /* ── 성경 전체 (v1.11.30) ── */
+    ['여호와의 이름','c-god',null,0,0,'serif'],
+    ['여갈사하두다','c-place',null,0,0,'serif'],
+    ['동행자들','plain',null,0,0,'gothic'],
+    ['드라빔','c-name',null,0,0,'gothic'],
+    ['갈르엣','c-place',null,0,0,'serif'],
+    ['에브랏','c-place',null,0,0,'serif'],
+    ['인자','plain',null,0,0,'gothic'],
+    ['마음','plain',null,0,0,'gothic'],
+    ['기한','plain',null,0,0,'gothic'],
   ];
   /* ---------- 다역본 표기 대응 (v1.11.27) ----------
      탈님이 개역개정에서 정한 낱말을 다른 번역본이 다른 표기로 씁니다.
@@ -1147,6 +1427,16 @@
      — 조사를 떼거나 '들'을 붙이지 않고, 사용자가 고른 글자 그대로 찾습니다. */
   function isPhraseWord(w) { return /[\s\u00b7]/.test(w) || String(w).length > 14; }
 
+  /* 낱말 첫머리만 보는 찾기 규칙 — 「이 단어만」의 등장 번호를 세는 데 씁니다 (v1.11.30)
+     사용자는 꼬리 규칙에 걸리는 자리(「온의」의 「온」)도 누를 수 있으므로, 번호는
+     «그 글자로 시작하는 모든 자리»를 세야 눌린 자리와 1:1로 맞습니다. 팝업(app.js
+     countOcc)과 이 곳이 같은 규칙을 씁니다. */
+  function occSrc(w) {
+    const s = String(w);
+    const head = /^[가-힣]/.test(s) ? '(?<![가-힣])' : '';
+    return head + escRe(s);
+  }
+
   /* 낱말 하나의 찾기 규칙 — 낱말 첫머리와 뒤에 붙는 꼬리(USER_TAIL)까지 봅니다 */
   function altSrc(w) {
     const s = String(w);
@@ -1169,7 +1459,7 @@
      v1.11.17 — 선택 범위 구절(공백 포함)도 같은 묶음에 넣습니다. 구절은 그대로 찾고,
      낱말마다 다른 꼬리 규칙을 쓰기 위해 대안을 각각 포획군으로 감싸 어느 것이 맞았는지 봅니다. */
   function buildSel(list) {
-    const sel = { re: null, words: [], cls: Object.create(null), one: Object.create(null), ent: Object.create(null), occ: null };
+    const sel = { re: null, words: [], cls: Object.create(null), one: Object.create(null), ent: Object.create(null), occ: null, heads: Object.create(null) };
     const items = [];
     const seenW = Object.create(null);
     for (const e of (list || [])) {
@@ -1272,10 +1562,16 @@
   function userMarks(raw, sel, marks, counts) {
     if (!sel || !sel.re) return;
     const base = counts || null;
+    /* v1.11.30 — 등장 번호는 «낱말 첫머리»만 보는 규칙으로 셉니다(occSrc).
+       색을 칠하는 규칙(altSrc)은 꼬리(조사·어미)까지 보므로, 「온의」의 「온」처럼
+       꼬리 규칙에 걸리지 않는 자리는 칠해지지 않습니다. 그런데 사용자는 그 자리를
+       눌러 「이 단어만」을 정할 수 있으므로, 번호를 칠하기 규칙으로 세면 눌린 자리와
+       번호가 어긋나 «엉뚱한 자리»가 바뀌었습니다(창 41:45 「온」·창 31:36 「야곱」).
+       이제 팝업(app.js countOcc)과 이 곳이 같은 «첫머리» 규칙으로 셉니다. */
     const starts = Object.create(null);      // 이번 토막의 낱말별 등장 자리(이 순서가 곧 번호)
     const startsOf = (w) => {
       if (starts[w]) return starts[w];
-      const re = sel.one[w] || (sel.one[w] = new RegExp(altSrc(w), 'g'));
+      const re = sel.heads[w] || (sel.heads[w] = new RegExp(occSrc(w), 'g'));
       const out = [];
       re.lastIndex = 0;
       let mm;
@@ -1283,25 +1579,17 @@
       starts[w] = out;
       return out;
     };
-    /* 그 자리가 절 안에서 몇 번째인가 (counts 가 없으면 -1 — 번호를 셀 수 없음) */
-    const occOf = (w, at) => {
-      if (!base) return -1;
-      const arr = startsOf(w);
-      const k = arr.indexOf(at);
-      if (k < 0) return -1;
-      return k + (base[w] || 0);
-    };
-    /* 낱말 하나의 지금 색 — 「이 단어만」이 그 자리에 있으면 그것이 이깁니다 */
-    const entAt = (w, at) => {
-      let ent = sel.ent[w] || null;
-      if (sel.occ && sel.occ[w]) {
-        const k = occOf(w, at);
-        if (k >= 0) {
-          const hit = sel.occ[w].filter(x => x.o === k)[0];
-          if (hit) ent = hit;
-        }
+    /* 낱말 하나의 지금 색 — 「이 단어만」은 아래에서 따로 칠합니다 */
+    const entAt = (w) => sel.ent[w] || null;
+    /* 이미 칠한 자리 가운데 [s,e)와 겹치는 것을 좌우로 갈라 냅니다 (v1.11.30) */
+    const carve = (s, e) => {
+      for (let i = marks.length - 1; i >= 0; i--) {
+        const m = marks[i];
+        if (!(m.s < e && m.e > s)) continue;
+        marks.splice(i, 1);
+        if (m.s < s) marks.push({ s: m.s, e: s, cls: m.cls });
+        if (m.e > e) marks.push({ s: e, e: m.e, cls: m.cls });
       }
-      return ent;
     };
     sel.re.lastIndex = 0;
     let mu;
@@ -1310,12 +1598,28 @@
       while (gi < mu.length && mu[gi] === undefined) gi++;
       const w = sel.words[gi - 1];
       if (w === undefined) continue;
-      const ent = entAt(w, mu.index);
+      const ent = entAt(w);
       if (!ent || !ent.cls) continue;
       const s = mu.index, e = s + w.length;
       if (s === e) continue;
       if (overlaps(marks, s, e)) continue;
       marks.push({ s, e, cls: markCls(w, ent.cls, ent.f) });
+    }
+    /* 「이 단어만」— 첫머리 자리를 세어 그 번호의 자리만 칩니다.
+       같은 낱말의 다른 규칙(이 절·이 장)이 먼저 칠했으면 그 자리를 갈라 내고 덮습니다. */
+    if (sel.occ) {
+      for (const w in sel.occ) {
+        const arr = startsOf(w);
+        for (let k = 0; k < arr.length; k++) {
+          const num = k + (base ? (base[w] || 0) : 0);
+          const hit = sel.occ[w].filter(x => x.o === num)[0];
+          if (!hit || !hit.cls) continue;
+          const s = arr[k], e = s + w.length;
+          if (s >= raw.length) continue;
+          carve(s, e);
+          marks.push({ s, e, cls: markCls(w, hit.cls, hit.f) });
+        }
+      }
     }
     /* 이번 토막에 나온 수를 더해 둡니다 — 다음 토막이 이어서 셉니다 */
     if (base && sel.occ) {
@@ -1341,7 +1645,7 @@
           const s = mm.index, e = s + w.length;
           if (s >= m.e) break;
           if (e > m.e) continue;                       // 자리 밖으로 걸치면 보지 않습니다
-          const ent3 = entAt(w, s);
+          const ent3 = entAt(w);
           if (!ent3 || !ent3.cls) continue;
           const cls = markCls(w, ent3.cls, ent3.f);
           if (cls === m.cls) continue;
@@ -1741,7 +2045,7 @@
     const w = String(word || '');
     if (!w || !text) return 0;
     let re;
-    try { re = new RegExp(altSrc(w), 'g'); } catch (e) { return 0; }
+    try { re = new RegExp(occSrc(w), 'g'); } catch (e) { return 0; }
     let n = 0, m;
     while ((m = re.exec(String(text)))) { n++; if (!m[0].length) re.lastIndex++; }
     return n;
