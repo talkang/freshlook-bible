@@ -1090,7 +1090,6 @@
     const bnEnEl = $('#topBookEn');
     if (bnEnEl) { bnEnEl.textContent = bnEn; bnEnEl.hidden = !bnEn; }
     $('#topChap').textContent = chap;
-    qfRecentPush(bookId, chap);      // 찾기 창의 「최근 본 장」 알약 단추 (v1.11.32)
 
     const chObj = book.ch[chap - 1];
     await loadXref(bookId);
@@ -3013,10 +3012,23 @@
     const vw = window.innerWidth, vh = window.innerHeight;
     let left = r.left + r.width / 2 - w / 2;
     left = Math.max(8, Math.min(left, vw - w - 8));
-    let top = r.bottom + 12;
-    if (top + h > vh - 84) top = r.top - h - 12;
+    /* v1.11.33 — 단추는 고른 글 «위»에 띄웁니다.
+       안드로이드 크롬은 선택 영역 «바로 아래»(끝 핸들)에 하늘색 물방울 핸들을 띄우는데,
+       예전처럼 아래에 두면 그 핸들을 덮어 범위를 늘일 수 없었습니다(탈님 제보).
+       위쪽에 자리가 없을 때만 아래로 내리되 핸들 높이(약 40px)를 피해 46px 더 띄웁니다. */
+    const bar = document.querySelector('header.bar');
+    const topSafe = Math.max(6, (bar ? bar.getBoundingClientRect().bottom : 0) + 6);
+    /* 여러 줄을 골랐으면 «첫 줄» 위에 띄웁니다 — 마지막 줄 위에 두면 고른 글 가운데를 덮습니다 */
+    const first = info.first || r;
+    const whole = info.rect || r;
+    let top = first.top - h - 12;                   // 기본 — 고른 글 위
+    if (top < topSafe) {
+      const below = whole.bottom + 46;              // 핸들을 피해 아래로
+      if (below + h <= vh - 8) top = below;
+      else top = Math.max(topSafe, vh - 63 - 8 - h);  // 둘 다 모자라면 하단 메뉴 바로 위
+    }
     /* 고른 글이 화면 밖에 있어도 단추는 화면 안에 둡니다 */
-    top = Math.max(56, Math.min(top, vh - h - 90));
+    top = Math.max(topSafe, Math.min(top, vh - h - 8));
     b.style.left = Math.round(left) + 'px';
     b.style.top = Math.round(top) + 'px';
   }
@@ -3261,7 +3273,7 @@
      · 「ㅇㄷㅅ 11 5」·「창 3:16」·「시 23」처럼 장·절을 이어 적으면 곧장 그 자리로 갑니다.
      · 책이 하나로 좁혀지면 키패드가 숫자로 저절로 바뀝니다.
      ========================================================= */
-  const LS_RECENT = 'fl.recent.v1';     // 최근 본 장 [{b,c}] — 찾기 창의 알약 단추
+  const LS_RECENT = 'fl.recent.v1';     // 옛 「최근 본 장」 기록 — v1.11.33 에 단추를 없앴습니다
   const LS_QPAD = 'fl.qfpad.v1';        // 키패드를 펴 둔 채 열지(1) 접어 둘지(0)
   const QF_CHO19 = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';   // 초성 19자 (낱자 분해용)
   const QF_CHO_KEY = 'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ';            // 키패드에 세울 14자
@@ -3358,36 +3370,9 @@
     return (m && m.name) || String(id || '');
   }
 
-  /* ---------- 최근 본 장 (알약 단추) ---------- */
-  function qfRecent() {
-    let arr = null;
-    try { arr = JSON.parse(localStorage.getItem(LS_RECENT) || '[]'); } catch (e) { arr = null; }
-    return Array.isArray(arr) ? arr.filter(x => x && x.b && +x.c > 0) : [];
-  }
-  function qfRecentPush(bookId, chap) {
-    if (!bookId || !chap) return;
-    const arr = qfRecent().filter(x => !(x.b === bookId && +x.c === +chap));
-    arr.unshift({ b: bookId, c: +chap });
-    try { localStorage.setItem(LS_RECENT, JSON.stringify(arr.slice(0, 8))); } catch (e) {}
-  }
-  function qfRenderChips() {
-    const box = $('#qfChips');
-    if (!box) return;
-    const list = qfRecent()
-      .filter(x => !(x.b === S.bookId && +x.c === +S.chap))     // 지금 보는 장은 뺍니다
-      .slice(0, 3);
-    if (!list.length) { box.hidden = true; box.innerHTML = ''; return; }
-    box.hidden = false;
-    box.innerHTML = list.map(x =>
-      '<button type="button" class="qfchip" data-b="' + x.b + '" data-c="' + x.c + '">' +
-      esc(qfName(x.b)) + ' <span class="c">' + (+x.c) + '장</span></button>').join('');
-    $$('#qfChips .qfchip').forEach(btn => {
-      btn.onclick = () => {
-        const b = btn.dataset.b, c = +btn.dataset.c;
-        closeSheetsThen(() => go(b, c));
-      };
-    });
-  }
+  /* v1.11.33 — 찾기 창의 「최근 본 장」 알약 단추는 없앴습니다(탈님 요청).
+     그 자리만큼 성경 목록(책|장|절 3열)이 위로 올라옵니다. 예전에 쌓인
+     localStorage 값(fl.recent.v1)은 그대로 두되 더 쓰지 않습니다. */
 
   /* ---------- 키패드 · 입력 ---------- */
   let qfPad = 'cho';        // 지금 키패드 종류 — 'cho' | 'num'
@@ -3422,8 +3407,11 @@
     el.classList.toggle('on', cls === 'on');
     el.classList.toggle('no', cls === 'no');
   }
+  /* v1.11.33 — 예시 문구는 입력창 placeholder(「ㅇㄷㅅ · 창 3:16 · 시 23」)에 이미 있습니다.
+     기본 상태에서는 안내 줄을 비워 두어 그 높이만큼 성경 목록이 위로 올라오게 합니다
+     (책 이름이 잡힐 때만 「역대상 — 이동을 누르세요」 같은 안내가 그 줄에 뜽니다). */
   function qfHintDefault() {
-    qfHint('예: ㅇㄷㅅ 11:5 · 창 3:16 · 시 23');
+    qfHint('');
   }
 
   /* 지금 읽는 책의 장 수 — 숫자 키가 장을 넘어서면 절 칸으로 넘기기 위해 */
@@ -3548,7 +3536,6 @@
     const menu = $('#sheet-menu');
     if (menu) menu.classList.remove('qf-on');
     qfHintDefault();
-    qfRenderChips();
     qfPadType('cho', false);
     qfPadOpen(qfPadPref(), false);
   }
@@ -3591,7 +3578,6 @@
     qfPadType('cho', false);
     qfPadOpen(qfPadPref(), false);
     qfHintDefault();
-    qfRenderChips();
   }
 
   /* ---------------- 토라포션 탭 ---------------- */
@@ -5052,7 +5038,8 @@
       setInput: (v) => { qfSetInput(v); qfUpdate(); },
       key: (k) => (/^[0-9]$/.test(k) ? qfKeyDigit(k) : (k === ':' ? qfKeyColon() : (k === '⌫' ? qfKeyDel() : qfKeyText(k)))),
       pad: () => ({ type: qfPad, auto: qfPadAuto, open: !$('#qfKeys') ? false : !$('#qfKeys').hidden }),
-      chips: () => qfRecent()
+      /* v1.11.33 —「최근 본 장」 알약 단추는 없앴습니다(탈님 요청) */
+      chips: () => []
     }
   };
 
