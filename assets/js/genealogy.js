@@ -217,6 +217,10 @@
     '01|46|26': /^(.*\S)\s+((?:[가-힣\d]{1,8}\s+)?[가-힣\d]{1,8}\s?명(?:이니|이며|이라|이요|이다))\s+(\S.*)$/,
     '01|46|27': /^(.*\S)\s+((?:[가-힣\d]{1,8}\s+)?[가-힣\d]{1,8}\s?명(?:이니|이며|이라|이요|이다))\s+(\S.*)$/
   };
+  /* v1.11.39 — 46:26·27 은 수 뒤에 남는 문장도 «왼쪽 기준선»에 둡니다 (탈님 12-16 사진:
+     「이는 다 야곱의 몸에서 태어난 자이며」가 한 칸 들어가 「27 애굽에서 …」와 어긋났습니다).
+     다른 합계 줄(46:15·18·22·25)은 뒷문장이 없어 예전처럼 1칸입니다. */
+  const MID_COUNT_X = { '01|46|26': 0, '01|46|27': 0 };
 
   const ROLES = {
     a: ['lead', 'age', 'rest'],
@@ -522,7 +526,7 @@
       const mm = mc.exec(text);
       if (mm) {
         const l1 = { t: mm[1], lv: 0, fs: [{ t: mm[1], r: 'lead' }, { t: mm[2], r: 'count' }] };
-        const l2 = { t: cleanSeg(mm[3]), lv: 1 };
+        const l2 = { t: cleanSeg(mm[3]), lv: (MID_COUNT_X[key] !== undefined ? MID_COUNT_X[key] : 1) };
         if (l1.t && l2.t) {
           l2.fs = fieldsOf(l2.t, mode) || undefined;
           return [l1, l2];

@@ -3298,6 +3298,7 @@
         if (!S.toc3) {
           S.toc3 = FLToc3.create({
             host: box,
+            all: true,                 /* v1.11.39 — 구약 아래 신약까지 66권을 이어서 */
             verseCount: tocVerseCount,
             onSelect: () => { refineTocVerses(); bookSubSync(); },
             onVerse: (bid, c, v) => { closeSheetsThen(() => go(bid, c, { verse: v })); }
@@ -3305,6 +3306,7 @@
         }
         box.hidden = false;
         S.toc3.reset({
+          all: true,
           testament: (+S.bookId >= 40 ? 'nt' : 'ot'),
           pick: S.bookId, chap: S.chap,
           cur: { bookId: S.bookId, chap: S.chap, verse: S.curVerse || 0 }

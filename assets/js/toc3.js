@@ -77,6 +77,10 @@
     /* v1.11.37 — cols:'cv' 면 책 열을 뺀 «장 | 절» 二단만 그립니다(상단 장 번호 창).
        책은 이미 정해져 있으므로 오른쪽 두 열만으로도 바로 고를 수 있습니다. */
     var twoCol = o.cols === 'cv';
+    /* v1.11.39 — all:true 면 구약·신약을 가리지 않고 66권을 한 목록으로 잇습니다
+       (상단 책 제목 창 · PC 사이드바). 탈님 2026-12-16: 「현재는 구약만 신약만 나오는 것을
+       구약 아래로 신약도 이어서 나오게 수정」 */
+    var allBooksMode = !!o.all;
     if (twoCol) host.classList.add('t3cv');
     host.innerHTML = twoCol
       ? '<div class="t3col t3c-chaps" data-col="c"></div>' +
@@ -90,6 +94,7 @@
     var colVs = host.querySelector('[data-col="v"]');
 
     var st = {
+      all: allBooksMode,
       testament: o.testament === 'nt' ? 'nt' : 'ot',
       pick: o.pick || '01',
       chap: parseInt(o.chap, 10) || 1,
@@ -106,6 +111,7 @@
         return allBooks().filter(function (b) { return b.id in rank; })
           .sort(function (a, b) { return rank[a.id] - rank[b.id]; });
       }
+      if (st.all) return allBooks();
       return allBooks().filter(function (b) {
         return st.testament === 'nt' ? +b.id >= 40 : +b.id <= 39;
       });
@@ -127,8 +133,17 @@
         colBooks.innerHTML = '<div class="t3empty">맞는 책이 없습니다<br>초성·약어를 지우고 다시 적어 보세요</div>';
         return;
       }
-      var out = '', lastG = '';
+      var out = '', lastG = '', lastT = '';
       booksOf().forEach(function (b) {
+        /* 66권을 이어 보일 때는 구약/신약 큰 소제목을 먼저 둡니다 */
+        if (st.all) {
+          var t = (+b.id >= 40) ? '신약' : '구약';
+          if (t !== lastT) {
+            out += '<div class="t3t" data-t="' + (+b.id >= 40 ? 'nt' : 'ot') + '">' + esc(t) + '</div>';
+            lastT = t;
+            lastG = '';                 // 새 권에서 분류 소제목을 다시 적습니다
+          }
+        }
         if (b.g && b.g !== lastG) {
           out += '<div class="t3h">' + esc(b.g) + '</div>';
           lastG = b.g;
@@ -240,6 +255,7 @@
       /** 시트·사이드바를 열 때 — 지금 읽는 자리로 맞춥니다 */
       reset: function (opt) {
         opt = opt || {};
+        if (opt.all !== undefined) st.all = !!opt.all;
         if (opt.testament) st.testament = opt.testament === 'nt' ? 'nt' : 'ot';
         if (opt.cur) {
           st.cur = {
@@ -282,6 +298,12 @@
         return api;
       },
       select: select,
+      /* v1.11.39 — 66권을 이어 보일 때 PC 사이드바의 구약/신약 탭이 그 자리로 데려갑니다 */
+      scrollTestament: function (t) {
+        if (!colBooks) return;
+        var el = colBooks.querySelector('.t3t[data-t="' + (t === 'nt' ? 'nt' : 'ot') + '"]');
+        if (el) scrollRow(colBooks, el, false);
+      },
       state: st,
       /** 책 1열을 주어진 책들만 보여 줍니다 — null 이면 전체(구약·신약 탭대로) (v1.11.32) */
       filter: function (ids) {
@@ -298,7 +320,7 @@
       element: host
     };
 
-    api.reset({ testament: st.testament, pick: st.pick, chap: st.chap, cur: st.cur });
+    api.reset({ all: st.all, testament: st.testament, pick: st.pick, chap: st.chap, cur: st.cur });
     return api;
   }
 

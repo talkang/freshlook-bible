@@ -1166,6 +1166,13 @@ html[data-mode="essential"] .c-name{color:var(--ink)}
   border-bottom:1px solid var(--line-soft);
   font-family:var(--ui);font-size:9.5px;letter-spacing:.18em;color:var(--ink-faint);
 }
+/* v1.11.39 — 66권을 이어 보일 때의 「구약 / 신약」 큰 소제목 (상단 책 제목 창) */
+.toc3 .t3t{
+  padding:11px 10px 5px;
+  border-top:1px solid var(--line);
+  font-family:var(--ui);font-size:10px;letter-spacing:.24em;color:var(--accent);
+}
+.toc3 .t3t:first-child{border-top:0;padding-top:6px}
 .toc3 button.t3b{
   display:flex;align-items:center;gap:8px;width:100%;
   padding:8px 10px 8px 8px;text-align:left;

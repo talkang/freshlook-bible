@@ -328,6 +328,48 @@
   const qtyRe = new RegExp('(?<![가-힣])(?:' + QTY_NUM + '\\s*)?(' + QTY_UNITS + ')(?:\\s반)?' + QTY_TAIL, 'g');
   const qtyNumRe = new RegExp('(?<![가-힣])' + QTY_NUM + '\\s+(' + QTY_AFTER_NUM + ')' + QTY_TAIL, 'g');
 
+  /* ---------- v1.11.39 — 주황(규격·수량)의 «이웃 단위»까지 한 덩어리 ----------
+     탈님 2026-12-16 08:22: 「모든 주황색 숫자 앞이나 뒤에 단위가 따라오면 같은 색상
+     글씨체로 수정해줘. 내가 누락시킨게 많음. 예) 한 + 떼, 은+이십. 두+아내..」
+
+     · 수사 + 셈 단위(떼·아내·사람·명·마리·규빗·세겔…)는 두 낱말을 함께 주황으로 칩니다.
+     · 은·금·양처럼 «무엇을 세는지»가 앞에 오고 수가 뒤에 오는 꼴도 함께 봅니다.
+     · 이미 주황인 낱말(탈님이 정한 사전 줄 포함) 옆에 붙은 단위는 그 낱말의 글꼴
+       (고딕/명조)을 그대로 물러받아 «같은 색·같은 글씨체»가 됩니다.
+     ※ 이름·지명·화자·기간처럼 다른 색이 이미 칠해진 자리는 건드리지 않습니다.
+       특히 「네 아들」·「이 사람」처럼 «수사가 아닌 말»은 수사 목록에서 빼 두었습니다
+       (한/두/세/네 중 네는 «너의»와, 이는 «이 사람»의 지시어와 글자가 같습니다). */
+  const QTY_NATIVE = '한|두|세|다섯|여섯|일곱|여덟|아홉|열|열한|열두|열세|열네|스물|스무|서른|마흔|쉰|예순|일흔|여든|아흔';
+  const QTY_NATIVE_SET = new Set(QTY_NATIVE.split('|'));
+  /* 모호하지 않은 수사 — 두 글자 이상 한자어 수사 · 숫자 · 고유어 수사.
+     v1.11.39 — 「네」는 «너의»(네 아내·네 아들)와, 한 글자 이·사는 «이 사람»·«사이»와
+     글자가 같아 수사 목록에서 빼 두었습니다. */
+  const QTY_NUM_ANY = '(?:[일이삼사오육칠팔구십백천만억]{1,6}|\\d[\\d,.]{0,7}|' + QTY_NATIVE + ')';
+  /* 수사인가 — 「사이」·「일이」처럼 수사 글자만 이어 붙은 낱말을 걸러 냅니다
+     (십·백·천·만·억 같은 자릿수 글자가 있어야 두 글자 이상을 수사로 봅니다) */
+  const QTY_NUM_STOP = /^(만일|만약|일일이)$/;
+  function isQtyNum(t) {
+    const s = String(t || '');
+    if (!s || QTY_NUM_STOP.test(s)) return false;
+    if (/^\d[\d,.]*$/.test(s)) return true;
+    if (QTY_NATIVE_SET.has(s)) return true;
+    if (!/^[일이삼사오육칠팔구십백천만억]+$/.test(s)) return false;
+    /* 한 글자는 자릿수 글자(십·백·천·만·억)만 — 「이 족속」·「이 사람」·「사」와 갈라 냅니다 */
+    if (s.length === 1) return /^[십백천만억]$/.test(s);
+    return /[십백천만억]/.test(s);
+  }
+  /* 수사와 붙어 «무엇을 세는지»를 이루는 낱말 — 한/두/세와도 안전한 것 */
+  const QTY_UNIT_SAFE = '떼|무리|아내|사람|명|마리|규빗|뼘|세겔|달란트|므나|드라크마|데나리온|앗사리온|고드란트|렙돈|호멜|레텍|스아|오멜|에바|고르|밧|힌|록|게라|베가|켤레|벌|채|폭|되|섬|가마';
+  /* 두 글자 이상 수사 뒤에서만 — 「네 아들」·「네 종」(=너의)과 겹칠 수 있는 낱말 */
+  const QTY_UNIT_RISK = '아들|딸|형제|자매|자녀|종|첩|왕|제사장|성읍|집|그릇|낙타|나귀|양|소|염소|비둘기|송아지|어린양|병거|기병|민족|국민|족속|지파';
+  /* 무엇을 세는지가 앞에 오고 수가 뒤에 오는 꼴 — 은 이십 · 금 백이십 · 양 칠천 */
+  const QTY_SUBST = '은|금|동|철|보석|양|소|염소|낙타|나귀|비둘기|밀|보리|기름|포도주|향품|무명';
+  /* 수사와 단위 사이는 «한 칸» 이상 벌어져 있어야 합니다 — 「삼되」·「사밧」·「열왕」·
+     「사마리아」처럼 수사 글자로 시작하는 낱말을 수사+단위로 잘못 읽지 않게. */
+  const qtyPairRe = new RegExp('(?<![가-힣])(' + QTY_NUM_ANY + ')\\s+(' + QTY_UNIT_SAFE + ')' + TAIL_RE, 'g');
+  const qtyRiskRe = new RegExp('(?<![가-힣])(' + QTY_NUM_ANY + ')\\s+(' + QTY_UNIT_RISK + ')' + TAIL_RE, 'g');
+  const qtyHeadRe = new RegExp('(?<![가-힣])(' + QTY_SUBST + ')\\s+(' + QTY_NUM_ANY + ')(?![가-힣])', 'g');
+
   /* 말하기 동사 꼴 — 앞에 (동사 전체가) 낱말 첫머리로 올 때만 봅니다.
      '순전하고'·'온전하게'·'저물어'처럼 다른 낱말 속의 '전하·물어'를 말하기 동사로
      잘못 잡던 것을 막습니다 (v1.10.5). */
@@ -744,6 +786,11 @@
     ['브에리','c-name','01',26,34,'gothic',0],
     ['유딧','c-name','01',26,34,'gothic',0],
     ['에서','c-name','01',27,32,'gothic',0],
+    /* v1.11.39 — 탈님 12-16 「27장 22절 첫번째 이삭; 이름 색상변경 / 두번째 이삭; 화자 색상변경」.
+       「야곱이 그 아버지 이삭에게 가까이 가니 이삭이 만지며 이르되」에서
+       앞의 이삭은 사람 이름(검정 고딕), 뒤의 이삭은 말하는 사람(파랑)입니다. */
+    ['이삭','c-name','01',27,22,'gothic',0],
+    ['이삭','c-speaker','01',27,22,'gothic',1],
     ['헷','c-name','01',27,0,'gothic'],
     ['그랄','c-place',null,0,0,'serif'],
     ['소돔','c-place',null,0,0,'serif'],
@@ -2100,6 +2147,72 @@
     }
   }
 
+  /* ---------- v1.11.39 — 주황·초록 낱말 옆의 단위를 «같은 색·같은 글씨체»로 넓힙니다 ----------
+     탈님이 정한 사전 줄(고딕/명조)로 칠한 주황·초록은 이웃 낱말까지 넓혀도
+     그 글꼴(c-force-gothic·c-force-serif)을 그대로 물려받습니다.
+     · 주황: 뒤에 셈 단위(떼·아내·명·세겔…)나 수사가 오면, 앞에 은·금·양 같은
+       «세는 대상»이 오면 그 낱말까지 함께 칠합니다.
+     · 초록: 뒤에 「후」(후에·후에는)가 오거나 기간 단위(년·달·일…)가 오면 함께 칠합니다.
+     다른 색(이름·지명·화자·기간…)이 이미 칠한 자리는 건너뜁니다. */
+  const P_TAIL = /(?:에게서|에게|에서부터|으로부터|으로서|으로써|에서는|에서도|에게는|에게도|으로는|으로도|이라도|이라야|이란다|이었습니다|이었더니|이었지만|이었으므로|이었으나|이었으니|이었고|이었다|이었|이더라|이며|이요|이니|이고|이란|이라|이면|이어야|이시여|이야|였다|였던|였는데|였더라|였으니|였으므로|였|이나|이여|이오|이시|이에|으로|에서|부터|까지|들은|들이|들을|들의|들|이|가|은|는|을|를|과|와|의|에|도|만|로|나|여|요|라|며|니|께서|께|서|쯤|씩|에는|에도)$/;
+  const EXT_UNIT = new Set((QTY_UNIT_SAFE + '|' + QTY_UNIT_RISK + '|' + QTY_UNITS).split('|'));
+  const EXT_SUBST = new Set(QTY_SUBST.split('|'));
+  const EXT_DUR = new Set(['년', '해', '달', '개월', '주', '주일', '주야', '날', '일', '세대', '시간', '이레', '사흘', '나흘', '닷새', '엿새', '이틀', '하루', '열흘', '보름']);
+
+  function extendUnits(raw, marks) {
+    if (!raw || !marks || !marks.length) return;
+    const words = [];
+    const wre = /[^\s]+/g;
+    let wm;
+    while ((wm = wre.exec(raw))) words.push({ s: wm.index, e: wm.index + wm[0].length, t: wm[0] });
+    if (!words.length) return;
+    const coreOf = (w) => {
+      const t = String(w);
+      if (EXT_UNIT.has(t) || EXT_SUBST.has(t) || EXT_DUR.has(t) || t === '후') return t;
+      return t.replace(P_TAIL, '');
+    };
+    const blocked = (s, e, self) => {
+      for (const m of marks) if (m !== self && m.s < e && m.e > s) return true;
+      return false;
+    };
+    for (let pass = 0; pass < 2; pass++) {
+      let grew = false;
+      for (const m of marks) {
+        const cls = String(m.cls || '');
+        const qty = cls.indexOf('c-qty') >= 0;
+        const dur = cls.indexOf('c-dur') >= 0;
+        if (!qty && !dur) continue;
+        /* 뒤 낱말 */
+        for (const w of words) {
+          if (w.s < m.e) continue;
+          if (!/^\s*$/.test(raw.slice(m.e, w.s))) break;        // 사이에 다른 글자가 있으면 그만
+          const c = coreOf(w.t);
+          const end = w.s + c.length;
+          let hit = c && ((qty && (EXT_UNIT.has(c) || isQtyNum(c))) ||
+                          (dur && (c === '후' || EXT_DUR.has(c))));
+          /* 「해」는 해(年)와 해(太陽)가 글자가 같습니다 — 「해 질 때」·「해 지기 전에」는
+             기간이 아니므로 넓히지 않습니다 */
+          if (hit && c === '해' && /^\s*(질|지|가)/.test(raw.slice(end, end + 5))) hit = false;
+          if (hit && end > m.e && !blocked(m.s, end, m)) { m.e = end; grew = true; }
+          break;
+        }
+        /* 앞 낱말 — 주황은 은·금·양 같은 «세는 대상»이나 수사, 초록은 수사.
+           수사는 «조사를 떼지 않은 그대로»일 때만 봅니다 — 「만나」의 「나」를 떼어
+           「만」(10,000)으로 읽어 「만나 한 오멜」을 칠하던 자리를 막습니다. */
+        let pw = null;
+        for (const w of words) { if (w.e <= m.s) pw = w; else break; }
+        if (pw && /^\s*$/.test(raw.slice(pw.e, m.s))) {
+          const rawW = String(pw.t);
+          const c = coreOf(rawW);
+          const hit = isQtyNum(rawW) ||
+                      (qty && EXT_SUBST.has(c));
+          if (hit && pw.s < m.s && !blocked(pw.s, m.e, m)) { m.s = pw.s; grew = true; }
+        }
+      }
+      if (!grew) break;
+    }
+  }
+
   function colorize(raw, opts) {
     opts = opts || {};
     // span 은 어느 모드에서나 만들고, 색은 CSS(html[data-mode])가 돌립니다
@@ -2201,6 +2314,18 @@
       }
     }
 
+    // 1) 규격·수량 — 수사 + 셈 단위 낱말 (v1.11.39 · 한 떼 · 두 아내 · 은 이십)
+    for (const re of [qtyPairRe, qtyRiskRe, qtyHeadRe]) {
+      re.lastIndex = 0;
+      while ((m = re.exec(raw))) {
+        const s = m.index, e = s + m[0].length;
+        const num = (re === qtyHeadRe) ? m[2] : m[1];
+        if (!isQtyNum(num)) continue;
+        if (overlaps(marks, s, e)) continue;
+        marks.push({ s, e, cls: 'c-qty' });
+      }
+    }
+
     // 1) 천사 — 화자·청자 자리보다 먼저 잡습니다 (파랑·하늘보다 금색이 먼저, v1.11.6)
     ANGEL.lastIndex = 0;
     while ((m = ANGEL.exec(raw))) {
@@ -2292,6 +2417,9 @@
         if (vk2 && BUILTIN.vers[vk2]) lateBuiltin(raw, builtinSel('v', vk2), marks, userN, Object.create(null));
       }
     }
+
+    /* 5-b) v1.11.39 — 이미 주황·초록인 낱말 열에 붙은 단위·「후」를 같은 색·같은 글씨체로 */
+    extendUnits(raw, marks);
 
     /* 색칠 전에 떼어 둔 원어·각주 토큰을 제자리에 되붙입니다 (opts.tokens).
        색 span 을 닫은 뒤(낱말 끝) / 열기 전(낱말 앞) 자리에 놓아 span 을 가르지 않습니다. */
