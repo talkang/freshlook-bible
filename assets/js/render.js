@@ -387,6 +387,155 @@
     return { at: at, closed: closed };
   }
 
+  /* ---------- v1.11.28 — 탈님이 짚어 준 대화·문단 자리 ----------
+     탈님은 2026-12-15 에 창세기 3·12·14·24·25·26·27장에서 «대화 블록이 어디서 닫히고
+     어디서 이어지는가»를 낱말로 짚어 보냈습니다. 자동 분리는 규칙으로도 대부분 맞지만,
+     「어찌할꼬 / 하고 가서」·「맹세하라 / 에서가」처럼 «인용이 끝나는 낱말»이 종결구 목록에
+     없는 자리는 규칙만으로 갈라지지 않습니다. 그래서 그 자리만 표로 굳혀 둡니다.
+
+       keep       이 절 첫머리에서 앞 대화를 닫지 않습니다 (이어지는 말)
+       close a    a 글자 뒤(after:false 이면 앞)에서 대화를 닫습니다
+       nest on/off a  a 앞뒤에서 겹인용(안쪽 수직선 .dq2)을 열거나 닫습니다
+       cut a      a 앞뒤에서 문단을 나눕니다 (같은 <p> 안의 빈 줄)
+       closeEnd   이 절 끝에서 대화를 닫습니다
+
+     낱말은 개역개정 본문 기준입니다 — 같은 낱말을 쓰는 개역한글·난외주·원어판에도
+     같이 걸리고, 표기가 다른 역본(국한문 등)에서는 걸리지 않습니다. */
+  const DQ_FIX = {
+    '01|3|3':   [{ k: 'close', a: '하셨느니라' }],
+    '01|12|12': [{ k: 'keep' }, { k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '아내라', on: 0, after: 1 }],
+    '01|14|24': [{ k: 'keep' }],
+    '01|24|7':  [{ k: 'keep' }, { k: 'nest', a: '이르시기를', on: 1 }, { k: 'nest', a: '하셨으니', on: 0 }],
+    '01|24|8':  [{ k: 'keep' }, { k: 'closeEnd' }],
+    '01|24|14': [{ k: 'keep' }],
+    '01|24|37': [{ k: 'keep' }, { k: 'nest', a: '이르되', on: 1 }, { k: 'nest', a: '하시기로', on: 0 }],
+    '01|24|38': [{ k: 'keep' }, { k: 'nest', a: '하시기로', on: 0 }],
+    '01|24|39': [{ k: 'keep' }, { k: 'nest', a: '여쭈되', on: 1 }, { k: 'nest', a: '어찌하리이까', on: 0, after: 1 }],
+    '01|24|40': [{ k: 'keep' }, { k: 'nest', a: '이르되', on: 1 }, { k: 'nest', a: '하시기로', on: 0 }],
+    '01|24|41': [{ k: 'keep' }, { k: 'nest', a: '하시기로', on: 0 }],
+    '01|24|43': [{ k: 'keep' }, { k: 'nest', a: '청하기를', on: 1 }, { k: 'nest', a: '하라', on: 0, after: 1 }],
+    '01|24|44': [{ k: 'keep' }, { k: 'nest', a: '당신은', on: 1, after: 0 }, { k: 'nest', a: '하면', on: 0 }],
+    '01|25|22': [{ k: 'close', a: '어찌할꼬' }, { k: 'cut', a: '어찌할꼬' }],
+    '01|25|30': [{ k: 'close', a: '먹게 하라' }, { k: 'cut', a: '먹게 하라' }],
+    '01|25|33': [{ k: 'close', a: '맹세하라' }, { k: 'cut', a: '맹세하라' }],
+    '01|26|5':  [{ k: 'keep' }, { k: 'close', a: '하시니라', after: 0 }, { k: 'cut', a: '하시니라', after: 0 }],
+    '01|26|7':  [{ k: 'cut', a: '물으매' }, { k: 'open', a: '말하기를' }, { k: 'close', a: '누이라' }],
+    '01|27|6':  [{ k: 'nest', a: '이르시기를', on: 1 }],
+    '01|27|7':  [{ k: 'keep' }, { k: 'nest', a: '하라', on: 0, after: 1 }, { k: 'cut', a: '하셨으니', after: 0 }],
+    '01|27|13': [{ k: 'closeEnd' }],
+    '01|27|18': [{ k: 'cut', a: '나아가서' }, { k: 'cut', a: '내 아버지여' }],
+    '01|27|25': [{ k: 'close', a: '축복하리라' }, { k: 'cut', a: '축복하리라' }]
+  };
+  function dqFixOf(bookId, ch, v) {
+    return DQ_FIX[String(bookId || '') + '|' + Number(ch) + '|' + Number(v)] || null;
+  }
+  const fixHas = (fix, k) => !!(fix && fix.some(o => o.k === k));
+
+  /* 표에 적은 자리대로 런을 자릅니다 — close 는 대화를 닫고, nest 는 안쪽 수직선,
+     cut 은 같은 문단 안의 빈 줄(문단 나눔)입니다. */
+  function applyFix(runs, fix, st, cutsOnly) {
+    if (!fix || !runs || !runs.length) return runs;
+    const ops = fix.filter(o => o.a && (cutsOnly ? o.k === 'cut' : o.k !== 'cut'));
+    const cutOps = fix.filter(o => o.a && o.k === 'cut');
+    const all = cutsOnly ? cutOps : fix.filter(o => o.a);
+    if (!all.length) return runs;
+    const out = [];
+    for (const r0 of runs) {
+      let r = r0;
+      if (r.type === '/' || r.type === '¶') { out.push(r); continue; }
+      let guard = 0, advanced = false;   // 이 런에서 이미 한 번 잘랐는가
+      while (guard++ < 16) {
+        const text = r.text || '';
+        let best = null;
+        for (const o of all) {
+          const k = text.indexOf(o.a);
+          if (k < 0) continue;
+          /* 앞에서 «이 낱말 앞»을 잘라 냈으면, 남은 토막 머리에 같은 낱말이 다시 보입니다 — 건너뜁니다 */
+          if (advanced && k === 0 && (o.after === 0 || o.after === false || (o.k === 'nest' && !o.on))) continue;
+          if (!best || k < best.k) best = { o: o, k: k };
+        }
+        if (!best) { out.push(r); break; }
+        const { o, k } = best;
+        /* 같은 낱말에 적힌 표 두어 개(대화 닫기 + 문단 나누기)를 한 자리에서 함께 처리합니다.
+           창 25:22 「어찌할꼬 / 하고 가서」처럼 대화를 닫는 자리가 곧 문단 나누는 자리입니다. */
+        const group = all.filter(x => x.a === o.a);
+        const cutOf = (x) => {
+          /* nest on — 기본은 «낱말 뒤부터» 안쪽 인용, after:0 이면 «낱말 앞부터»
+             nest off — 기본은 «낱말 앞에서» 안쪽 인용을 닫고, after:1 이면 «낱말까지» 안쪽 */
+          if (x.k === 'nest') {
+            if (x.on) return (x.after === 0 || x.after === false) ? k : k + x.a.length;
+            return x.after ? k + x.a.length : k;
+          }
+          if (x.k === 'open') return k + x.a.length;
+          return (x.after === 0 || x.after === false) ? k : k + x.a.length;
+        };
+        let cutAt = cutOf(group[0]);
+        for (const x of group) cutAt = Math.min(cutAt, cutOf(x));
+        advanced = true;
+        const head = text.slice(0, cutAt), tail = text.slice(cutAt);
+        const isDq = (t) => t === 'a' || t === 'a2';
+        const pushHead = (keepType) => {
+          if (!head) return;
+          if (!keepType) {
+            /* 대화 밖 서사 런의 글자를 대화 안으로 당겨 오는 자리 (창 3:3 「하셨느니라」).
+               자동 분리가 바로 앞에서 대화를 닫아 둔 「/」는 함께 걷어 냅니다. */
+            const last = out[out.length - 1];
+            const prev = (last && last.type === '/') ? out[out.length - 2] : last;
+            if (prev && isDq(prev.type)) {
+              if (last && last.type === '/') out.pop();
+              prev.text = (prev.text || '') + head;
+              return;
+            }
+            out.push({ type: 'a2', lvl: r.lvl || 0, text: head });
+            return;
+          }
+          out.push(Object.assign({}, r, { text: head }));
+        };
+        const kinds = group.map(x => x.k);
+        const doOpen = kinds.indexOf('open') >= 0 && !cutsOnly;
+        const doClose = kinds.indexOf('close') >= 0 && !cutsOnly;
+        const doCut = kinds.indexOf('cut') >= 0;
+        const nestOff = kinds.indexOf('nest') >= 0 && !cutsOnly && !group.find(x => x.k === 'nest').on;
+        const nestOn = kinds.indexOf('nest') >= 0 && !cutsOnly && !!(group.find(x => x.k === 'nest') || {}).on;
+        pushHead(!doClose || isDq(r.type));
+        if (doOpen) {
+          /* 표에 적은 도입어 자리에서 대화를 엽니다 (창 26:7 「그가 말하기를」).
+             표에 적은 자리는 사람이 사람의 말을 옮기는 곳이라 화자를 '사람'으로 둡니다. */
+          const spk = (group.find(x => x.k === 'open') || {}).spk || 'other';
+          if (st) { st.speaker = spk; st.adq = true; st.adqSpan = true; st.honorOpen = false; }
+          r = { type: 'a', lvl: 1, open: true, spk: spk, text: tail };
+          if (!tail) break;
+          /* 연 뒤의 나머지(인용이 끝나는 자리)는 다음 차례에 close/nest 로 자릅니다 */
+          continue;
+        }
+        if (nestOff) {
+          out.push({ type: '/' });            /* 안쪽 인용을 닫고 */
+          if (st) st.nest = 0;
+        }
+        if (doClose) {
+          out.push({ type: '/' });
+          if (st) { st.adq = false; st.adqSpan = false; st.honorOpen = false; st.nest = 0; }
+        }
+        if (doCut) out.push({ type: '¶' });
+        if (nestOn) {
+          /* 안쪽 인용: 바깥 대화는 그대로 열린 채 안에 한 줄 더 (.dq2).
+             안쪽 인용 안에서 또 자를 자리(닫기)가 있으므로 같은 토막으로 이어 봅니다. */
+          if (st) { st.nest = 1; st.adq = true; st.adqSpan = true; }
+          if (!tail) { out.push({ type: 'an', lvl: 2, spk: r.spk }); break; }   // 다음 글자부터 안쪽
+          r = { type: 'a', lvl: 2, open: true, spk: r.spk, text: tail };
+          continue;
+        }
+        /* 닫은 뒤 남은 글자 — 대화가 닫혔으면 서사(자동 분리)로, 안쪽 인용이면 이어짐으로 */
+        if (doClose) r = Object.assign({}, r, { type: 'n', lvl: 0, open: false, text: tail });
+        else if (nestOff) r = { type: 'a2', lvl: 1, open: false, spk: r.spk, text: tail };
+        else r = Object.assign({}, r, { text: tail, open: false });
+        if (!tail) break;
+        continue;
+      }
+    }
+    return out;
+  }
+
   /* 지금 화자가 높임말을 쓰는 이인가 (예수님·하나님) */
   function honorSpeaker(st) {
     return !!(st && (st.speaker === 'jesus' || st.speaker === 'divine'));
@@ -573,17 +722,20 @@
   function autoRuns(rawText, ctx) {
     const st = ctx.state;
     if (!rawText) return [];
+    const fix = dqFixOf(ctx.bookId, ctx.chap, ctx.curVerse);
     if (hasQuotes(rawText)) {                    // 따옴표가 섞인 절은 기존 흐름 그대로
       const runs = [];
-      if (st.adq) { runs.push({ type: '/' }); st.adq = false; st.adqSpan = false; st.honorOpen = false; }
+      if (st.adq) { runs.push({ type: '/' }); st.adq = false; st.adqSpan = false; st.honorOpen = false; st.nest = 0; }
       const pr = parseRuns(rawText, st, ctx.qplan);
       updateSpeaker(pr.filter(r => r.type === 'n').map(r => r.text).join(' '), st, ctx.bookId);
-      return runs.concat(pr);
+      /* 표에 적힌 «문단 나눔» 자리는 따옴표 역본에도 그대로 적용합니다 */
+      return applyFix(runs.concat(pr), fix, null, true);
     }
     const cm = cleanWithMap(rawText);
     const text = cm.s;
     const at = (i) => (!cm.map ? i : (i < cm.map.length ? cm.map[i] : rawText.length));
     const mask = text;                           // 토큰을 걷어 냈으니 그대로 찾습니다
+    const keepFix = fixHas(fix, 'keep');
     const pieces = [];
     const runs = [];
     const seen = { c: 1 };
@@ -592,10 +744,18 @@
     if (st.adq) {
       let cont = true;
       if (st.emptyOpen) st.emptyOpen = false;             // 도입어만 있고 대화는 이 절부터
-      else if (autoNewTurn(mask, st.prevEnd)) {           // 새 서사 — 직전 절 끝에서 닫음
+      else if (!keepFix && autoNewTurn(mask, st.prevEnd)) {   // 새 서사 — 직전 절 끝에서 닫음
         pieces.push(seen); st.adq = false; st.adqSpan = false; cont = false;
       }
-      if (cont) {
+      if (cont && keepFix) {
+        /* v1.11.28 — 탈님이 «이어지는 말»로 짚은 절(창 12:12 · 14:24 · 24:8·14·37…).
+           이 절은 표(DQ_FIX)가 정한 대로만 자릅니다 — 이 절 전체를 대화 안에 두고,
+           닫기·겹인용·문단 나눔은 applyFix 가 낱말 자리에서 합니다. */
+        pieces.push({ k: 'a', s: 0, e: text.length, open: !st.adqSpan,
+                      spk: st.speaker, hon: !!st.honorOpen });
+        st.adqSpan = true;
+        i = text.length;
+      } else if (cont) {
         const stop = autoClose(text, mask, 0, honorSpeaker(st));
         const disc = autoDiscourseEnd(mask);          // '이 말씀을 마치시매' (v1.11.14)
         const discCut = (disc >= 0 && disc < stop.at) ? disc : -1;
@@ -619,6 +779,21 @@
     while (i < text.length) {
       const op = autoOpener(mask, i);
       if (!op) { pieces.push({ k: 'n', s: i, e: text.length }); break; }
+      /* v1.11.28 — «이어지는 말»로 짚은 절: 도입어 앞 서사도 대화 안에 두고
+         (창 12:12 「애굽 사람이 그대를 볼 때에 이르기를」) 대화를 닫지 않습니다. */
+      if (keepFix && st.adq) {
+        pieces.push({ k: 'a2c', s: i, e: op.sp });
+        const stopIn = autoClose(text, mask, op.sp, honorSpeaker(st));
+        const cutIn = stopIn.closed ? stopIn.at : text.length;
+        if (cutIn > op.sp) pieces.push({ k: 'a2c', s: op.sp, e: cutIn });
+        if (stopIn.closed) {
+          pieces.push(seen); st.adq = false; st.adqSpan = false; st.honorOpen = false;
+          i = stopIn.at;
+          continue;
+        }
+        i = text.length;
+        break;
+      }
       const narr = text.slice(i, op.sp);
       // 화자: 도입 문장의 주어 → 없으면 도입어의 높임말
       if (!updateSpeaker(narr, st, ctx.bookId)) {
@@ -690,7 +865,13 @@
     const tail = mask.replace(/\s+$/, '');
     const cut = tail.lastIndexOf(' ');
     st.prevEnd = tail.slice(cut + 1).replace(/\u0003/g, '');
-    return runs;
+    /* 이 절 끝에서 대화를 닫으라는 자리 (창 27:13 → 14절은 서사) */
+    if (fixHas(fix, 'closeEnd') && st.adq) {
+      runs.push({ type: '/' });
+      st.adq = false; st.adqSpan = false; st.honorOpen = false; st.nest = 0;
+    }
+    /* 표에 적힌 자리대로 마무리 — 대화 닫기 · 겹인용 · 문단 나눔 */
+    return applyFix(runs, fix, st);
   }
 
   /* ---------- 인용부호 짝 판단 (v1.11.9) ----------
@@ -824,7 +1005,7 @@
      (autoRuns·parseRuns·updateSpeaker)를 쓰므로 이어 읽기와 결과가 같습니다. */
   const BOOK_ENTRY = (typeof WeakMap === 'function') ? new WeakMap() : null;
 
-  function entryState() { return { dq: false, sq: false, lvl: 0, speaker: null }; }
+  function entryState() { return { dq: false, sq: false, lvl: 0, nest: 0, speaker: null }; }
 
   /* 한 장의 상태만 훑기 — HTML 은 만들지 않습니다 */
   function walkChapter(book, chObjIn, st, stackIn) {
@@ -1286,12 +1467,23 @@
 
       for (const r of runs) {
         if (r.type === '/') { closeTop(); continue; }
+        /* v1.11.28 — 같은 절 안에서 문단을 나누는 자리(「어찌할꼬 / 하고 가서」).
+           열린 span 을 닫고 새 <p> 를 열면, 다음 글에서 같은 span 이 다시 열립니다. */
+        if (r.type === '¶') {
+          for (const e of stack) if (e.open) { html += '</span>'; e.open = false; }
+          html += (inline || headless) ? ' ' : '</p><p class="v">';
+          continue;
+        }
+        /* v1.11.28 — 글자 없이 «안쪽 대화»만 여는 표지(창 27:6 끝 「이르시기를」).
+           다음 글자부터 .dq2 가 열리도록 자리만 잡아 둡니다. */
+        if (r.type === 'an') { stack.push({ cls: 'dq dq2', qm: '', open: false }); continue; }
         /* 인용부호만 남은 대화(…「' 」)는 블록을 만들지 않습니다 */
         const plain = (r.text || '').replace(/[\s'"\u201c\u201d\u2018\u2019]/g, '');
         if (r.type !== 'n' && r.open && plain) {
           let cls, qm = '';
           if (r.type === 'a') {
-            cls = 'dq' + runSpkCls(r, ctx);
+            /* v1.11.28 — 겹인용(안쪽 수직선, .dq2) */
+            cls = (r.lvl >= 2 ? 'dq dq2' : 'dq' + runSpkCls(r, ctx));
           } else if (r.type === 'q') {
             cls = (r.lvl >= 2 ? 'dq dq2' : 'dq') + (r.lvl >= 2 ? '' : runSpkCls(r, ctx));
             qm = '"';
@@ -1518,8 +1710,11 @@
   /* 한 묶음(세대·가문·한 절) = 얼룩말 줄무늬 한 칸 */
   function genUnitHtml(unit, ctx) {
     if (unit.plain) {
+      /* v1.11.28 — 족보 표 앞뒤의 보통 문단은 «한 문단»으로 이어 놓습니다.
+         전에는 절마다 div.gen-p 을 따로 만들어 창 5:1 과 5:2 가 두 문단으로 갈렸습니다. */
+      const list = (unit.lines || []).map(l => ({ n: l.n, t: l.t }));
       return '<div class="gen-p"><p class="v">' +
-        renderStream([{ n: unit.lines[0].n, t: unit.lines[0].t }], ctx, { headless: true }) + '</p></div>';
+        renderStream(list, ctx, { headless: true }) + '</p></div>';
     }
     let html = '<div class="gen-u">';
     for (const line of unit.lines) html += genLineHtml(line, ctx);
@@ -1530,9 +1725,10 @@
   function genUnits(vs, ctx, cfg) {
     const P = global.FLGenealogy.plan(vs.map(v => ({ n: v.n, t: verseText(v), v: v })), cfg);
     const out = [];
-    for (const v of P.plain) {
-      out.push({ plain: true, html: '<div class="gen-p"><p class="v">' +
-        renderStream([{ n: v.n, t: v.t }], ctx, { headless: true }) + '</p></div>' });
+    if (P.plain && P.plain.length) {
+      const unit = { plain: true, lines: P.plain.map(v => ({ n: v.n, t: v.t })) };
+      unit.html = genUnitHtml(unit, ctx);
+      out.push(unit);
     }
     for (const u of P.units) out.push({ plain: !!u.plain, html: genUnitHtml(u, ctx) });
     return out;
