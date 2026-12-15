@@ -168,6 +168,9 @@
 
     function renderVs() {
       var n = verseTotal(), out = '';
+      /* v1.11.38 — 二단(장|절)은 왼쪽 「장」 열에만 책 이름 머리글이 있어 한 줄씩 어긋났습니다.
+         오른쪽 「절」 열에도 머리글을 두어 두 열의 숫자가 같은 줄에 나란히 서게 합니다. */
+      if (twoCol) out += '<div class="t3h">절</div>';
       var onCur = (st.pick === st.cur.bookId && st.chap === st.cur.chap);
       for (var v = 1; v <= n; v++) {
         var cls = 't3n' + (onCur && v === st.cur.verse ? ' on' : '');

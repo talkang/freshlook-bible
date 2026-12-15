@@ -1453,24 +1453,48 @@ html[data-nameemph="0"] .dv-prev .c-place{font-weight:var(--fw,450)}
 }
 
 /* ---------- 책·장·절 찾기(3단) · 장·절 찾기(2단) — 상단 제목·장 번호가 여는 창 (v1.11.37) ----------
-   위의 성경 찾기 카드와 같은 결로 화면 가운데 뜨되, 3단 목차가 읽히도록 폭을 넓혔습니다. */
+   위의 성경 찾기 카드와 같은 결로 화면 가운데 뜹니다.
+   v1.11.38 — 폰에서 거의 꽉 차던 폭을 줄여 양옆에 본문이 비치게 했습니다.
+   탈님: 「성경찾기 윗쪽상단 3단메뉴의 폭을 가독성 있게 줄여줘」 · 「2단 메뉴는 아주 많이 줄여줘」 */
 #sheet-book,#sheet-chap{
   left:50%;right:auto;top:50%;bottom:auto;
   border:1px solid var(--line);border-top:1px solid var(--line);border-radius:18px;
-  padding:14px 14px calc(16px + env(safe-area-inset-bottom));
+  padding:12px 12px calc(14px + env(safe-area-inset-bottom));
   transform:translate(-50%,-50%) scale(.965);
   opacity:0;pointer-events:none;
   transition:transform .22s cubic-bezier(.22,.9,.25,1), opacity .18s ease;
 }
-#sheet-book{width:min(94vw,470px);max-width:min(94vw,470px);max-height:min(86dvh,760px)}
-#sheet-chap{width:min(90vw,380px);max-width:min(90vw,380px);max-height:min(84dvh,720px)}
+#sheet-book{width:min(85vw,350px);max-width:min(85vw,350px);min-width:296px;max-height:min(86dvh,760px)}
+#sheet-chap{width:min(58vw,215px);max-width:min(58vw,215px);min-width:196px;max-height:min(84dvh,720px)}
 #sheet-book.on,#sheet-chap.on{
   transform:translate(-50%,-50%) scale(1);opacity:1;pointer-events:auto;
   box-shadow:var(--sheet-shadow-lg);
 }
 #sheet-book .grab,#sheet-chap .grab{display:none}
 #sheet-book h2,#sheet-chap h2{margin:0 0 10px}
-#sheet-book h2 .h2tx,#sheet-chap h2 .h2tx{display:flex;align-items:baseline;gap:8px;min-width:0}
+#sheet-book h2 .h2tx,#sheet-chap h2 .h2tx{display:flex;align-items:baseline;gap:8px;min-width:0;overflow:hidden}
+
+/* v1.11.38 — 좁아진 폭에서도 헤더가 두 줄로 깨지거나 넘치지 않게.
+   오른쪽 「책 개요」·「✕」는 줄지 않고, 책 이름 쪽이 먼저 말줄임(…)이 됩니다. */
+#sheet-book h2{font-size:15px;letter-spacing:.02em;gap:8px}
+#sheet-book h2 .h2tx{gap:6px}
+#sheet-book .h2r{gap:5px}
+#sheet-book h2 .sub{
+  flex:0 1 auto;min-width:0;font-size:10px;letter-spacing:.06em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#sheet-book .ovbtn{height:26px;padding:0 8px;font-size:10.5px;letter-spacing:.01em}
+#sheet-book .sheet-x{width:26px;height:26px;font-size:12px}
+
+#sheet-chap h2{font-size:15px;letter-spacing:.02em;gap:6px}
+#sheet-chap h2 .h2tx{gap:5px}
+#chapBookName{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sheet-chap h2 .sub{flex:0 0 auto;font-size:10px;letter-spacing:.06em;white-space:nowrap}
+#sheet-chap .sheet-x{width:26px;height:26px;font-size:12px}
+#sheet-chap .t3h{
+  padding:7px 8px 5px;font-size:9px;letter-spacing:.08em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
 .h2r{display:flex;align-items:center;gap:7px;flex:0 0 auto}
 .ovbtn{
   height:28px;padding:0 10px;border-radius:14px;
@@ -1480,6 +1504,15 @@ html[data-nameemph="0"] .dv-prev .c-place{font-weight:var(--fw,450)}
 .ovbtn:active{background:var(--press)}
 #sheet-book .toc3{height:min(58dvh,480px)}
 #sheet-chap .toc3{height:min(58dvh,480px)}
+/* v1.11.38 — 3단은 책 열이 남는 폭을 다 쓰고, 장·절 두 열은 세 자리 숫자가 넉넉히 들어가는
+   60px 로 고정합니다(좁은 폰 380px 이하에서는 54px). 2단은 두 열이 폭을 반씩 나눕니다. */
+#sheet-book .toc3{grid-template-columns:minmax(0,1fr) 60px 60px}
+#sheet-chap .toc3.cv{grid-template-columns:1fr 1fr}
+@media (max-width:380px){
+  #sheet-book .toc3{grid-template-columns:minmax(0,1fr) 54px 54px}
+  #sheet-book h2{font-size:14px}
+  #sheet-book h2 .sub{font-size:9.5px;letter-spacing:.03em}
+}
 @media (max-height:700px){
   #sheet-book .toc3,#sheet-chap .toc3{height:min(46dvh,340px)}
 }
