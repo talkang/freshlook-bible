@@ -74,10 +74,16 @@
     }
 
     host.classList.add('toc3');
-    host.innerHTML =
-      '<div class="t3col t3c-books" data-col="b"></div>' +
-      '<div class="t3col t3c-chaps" data-col="c"></div>' +
-      '<div class="t3col t3c-vs" data-col="v"></div>';
+    /* v1.11.37 — cols:'cv' 면 책 열을 뺀 «장 | 절» 二단만 그립니다(상단 장 번호 창).
+       책은 이미 정해져 있으므로 오른쪽 두 열만으로도 바로 고를 수 있습니다. */
+    var twoCol = o.cols === 'cv';
+    if (twoCol) host.classList.add('t3cv');
+    host.innerHTML = twoCol
+      ? '<div class="t3col t3c-chaps" data-col="c"></div>' +
+        '<div class="t3col t3c-vs" data-col="v"></div>'
+      : '<div class="t3col t3c-books" data-col="b"></div>' +
+        '<div class="t3col t3c-chaps" data-col="c"></div>' +
+        '<div class="t3col t3c-vs" data-col="v"></div>';
 
     var colBooks = host.querySelector('[data-col="b"]');
     var colChaps = host.querySelector('[data-col="c"]');
@@ -104,6 +110,10 @@
         return st.testament === 'nt' ? +b.id >= 40 : +b.id <= 39;
       });
     }
+    /* 두 열(장|절)만 그릴 때는 책 목록이 없으므로 탭 필터링을 쓰지 않습니다 */
+    function booksForReset() {
+      return twoCol ? allBooks() : booksOf();
+    }
 
     function chapTotal() {
       var m = metaOf(st.pick);
@@ -112,6 +122,7 @@
 
     /* ---------- 1열: 책 ---------- */
     function renderBooks() {
+      if (!colBooks) return;
       if (filterIds && !filterIds.length) {
         colBooks.innerHTML = '<div class="t3empty">맞는 책이 없습니다<br>초성·약어를 지우고 다시 적어 보세요</div>';
         return;
@@ -136,6 +147,10 @@
     /* ---------- 2열: 장 ---------- */
     function renderChaps() {
       var n = chapTotal(), out = '';
+      if (twoCol) {
+        var bm = metaOf(st.pick);
+        out += '<div class="t3h">' + esc((bm && bm.name) || '') + '</div>';
+      }
       for (var c = 1; c <= n; c++) {
         out += '<button type="button" class="t3n' + (c === st.chap ? ' on' : '') + '" data-c="' + c + '">' +
           '<b>' + c + '</b><span class="u">장</span></button>';
@@ -164,6 +179,7 @@
     }
 
     function markCur() {
+      if (!colBooks) return;
       Array.prototype.forEach.call(colBooks.querySelectorAll('.t3b'), function (el) {
         el.classList.toggle('cur', el.dataset.b === st.cur.bookId);
       });
@@ -180,7 +196,7 @@
         renderVs();
         if (!keepScroll) colVs.scrollTop = 0;
         scrollRow(colChaps, colChaps.querySelector('.t3n.on'), true);
-        scrollRow(colBooks, colBooks.querySelector('.t3b.on'), false);
+        if (colBooks) scrollRow(colBooks, colBooks.querySelector('.t3b.on'), false);
         if (o.onSelect) o.onSelect(st.pick, st.chap);
       }
     }
@@ -229,7 +245,7 @@
             verse: opt.cur.verse
           };
         }
-        var list = booksOf();
+        var list = booksForReset();
         var pick = opt.pick || st.pick;
         var ok = list.some(function (b) { return b.id === pick; });
         if (!ok) pick = list[0] ? list[0].id : (filterIds ? st.pick : (allBooks()[0] || {}).id);
@@ -243,7 +259,7 @@
         renderBooks();
         renderChaps();
         renderVs();
-        scrollRow(colBooks, colBooks.querySelector('.t3b.on'), true);
+        if (colBooks) scrollRow(colBooks, colBooks.querySelector('.t3b.on'), true);
         scrollRow(colChaps, colChaps.querySelector('.t3n.on'), true);
         var curV = colVs.querySelector('.t3n.on');
         if (curV) scrollRow(colVs, curV, true); else colVs.scrollTop = 0;

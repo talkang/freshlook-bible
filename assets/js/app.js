@@ -34,6 +34,7 @@
     cmpIds: [],         // [주 번역본, ...보조] — 최대 3개
     cmpBooks: null,     // 비교 중인 번역본별 지금 책
     cmpVerse: 0,        // 마지막으로 맞춘 절
+    curVerse: 0,        // 지금 보고 있는 절 (목차 창이 이 자리를 골라 보여 줍니다 — v1.11.37)
     builtinIndex: null, // 내장 index.json
     builtinName: '표준새번역',
     builtinMeta: null,  // 내장 책 소개 (장르·개요) — 불러온 번역본에도 붙입니다
@@ -891,6 +892,16 @@
     if (te) { te.textContent = en; te.hidden = !en; }
     const tc = $('#topChap');
     if (tc) tc.textContent = ch;
+    syncTopAria();
+  }
+
+  /* 상단 두 단추의 읽어 주는 이름 — 지금 책·장을 담아 둡니다 (v1.11.37) */
+  function syncTopAria() {
+    const bb = $('#btn-book'), cb = $('#btn-chap');
+    const bn = (($('#topBook') || {}).textContent || '').trim();
+    const cn = (($('#topChap') || {}).textContent || '').trim();
+    if (bb) bb.setAttribute('aria-label', '책·장·절 찾기' + (bn ? ' — ' + bn : ''));
+    if (cb) cb.setAttribute('aria-label', '장·절 찾기' + (cn ? ' — ' + cn + '장' : ''));
   }
 
   /* 처음 열기 — 고른 장을 맨 위에 두고, 화면이 짧으면 다음 장을 미리 붙입니다 */
@@ -1080,6 +1091,7 @@
     }
     S.bookId = bookId;
     S.chap = chap;
+    S.curVerse = 0;
     if (!samePlace) S.cmpVerse = 0;
     let book = null;
     try { book = await getBook(bookId); } catch (e) { book = null; }
@@ -1090,6 +1102,7 @@
     const bnEnEl = $('#topBookEn');
     if (bnEnEl) { bnEnEl.textContent = bnEn; bnEnEl.hidden = !bnEn; }
     $('#topChap').textContent = chap;
+    syncTopAria();
 
     const chObj = book.ch[chap - 1];
     await loadXref(bookId);
@@ -1178,6 +1191,7 @@
   function jumpToVerse(n) {
     const el = verseElBy(S.bookId, S.chap, n);
     if (!el) return;
+    S.curVerse = n;
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     el.classList.add('hit');
     setTimeout(() => el.classList.remove('hit'), 3200);
@@ -3221,50 +3235,125 @@
     }).catch(() => {});
   }
 
-  function renderBookGrid(testament) {
-    const grid = $('#bookgrid');
-    if (grid) grid.style.display = 'none';
-    const box = $('#toc3');
-    if (!box) return;
-    const tst = testament === 'nt' ? 'nt' : 'ot';
-
-    if (!window.FLToc3 || !window.FLTocMeta) {
-      // 목차 자료를 읽지 못한 경우 — 옛 격자 목차
-      box.hidden = true;
-      if (!grid) return;
-      grid.style.display = '';
-      if (!S.index || !S.index.books || !S.index.books.length) {
-        grid.innerHTML = '<div class="empty">성경 TXT를 불러오면 66권 목차가 나타납니다</div>';
-        return;
-      }
-      const books = S.index.books.filter(b => (tst === 'ot' ? +b.id <= 39 : +b.id >= 40));
-      grid.innerHTML = books.map(b =>
-        '<button data-book="' + b.id + '" class="' + (b.id === S.bookId ? 'on' : '') + '">' +
-        esc(b.name) + '</button>').join('');
-      $$('#bookgrid button').forEach(btn => {
-        btn.onclick = () => { closeSheets(); go(btn.dataset.book, 1); };
-      });
-      return;
-    }
-
-    box.hidden = false;
-    box.style.display = '';
-    if (!S.toc3) {
-      S.toc3 = FLToc3.create({
-        host: box,
-        verseCount: tocVerseCount,
-        onSelect: () => refineTocVerses(),
-        onVerse: (bid, c, v) => { closeSheetsThen(() => go(bid, c, { verse: v })); }
-      });
-    }
-    S.toc3.reset({
-      testament: tst,
-      pick: S.bookId,
-      chap: S.chap,
-      cur: { bookId: S.bookId, chap: S.chap }
-    });
-    refineTocVerses();
+  /* =========================================================
+     성경 찾기 — 두 갈래 (v1.11.37)
+     · 상단 책 제목 → 책 | 장 | 절 3단 스크롤 창 (sheet-book)
+     · 상단 장 번호 → 이 책의 장 | 절 2단 스크롤 창 (sheet-chap)
+     · 하단 ≡ 목차 → 직접 입력 + 초성·숫자 빠른 찾기만 (sheet-menu)
+     ========================================================= */
+  function bookNameOf(id) {
+    const b = S.books[S.trId + ':' + id];
+    if (b && b.name) return b.name;
+    return (bookMeta(id) || {}).name || '';
   }
+
+  function tocReady() {
+    return !!(window.FLToc3 && window.FLTocMeta && S.index && S.index.books && S.index.books.length);
+  }
+
+  function emptyTocMsg(box, txt) {
+    if (box) { box.hidden = false; box.innerHTML = '<div class="t3empty">' + esc(txt) + '</div>'; }
+  }
+
+  /* 지금 화면 맨 위에 걸린 절 — 목차 창이 «보고 있는 자리»를 골라 보여 줄 때 씁니다 (v1.11.37)
+     화면을 맨 위에 두어 아직 첫 절이 바에 안 닿았으면 그 장의 첫 절을 씁니다. */
+  function currentVerseNo() {
+    const y = foldTopY() + 14;
+    /* 한 권 이어 읽기에서는 앞뒤 장이 한 화면에 있으므로 «지금 장» 안에서만 셉니다 */
+    let root = $('#chapter');
+    if (S.contActive && S.bookId && S.chap) {
+      root = $('#chapter [data-bk="' + S.bookId + '"][data-ch="' + S.chap + '"]') || root;
+    }
+    let n = 0, first = 0;
+    for (const s of root.querySelectorAll('sup.vn')) {
+      const v = Number(s.dataset.v) || 0;
+      if (!v) continue;
+      if (!first) first = v;
+      if (s.getBoundingClientRect().top <= y) n = v; else break;
+    }
+    return n || first;
+  }
+
+  /* 상단 책 제목 — 책 · 장 · 절 3단 */
+  function openBookSheet() {
+    const box = $('#tocBook');
+    const sub = $('#bookSub');
+    const vs = currentVerseNo();
+    if (vs) S.curVerse = vs;
+    if (sub) sub.textContent = bookNameOf(S.bookId) + (S.chap ? ' ' + S.chap + '장' : '');
+    if (box) {
+      if (!tocReady()) {
+        emptyTocMsg(box, '성경 TXT를 불러오면 책·장·절 목록이 나타납니다');
+      } else {
+        if (!S.toc3) {
+          S.toc3 = FLToc3.create({
+            host: box,
+            verseCount: tocVerseCount,
+            onSelect: () => { refineTocVerses(); bookSubSync(); },
+            onVerse: (bid, c, v) => { closeSheetsThen(() => go(bid, c, { verse: v })); }
+          });
+        }
+        box.hidden = false;
+        S.toc3.reset({
+          testament: (+S.bookId >= 40 ? 'nt' : 'ot'),
+          pick: S.bookId, chap: S.chap,
+          cur: { bookId: S.bookId, chap: S.chap, verse: S.curVerse || 0 }
+        });
+        refineTocVerses();
+      }
+    }
+    openSheet('sheet-book');
+  }
+  function bookSubSync() {
+    const sub = $('#bookSub');
+    if (!sub || !S.toc3) return;
+    const st = S.toc3.state;
+    sub.textContent = bookNameOf(st.pick) + (st.chap ? ' ' + st.chap + '장' : '');
+  }
+
+  /* 상단 장 번호 — 이 책의 장 · 절 2단 */
+  function openChapSheet() {
+    const box = $('#tocChap');
+    const nm = $('#chapBookName'), sub = $('#chapSub');
+    const vs = currentVerseNo();
+    if (vs) S.curVerse = vs;
+    if (nm) nm.textContent = bookNameOf(S.bookId) || '성경';
+    if (sub) sub.textContent = S.chap ? S.chap + '장' : '장 · 절';
+    if (box) {
+      if (!tocReady()) {
+        emptyTocMsg(box, '성경 TXT를 불러오면 장·절 목록이 나타납니다');
+      } else {
+        if (!S.tocChap) {
+          S.tocChap = FLToc3.create({
+            host: box, cols: 'cv',
+            verseCount: tocVerseCount,
+            onVerse: (bid, c, v) => { closeSheetsThen(() => go(bid, c, { verse: v })); }
+          });
+        }
+        box.hidden = false;
+        S.tocChap.reset({
+          pick: S.bookId, chap: S.chap,
+          cur: { bookId: S.bookId, chap: S.chap, verse: S.curVerse || 0 }
+        });
+      }
+    }
+    openSheet('sheet-chap');
+  }
+
+  /* 장이 바뀌면 열려 있는 두 창의 「지금 자리」도 같이 옮깁니다 */
+  function syncTocCur() {
+    if (S.toc3) { try { S.toc3.setCur(S.bookId, S.chap); } catch (e) {} }
+    if (S.tocChap) {
+      try {
+        S.tocChap.reset({ pick: S.bookId, chap: S.chap,
+          cur: { bookId: S.bookId, chap: S.chap, verse: S.curVerse || 0 } });
+      } catch (e) {}
+    }
+  }
+
+  /* 옛 격자 목차·3단 목차를 쓰던 자리 — v1.11.37 부터는 위 두 창이 맡습니다 */
+  function renderBookGrid() { syncTocCur(); }
+
 
   /* =========================================================
      성경 찾기 — 초성·약어·숫자 원스톱 빠른 찾기 (v1.11.32)
@@ -3378,6 +3467,9 @@
   let qfPad = 'cho';        // 지금 키패드 종류 — 'cho' | 'num'
   let qfPadAuto = false;    // 책이 하나로 좁혀져 저절로 숫자로 바뀐 상태
   let qfManual = '';        // 사용자가 직접 고른 키패드 (자동 전환을 막습니다)
+  /* v1.11.37 — 3단 목록이 목차 창에서 «상단 책 제목» 창으로 나갔으므로, 빠른 찾기는
+     입력이 가리키는 책·장을 이 안에 담아 두고 「이동」이 그 자리로 갑니다. */
+  const QF = { pick: '', chap: 0 };
 
   function qfPadPref() {
     try { return localStorage.getItem(LS_QPAD) === '0' ? false : true; } catch (e) { return true; }
@@ -3431,20 +3523,19 @@
 
   /* 입력이 바뀔 때마다 — 책 목록을 좁히고 첫 책을 골라 장 칸을 채웁니다 */
   function qfUpdate() {
-    if (!S.toc3 || !S.toc3.filter) return;
     const p = qfParse(qfInputNow());
     const menu = $('#sheet-menu');
     if (!p.book) {
-      S.toc3.filter(null);
+      QF.pick = ''; QF.chap = 0;
       if (menu) menu.classList.remove('qf-on');
       qfManual = '';
       qfHintDefault();
       return;
     }
     const ids = qfMatch(p.book);
-    S.toc3.filter(ids);
     if (menu) menu.classList.add('qf-on');
     if (!ids.length) {
+      QF.pick = ''; QF.chap = 0;
       qfHint('‘' + p.book + '’에 맞는 책이 없습니다 — ㅇㄷㅅ·창·시처럼 적어 보세요', 'no');
       if (qfPadAuto) qfPadType('cho', false);
       return;
@@ -3452,7 +3543,7 @@
     const bid = ids[0];
     const nc = qfChapMax(bid);
     const ch = p.ch ? Math.max(1, Math.min(p.ch, nc)) : 0;
-    S.toc3.reset({ pick: bid, chap: ch || undefined });
+    QF.pick = bid; QF.chap = ch;
     const verse = p.vs ? Math.max(1, Math.min(p.vs, 200)) : 0;
     if (ids.length === 1) {
       qfHint(qfName(bid) + (ch ? ' ' + ch + '장' : '') + (verse ? ' ' + verse + '절' : '') + ' — 이동을 누르세요', 'on');
@@ -3472,18 +3563,17 @@
 
   /* 곧장 그 책·장·절로 — 창을 닫고 본문으로 */
   function qfJump() {
-    if (!S.toc3 || !S.toc3.filter) return;
     const p = qfParse(qfInputNow());
     const ids = p.book ? qfMatch(p.book) : [];
     let bid = ids.length ? ids[0] : '';
-    if (!bid && !p.book) bid = (S.toc3.state && S.toc3.state.pick) || S.bookId;
+    if (!bid && !p.book) bid = QF.pick || S.bookId;
     if (!bid) {
       toast('책을 찾지 못했습니다 — ㅇㄷㅅ·창·시처럼 적어 보세요');
       return;
     }
     const nc = qfChapMax(bid);
     let ch = p.ch;
-    if (!ch) ch = (S.toc3.state && S.toc3.state.pick === bid) ? (S.toc3.state.chap || 1) : 1;
+    if (!ch) ch = (QF.pick === bid && QF.chap) ? QF.chap : 1;
     ch = Math.max(1, Math.min(ch, nc));
     const vs = p.vs ? Math.max(1, Math.min(p.vs, 200)) : 0;
     closeSheetsThen(() => go(bid, ch, vs ? { verse: vs } : undefined));
@@ -3505,7 +3595,7 @@
     }
     const before = qfParse(v);
     let bid = before.book ? (qfMatch(before.book)[0] || '') : '';
-    if (!bid && S.toc3 && S.toc3.state) bid = S.toc3.state.pick || '';
+    if (!bid) bid = QF.pick || S.bookId || '';
     const nc = bid ? qfChapMax(bid) : 150;
     const joined = qfParse(v + d);
     if (before.ch && !before.vs && joined.vs === 0 && joined.ch > nc) {
@@ -3528,11 +3618,11 @@
     qfUpdate();
   }
 
-  /* 찾기 창을 열 때·탭을 바꿀 때 — 입력과 좁히기를 처음으로 */
+  /* 찾기 창을 열 때·탭을 바꿀 때 — 입력과 찾는 값을 처음으로 */
   function qfHardReset() {
     qfSetInput('');
     qfManual = '';
-    if (S.toc3 && S.toc3.filter) S.toc3.filter(null);
+    QF.pick = ''; QF.chap = 0;
     const menu = $('#sheet-menu');
     if (menu) menu.classList.remove('qf-on');
     qfHintDefault();
@@ -3580,31 +3670,28 @@
     qfHintDefault();
   }
 
-  /* ---------------- 토라포션 탭 ---------------- */
+  /* ---------------- 토라포션 · 부록 ---------------- */
   function hideTorahPanel() {
     const p = $('#torahPanel');
     if (p) { p.style.display = 'none'; p.innerHTML = ''; }
     const a = $('#appendixPanel');
     if (a) a.style.display = 'none';
+    $$('.menuchips .mchip').forEach(b => b.classList.remove('on'));
     const sub = $('#menuSub');
-    if (sub) sub.textContent = '구약 39권 · 신약 27권';
+    if (sub) sub.textContent = '직접 입력 · 초성';
   }
 
-  /* 토라포션·부록 탭은 지금처럼 전체 폭, 구약·신약 탭만 3단 목차 */
-  function hideToc() {
-    const g = $('#bookgrid');
-    if (g) g.style.display = 'none';
-    const t = $('#toc3');
-    if (t) { t.hidden = true; t.style.display = 'none'; }
-  }
+  /* v1.11.37 — 구약·신약 탭과 3단 목록은 상단 책 제목 창으로 옮겼습니다 */
+  function hideToc() {}
 
-  /* ---------------- 부록 탭 ---------------- */
+  /* ---------------- 부록 ---------------- */
   function showAppendixPanel() {
     const panel = $('#appendixPanel');
     if (!panel) return;
     hideToc();
     const t = $('#torahPanel');
     if (t) { t.style.display = 'none'; t.innerHTML = ''; }
+    $$('.menuchips .mchip').forEach(b => b.classList.toggle('on', b.id === 'menu-appendix'));
     const sub = $('#menuSub');
     if (sub) sub.textContent = '기도 · 예배문 · 교독문 · 찬송가';
     panel.style.display = 'block';
@@ -3615,6 +3702,9 @@
     const panel = $('#torahPanel');
     if (!panel) return;
     hideToc();
+    const a = $('#appendixPanel');
+    if (a) a.style.display = 'none';
+    $$('.menuchips .mchip').forEach(b => b.classList.toggle('on', b.id === 'menu-torah'));
     const sub = $('#menuSub');
     if (sub) sub.textContent = '54개 주간 단락';
     panel.style.display = 'block';
@@ -4433,6 +4523,7 @@
     if (te) { te.textContent = ''; te.hidden = true; }
     const tc = $('#topChap');
     if (tc) tc.textContent = 'TXT';
+    syncTopAria();
   }
 
   function hideWelcome() {
@@ -4651,22 +4742,32 @@
 
     // 이벤트
     $('#btn-menu2').onclick = () => {
-      $$('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.testament === 'ot'));
       hideTorahPanel();
       qfHardReset();                 // 빠른 찾기는 늘 깨끗한 상태로 (v1.11.32)
-      renderBookGrid('ot'); openSheet('sheet-menu');
+      openSheet('sheet-menu');
     };
     $('#veil').onclick = closeSheets;
-    $$('.tabs button').forEach(b => {
-      b.onclick = () => {
-        $$('.tabs button').forEach(x => x.classList.toggle('on', x === b));
-        qfHardReset();               // 탭을 바꾸면 좁혀 둔 목록과 입력을 되돌립니다
-        if (b.dataset.testament === 'tp') { showTorahPanel(); return; }
-        if (b.dataset.testament === 'ap') { showAppendixPanel(); return; }
-        hideTorahPanel();
-        renderBookGrid(b.dataset.testament);
-      };
-    });
+    /* 토라포션 · 부록 — 한 번 누르면 열리고 다시 누르면 접힙니다 */
+    $('#menu-torah').onclick = () => {
+      const on = $('#menu-torah').classList.contains('on');
+      qfHardReset();
+      if (on) { hideTorahPanel(); return; }
+      showTorahPanel();
+    };
+    $('#menu-appendix').onclick = () => {
+      const on = $('#menu-appendix').classList.contains('on');
+      qfHardReset();
+      if (on) { hideTorahPanel(); return; }
+      showAppendixPanel();
+    };
+    /* 상단 책 제목 → 책·장·절 3단 / 장 번호 → 장·절 2단 (v1.11.37) */
+    $('#btn-book').onclick = openBookSheet;
+    $('#btn-chap').onclick = openChapSheet;
+    const bookClose = $('#book-close'), chapClose = $('#chap-close');
+    if (bookClose) bookClose.onclick = () => closeSheets();
+    if (chapClose) chapClose.onclick = () => closeSheets();
+    const ovBtn = $('#book-overview');
+    if (ovBtn) ovBtn.onclick = () => openOverview();
     $('#btn-prev').onclick = () => nextChapter(-1);
     $('#btn-next').onclick = () => nextChapter(1);
     $('#btn-search').onclick = () => {
@@ -4674,7 +4775,6 @@
       setTimeout(() => $('#searchInput').focus(), 300);
     };
     $('#btn-legend').onclick = () => openSheet('sheet-legend');
-    $('#btn-overview').onclick = openOverview;
     $('#btn-settings').onclick = () => openSheet('sheet-settings');
     const sClose = $('#settings-close');
     if (sClose) sClose.onclick = () => closeSheets();

@@ -375,11 +375,16 @@ html[data-mode] .fl-page .c-name{color:var(--ink)}
 html[data-divine-font="serif"] .fl-page .c-god,
 html[data-divine-font="serif"] .fl-page .c-jesus,
 html[data-divine-font="serif"] .fl-page .c-spirit{font-family:var(--fam);font-weight:var(--fw,450)}
-/* 구절·문장에 칠한 호칭 색 (v1.11.22) — 인쇄도 화면과 같이 본문 글꼴(명조)로 */
+/* 구절·문장에 칠한 호칭 색 (v1.11.22) — 인쇄도 화면과 같이 본문 글꼴(명조)로
+   v1.11.37 — 굵기도 본문과 같게 (대화·겹인용 안에서도 보라 명조는 한 두께, 탈님 12-16 요청) */
 .fl-page .c-god.c-speech,
 .fl-page .c-jesus.c-speech,
 .fl-page .c-spirit.c-speech,
-.fl-page .c-angel.c-speech{font-family:var(--fam);font-weight:inherit;letter-spacing:inherit}
+.fl-page .c-angel.c-speech{font-family:var(--fam);font-weight:var(--print-w,400);letter-spacing:inherit}
+/* v1.11.37 — 보라 말씀 블록(.dq.dw·.dq2.dw)도 인쇄 본문과 같은 굵기
+   (흑백 인쇄는 색이 없어 말씀을 굵기로만 구분하므로 아래 .fl-mono 규칙이 이깁니다) */
+html .fl-page .dq.dw,html .fl-page .dq2.dw,html .fl-page .dw{font-weight:var(--print-w,400)}
+.fl-page.fl-mono .dw{font-weight:600}
 /* 사용자가 고른 글꼴 (v1.11.23) — 인쇄도 화면과 같습니다 */
 .fl-page .c-force-gothic{font-family:var(--fam-name,var(--fam))!important}
 .fl-page .c-force-serif{font-family:var(--fam)!important;font-weight:var(--print-w,400)!important;letter-spacing:0!important}
