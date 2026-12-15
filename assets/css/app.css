@@ -679,9 +679,9 @@ button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer
     column-gap:.5em;align-items:baseline;
   }
   /* v1.11.30 — 「라헬의 여종 빌하의 / 아들들은」처럼 머리말이 두 줄로 접히면
-     이름 칸(「단과 납달리요」)이 머리말의 «마지막 줄» 높이에 오도록 아래로 맞춥니다.
-     (탈님이 12-15 14:25 화면에서 짚은 자리 — 창 35:23~26 균형) */
-  .gen-l[data-lay="l"]{align-items:end}
+     이름 칸(「단과 납달리요」)이 머리말의 «마지막 줄» 높이에 오도록 이름 칸만 아래로 붙입니다.
+     머리말은 제 줄에 그대로 두어, 이름이 여러 줄인 줄(창 35:23)은 예전 모양을 지킵니다. */
+  .gen-l[data-lay="l"] > .gf-names{align-self:end}
 }
 
 /* 넓은 화면에서 상자 안 표는 상자 폭을 그대로 씁니다 */
