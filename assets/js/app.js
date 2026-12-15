@@ -3991,6 +3991,11 @@
           esc(t.name) + ' 를 비교 칸으로 더하기">＋</button>';
       }
     }
+    /* ≡ — 설정(관리) 목록에서만. 이 손잡이를 잡고 위아래로 끌면 그 자리에서 순서가 바뀝니다 (v1.11.36).
+       화면 읽기 프로그램에는 ▲▼ 가 같은 일을 하므로 손잡이는 aria-hidden 으로 둡니다. */
+    const grab = manage ?
+      '<span class="trgrab" data-trgrab="' + esc(t.id) + '" aria-hidden="true"' +
+        ' title="잡고 위아래로 끌어 순서 바꾸기">≡</span>' : '';
     /* ▲▼ — 설정(관리) 목록에서만. 내장 본문도 자리를 옮길 수 있고,
        이름·지우기(✎ ✕)만 내장 본문에서 뺍니다. */
     const ord = manage ?
@@ -4000,7 +4005,8 @@
         '<button type="button" class="trmv" data-trmv="' + esc(t.id) + '" data-dir="1"' +
           (i >= n - 1 ? ' disabled' : '') + ' title="아래로 옮기기" aria-label="' + esc(t.name) + ' 아래로 옮기기">▼</button>' +
       '</span>' : '';
-    return '<div class="trrow' + (on ? ' on' : '') + '">' +
+    return '<div class="trrow' + (on ? ' on' : '') + '" data-trid="' + esc(t.id) + '">' +
+      grab +
       '<button type="button" class="trpick" data-trpick="' + esc(t.id) + '" aria-pressed="' + on + '">' +
         '<span class="trdot" aria-hidden="true">' + (on ? '✓' : '') + '</span>' +
         '<span class="trtxt"><span class="trnm">' + esc(t.name) + '</span>' +
@@ -4043,6 +4049,98 @@
     const next = btns.find(b => b.dataset.dir === String(dir) && !b.disabled) ||
                  btns.find(b => !b.disabled);
     if (next) next.focus();
+  }
+
+  /* ---------- 번역본 순서 — 행을 잡고 위아래로 끌어 옮기기 (v1.11.36) ----------
+     탈님 요청: 「번역본 순서 바꾸는 방식이 손이 너무 많이가서 불편해 / 전역본을 잡고
+     위아래로 좀 미는 방식이 편하던데」. ▲▼ 은 그대로 두고(보조·화면 읽기 프로그램),
+     관리 목록의 각 행 왼쪽 ≡ 손잡이를 잡으면 손가락·마우스 모두 그 자리에서 순서가 바뀝니다.
+     - 손잡이에 touch-action:none — 목록 스크롤과 엉키지 않게 (app.css)
+     - 끌고 있는 행은 살짝 뜨고(그림자·확대), 지나가는 자리의 행들이 밀려나 비어 있는 자리가 보입니다
+     - 목록 위·아래 가장자리에 닿으면 목록이 저절로 따라 내려갑니다
+     - 놓는 순간 localStorage(fl.tr.v1) 에 순서를 저장하고 목록·상단 칩을 다시 그립니다 */
+  const TR_DRAG_EDGE = 46;
+
+  function bindTrDrag(box) {
+    if (!box || box.dataset.trdrag) return;
+    box.dataset.trdrag = '1';
+    let drag = null, raf = 0;
+
+    /* 손가락(마우스)이 다른 행의 가운데를 지날 때마다 그 자리로 행을 옮깁니다.
+       행은 늘 흐름 안에 있으므로 이웃을 가리지 않고, 비어 있는 자리 없이 바로 자리를 바꿉니다. */
+    function follow(y) {
+      const row = drag.row;
+      drag.lastY = y;
+      let before = null;
+      for (const r of box.querySelectorAll('.trrow')) {
+        if (r === row) continue;
+        const rc = r.getBoundingClientRect();
+        if (y < rc.top + rc.height / 2) { before = r; break; }
+      }
+      if (before) { if (row.nextElementSibling !== before) before.parentNode.insertBefore(row, before); }
+      else if (row.nextElementSibling) box.appendChild(row);
+    }
+
+    /* 목록 위·아래 가장자리에 닿으면 목록이 저절로 따라 내려갑니다 (번역본이 많을 때) */
+    function edgeScroll() {
+      raf = 0;
+      if (!drag) return;
+      const rc = box.getBoundingClientRect();
+      const y = drag.lastY;
+      let d = 0;
+      if (y < rc.top + TR_DRAG_EDGE) d = -Math.ceil((rc.top + TR_DRAG_EDGE - y) / 3);
+      else if (y > rc.bottom - TR_DRAG_EDGE) d = Math.ceil((y - (rc.bottom - TR_DRAG_EDGE)) / 3);
+      if (d) {
+        const was = box.scrollTop;
+        box.scrollTop = was + d;
+        if (box.scrollTop !== was) follow(y);
+      }
+      if (drag) raf = requestAnimationFrame(edgeScroll);
+    }
+
+    box.addEventListener('pointerdown', (e) => {
+      const g = e.target.closest && e.target.closest('[data-trgrab]');
+      if (!g || e.button > 0 || e.isPrimary === false) return;
+      const row = g.closest('.trrow');
+      if (!row) return;
+      e.preventDefault();
+      drag = { row: row, grabY: e.clientY, lastY: e.clientY, pid: e.pointerId, moved: false };
+      try { g.setPointerCapture(e.pointerId); } catch (err) {}
+      if (!raf) raf = requestAnimationFrame(edgeScroll);
+    });
+
+    box.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.pid) return;
+      if (!drag.moved) {
+        if (Math.abs(e.clientY - drag.grabY) < 3) return;
+        drag.moved = true;
+        drag.row.classList.add('drag');
+        document.body.classList.add('tr-dragging');
+      }
+      e.preventDefault();
+      follow(e.clientY);
+    });
+
+    function drop(e) {
+      if (!drag || (e && e.pointerId !== drag.pid)) return;
+      const row = drag.row, moved = drag.moved;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      row.classList.remove('drag');
+      document.body.classList.remove('tr-dragging');
+      drag = null;
+      if (!moved) return;                       // 눌렀다 뗀 것 — 아무것도 바뀌지 않습니다
+      const ids = Array.from(box.querySelectorAll('.trrow')).map(r => r.dataset.trid).filter(Boolean);
+      const byId = Object.create(null);
+      S.trList.forEach(t => { byId[t.id] = t; });
+      const next = ids.map(id => byId[id]).filter(Boolean);
+      if (next.length === S.trList.length) S.trList = next;
+      trSave({ order: ids });
+      setTrOpen(true);
+      updateTrUI();
+      toast('번역본 순서를 저장했습니다');
+    }
+    box.addEventListener('pointerup', drop);
+    box.addEventListener('pointercancel', drop);
   }
 
   function updateTrUI() {
@@ -4804,6 +4902,7 @@
     };
     bindTrButtons($('#trList'));
     bindTrButtons($('#trQuick'));
+    bindTrDrag($('#trList'));
 
     // 출력 / PDF (여백성경 조판)
     if ($('#printHead')) $('#printHead').onclick = () => {
