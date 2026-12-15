@@ -3264,6 +3264,7 @@
     if (S.contActive && S.bookId && S.chap) {
       root = $('#chapter [data-bk="' + S.bookId + '"][data-ch="' + S.chap + '"]') || root;
     }
+    const bottom = window.innerHeight - 8;
     let n = 0, first = 0;
     for (const s of root.querySelectorAll('sup.vn')) {
       const v = Number(s.dataset.v) || 0;
@@ -3271,7 +3272,16 @@
       if (!first) first = v;
       if (s.getBoundingClientRect().top <= y) n = v; else break;
     }
-    return n || first;
+    n = n || first;
+    /* 방금 골라 온 절(목차·관주 등)이 아직 화면에 보이면 그 절을 «보고 있는 절»로 */
+    if (S.curVerse && S.curVerse !== n) {
+      const el = root.querySelector('sup.vn[data-v="' + S.curVerse + '"]');
+      if (el) {
+        const r = el.getBoundingClientRect();
+        if (r.top >= y - 6 && r.top <= bottom) n = S.curVerse;
+      }
+    }
+    return n;
   }
 
   /* 상단 책 제목 — 책 · 장 · 절 3단 */
