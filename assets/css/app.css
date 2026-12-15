@@ -926,6 +926,15 @@ html[data-divine-font="serif"] .c-spirit{font-family:var(--fam);font-weight:var(
 .c-force-gothic{font-family:var(--fam-name,var(--fam))!important}
 .c-force-serif{font-family:var(--fam)!important;font-weight:var(--fw,450)!important;letter-spacing:0!important}
 .c-force-gothic.c-speech{font-family:var(--fam-name,var(--fam))!important;font-weight:var(--fw-emph,600);letter-spacing:0}
+/* v1.11.35 — 보라 명조(하나님 말씀·호칭 '명조')의 굵기를 한 벌로 맞춥니다 (탈님 12-16 요청).
+   「내가 수정하는 보라 명조랑 네가 작업한 보라 명조 굵기가 달라」 — 원인은 대화 블록이었습니다.
+   .dq(대화)는 410, .dq2(겹인용)는 380 으로 줄 굵기를 낮추는데, 그 안에 사용자가 고른 '명조'
+   (.c-force-serif)는 !important 450 이라 같은 줄 안에서 보라 글자만 더 굵게 떠 보였습니다.
+   이제 대화·겹인용 안의 보라 명조는 «그 줄의 굵기»를 그대로 따르고, 본문에서는 지금처럼 450 입니다.
+   하나님 말씀 블록(.dq.dw·.dq2.dw)의 보라 명조도 같은 값을 씁니다. */
+.dq .c-force-serif{font-weight:var(--fw-dq,410)!important}
+.dq.inl .c-force-serif{font-weight:inherit!important}
+.dq2 .c-force-serif{font-weight:var(--fw-soft,380)!important}
 html[data-nameemph="0"] .c-force-gothic{font-weight:var(--fw,450)}
 /* 색·고딕 해제 — 잘못 칠해진 자리를 보통 글씨로 되돌립니다. 부모 대화 블록
    (.dq.dw·.dq.jw·.dq.aw·.dq.sq)이 물려주는 색까지 걷어 내야 하므로 자기 색을 갖습니다 (v1.11.17) */

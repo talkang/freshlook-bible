@@ -382,7 +382,10 @@ html[data-divine-font="serif"] .fl-page .c-spirit{font-family:var(--fam);font-we
 .fl-page .c-angel.c-speech{font-family:var(--fam);font-weight:inherit;letter-spacing:inherit}
 /* 사용자가 고른 글꼴 (v1.11.23) — 인쇄도 화면과 같습니다 */
 .fl-page .c-force-gothic{font-family:var(--fam-name,var(--fam))!important}
-.fl-page .c-force-serif{font-family:var(--fam)!important;font-weight:var(--fw,450)!important;letter-spacing:0!important}
+.fl-page .c-force-serif{font-family:var(--fam)!important;font-weight:var(--print-w,400)!important;letter-spacing:0!important}
+/* v1.11.35 — 인쇄도 화면과 같은 결로 «한 줄 한 굵기» (탈님 12-16 요청).
+   화면에서 대화·겹인용 안의 보라 명조가 그 줄 굵기를 따르듯, 인쇄는 본문 굵기(--print-w, 기본 400)를
+   따릅니다 — 지금까지 450 이라 인쇄 본문(400)에서 보라·지명 글자만 도톨하게 떠 보였습니다. */
 html[data-nameemph="0"] .fl-page .c-name,
 html[data-nameemph="0"] .fl-page .c-place,
 html[data-nameemph="0"] .fl-page .c-angel,

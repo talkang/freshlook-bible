@@ -187,6 +187,31 @@
   const BEGAT_EN = /^(.*?)\s+((?:begat|begot|fathered|(?:was\s+)?the\s+father\s+of))\s+(\S.*)$/i;
   const LABEL_END = /(?:아들들은|아들들인|아들들이|아들인|아들은|자손들은|자손은|자손들이|딸들은|딸은|가족들은|가족은|종족들은|종족은|족장들은|족장은|형제들은|형제는|사람들은|사람들인|명단은)$/;
 
+  /* ---------- v1.11.35 — 탈님이 12-16에 짚어 준 창 36장 족장 명단 줄 나눔 ----------
+     「…의 자손으로는 / 데만 족장,」처럼 머리말과 명단을 한 줄에 붙이지 않고,
+     「아말렉 족장이니 / 이들은 …」처럼 명단이 끝난 자리에서 줄을 바꿉니다.
+     값이 '^'로 시작하면 그 낱말 «앞»에서, 아니면 낱말 «뒤»에서 줄을 나눕니다. */
+  const LINE_X = {
+    '01|22|20': ['이르기를', '^하였더라'],   // 족보 명단 안의 대화 (창 22:20~24 list)
+    '01|36|15': ['자손으로는'],
+    '01|36|16': ['^이들은'],
+    '01|36|17': ['자손으로는', '^이들은'],
+    '01|36|18': ['아들들은', '^이들은'],
+    '01|36|29': ['족장들은'],
+    '01|36|30': ['^이들은'],
+    '01|36|40': ['나누면 이러하니'],
+    '01|36|43': ['^이들은']
+  };
+
+  /* ---------- v1.11.35 — 수가 줄 가운데 오는 합계 줄 (창 46:26·27) ----------
+     「… 며느리들 외에 육십육 명이니 이는 다 …」처럼 수가 줄 끝이 아닌 자리에서도
+     다른 합계 줄(46:15·18·22·25)과 같이 수를 오른쪽 칸으로 뺍니다.
+     칸 뒤에 남는 문장은 다음 줄로 내립니다. */
+  const MID_COUNT = {
+    '01|46|26': /^(.*\S)\s+((?:[가-힣\d]{1,8}\s+)?[가-힣\d]{1,8}\s?명(?:이니|이며|이라|이요|이다))\s+(\S.*)$/,
+    '01|46|27': /^(.*\S)\s+((?:[가-힣\d]{1,8}\s+)?[가-힣\d]{1,8}\s?명(?:이니|이며|이라|이요|이다))\s+(\S.*)$/
+  };
+
   const ROLES = {
     a: ['lead', 'age', 'rest'],
     v: ['lead', 'verb'],
@@ -477,7 +502,7 @@
     return { head: head, rest: rest };
   }
 
-  function split(text, mode) {
+  function split(text, mode, key) {
     if (mode === 'block') {
       const hs = headSplit(text);
       const lines = hs ? [{ t: hs.head, lv: 0 }, { t: hs.rest, lv: 0 }]
@@ -485,7 +510,33 @@
       for (const s of lines) s.fs = fieldsOf(s.t, mode) || undefined;
       return lines;
     }
+    // v1.11.35 — 수가 줄 가운데 오는 합계 줄: 수를 오른쪽 칸으로 빼고 뒷문장은 다음 줄로
+    const mc = (mode === 'list' && key) ? MID_COUNT[key] : null;
+    if (mc) {
+      const mm = mc.exec(text);
+      if (mm) {
+        const l1 = { t: mm[1], lv: 0, fs: [{ t: mm[1], r: 'lead' }, { t: mm[2], r: 'count' }] };
+        const l2 = { t: cleanSeg(mm[3]), lv: 1 };
+        if (l1.t && l2.t) {
+          l2.fs = fieldsOf(l2.t, mode) || undefined;
+          return [l1, l2];
+        }
+      }
+    }
     const cuts = cutsFor(text, mode);
+    /* v1.11.35 — 탈님이 짚어 준 자리(창 36장 족장 명단)에서 줄을 하나 더 나뉩니다 */
+    const ex = (mode === 'list' && key) ? LINE_X[key] : null;
+    if (ex) {
+      const mq = mask(text);
+      for (const w of ex) {
+        const before = w.charAt(0) === '^';
+        const word = before ? w.slice(1) : w;
+        const k = mq.indexOf(word);
+        if (k < 0) continue;
+        cuts.push([before ? k : skipTail(mq, k + word.length), 1]);
+      }
+      cuts.sort((a, b) => a[0] - b[0]);
+    }
     const parts = [];
     let last = 0, lv = 0;
     for (const p of cuts) {
@@ -530,9 +581,11 @@
      @param items [{n, t}]  (한 블록 안의 절들, 화면에 보이는 순서)
      @return {plain: [item], units: [{lines: [{n, t, lv}]}]}
        plain — 족보 표 앞뒤의 보통 문단(창 5:1-2 같은 머리말) */
-  function plan(items, cfg) {
+  function plan(items, cfg, bookId, chap) {
     const out = { plain: [], units: [], mode: cfg ? cfg.m : null };
     if (!items || !items.length || !cfg) return out;
+    const chNo = chap || cfg.c;
+    const keyOf = (n) => String(bookId == null ? '01' : bookId).padStart(2, '0') + '|' + Number(chNo) + '|' + Number(n);
 
     if (cfg.m === 'block') {
       const starts = cfg.starts || null;
@@ -545,7 +598,7 @@
         const it = items[i];
         if (!cur || isStart(it)) { cur = { lines: [] }; out.units.push(cur); }
         /* 한 절이 머리말 + 출생 문장으로 되어 있으면 두 줄로 (v1.11.18) */
-        const segs = split(it.t, 'block');
+        const segs = split(it.t, 'block', keyOf(it.n));
         for (const s of segs) {
           cur.lines.push({ n: it.n, t: s.t, lv: cur.lines.length ? 1 : 0, fs: s.fs });
         }
@@ -558,7 +611,7 @@
         out.units.push({ plain: true, lines: [{ n: it.n, t: it.t, lv: 0 }] });
         continue;
       }
-      const segs = split(it.t, cfg.m);
+      const segs = split(it.t, cfg.m, keyOf(it.n));
       if (!segs.length) continue;
       if (cfg.m === 'gen') {
         // 한 세대 = 한 줄 = 한 묶음 (줄무늬가 한 줄씩 번갈아 듭니다)
