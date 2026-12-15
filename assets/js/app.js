@@ -1090,6 +1090,7 @@
     const bnEnEl = $('#topBookEn');
     if (bnEnEl) { bnEnEl.textContent = bnEn; bnEnEl.hidden = !bnEn; }
     $('#topChap').textContent = chap;
+    qfRecentPush(bookId, chap);      // 찾기 창의 「최근 본 장」 알약 단추 (v1.11.32)
 
     const chObj = book.ch[chap - 1];
     await loadXref(bookId);
@@ -3253,6 +3254,346 @@
     refineTocVerses();
   }
 
+  /* =========================================================
+     성경 찾기 — 초성·약어·숫자 원스톱 빠른 찾기 (v1.11.32)
+     · 「ㅇㄷㅅ」 → 역대상, 「ㅅ」 → 사사기·사무엘상…. 초성만으로 66권이 좁혀집니다.
+     · 「창」·「삼상」·「계」 같은 약어와 영어 책 이름도 같이 맞춥니다.
+     · 「ㅇㄷㅅ 11 5」·「창 3:16」·「시 23」처럼 장·절을 이어 적으면 곧장 그 자리로 갑니다.
+     · 책이 하나로 좁혀지면 키패드가 숫자로 저절로 바뀝니다.
+     ========================================================= */
+  const LS_RECENT = 'fl.recent.v1';     // 최근 본 장 [{b,c}] — 찾기 창의 알약 단추
+  const LS_QPAD = 'fl.qfpad.v1';        // 키패드를 펴 둔 채 열지(1) 접어 둘지(0)
+  const QF_CHO19 = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';   // 초성 19자 (낱자 분해용)
+  const QF_CHO_KEY = 'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ';            // 키패드에 세울 14자
+  /* 책 메타의 약자와 다른, 흔히 쓰는 별칭 */
+  const QF_ALIAS = {
+    '고전': '46', '고후': '47', '살전': '52', '살후': '53', '딤전': '54', '딤후': '55',
+    '벧전': '60', '벧후': '61', '요일': '62', '요이': '63', '요삼': '64',
+    '요한1': '62', '요한2': '63', '요한3': '64', '요한1서': '62', '요한2서': '63', '요한3서': '64',
+    '애가': '25', '예레애가': '25', '예레미야애가': '25', '아가서': '22', '시편': '19',
+    '전도': '21', '잠언서': '20', '사도': '44', '행전': '44', '롬서': '45',
+    '고린도': '46', '히브리': '58', '야고보': '59', '유다': '65',
+    '계시록': '66', '요한계': '66', '묵시록': '66', '계시': '66'
+  };
+
+  /* 한글 낱말의 초성만 남깁니다 — 「역대상」 → 「ㅇㄷㅅ」 */
+  function qfChosung(s) {
+    let out = '';
+    for (const ch of String(s == null ? '' : s)) {
+      const c = ch.charCodeAt(0);
+      if (c >= 0xAC00 && c <= 0xD7A3) out += QF_CHO19.charAt(Math.floor((c - 0xAC00) / 588));
+      else if (c >= 0x3131 && c <= 0x314E) out += ch;       // 이미 낱자로 적힌 초성
+      else if (c >= 0x314F && c <= 0x3163) continue;        // 모음은 버립니다
+      else if (/[0-9a-zA-Z]/.test(ch)) out += ch.toLowerCase();
+    }
+    return out;
+  }
+
+  /* 책 목록 색인 — 초성·약어·영어 이름을 미리 만들어 둡니다 (한 번만) */
+  let QF_INDEX = null;
+  function qfIndex() {
+    if (QF_INDEX) return QF_INDEX;
+    const meta = (window.FLTocMeta && window.FLTocMeta.books) || [];
+    const src = meta.length ? meta : ((S.index && S.index.books) || []);
+    QF_INDEX = src.map(b => {
+      const name = String(b.name || '');
+      const abbr = String(b.abbr || '');
+      return {
+        id: b.id, name: name, abbr: abbr, nc: b.nc || 0,
+        nname: name.replace(/\s+/g, ''), low: name.toLowerCase(),
+        cho: qfChosung(name), acho: qfChosung(abbr),
+        nen: String(b.en || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+      };
+    });
+    return QF_INDEX;
+  }
+
+  /* 한 줄 입력을 책 / 장 / 절로 풀어 놓습니다 — 「ㅇㄷㅅ 11 5」·「창 3:16」·「시 23」 */
+  function qfParse(raw) {
+    const s = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+    const out = { book: s, ch: 0, vs: 0 };
+    if (!s) { out.book = ''; return out; }
+    let m = s.match(/^(.*?)\s*(\d{1,3})\s*[:：]\s*(\d{1,3})$/);
+    if (m && m[1]) { out.book = m[1].trim(); out.ch = +m[2]; out.vs = +m[3]; return out; }
+    m = s.match(/^(.*[^\d\s])\s+(\d{1,3})\s+(\d{1,3})$/);
+    if (m) { out.book = m[1].trim(); out.ch = +m[2]; out.vs = +m[3]; return out; }
+    m = s.match(/^(.*[^\d\s])\s*(\d{1,3})$/);
+    if (m) { out.book = m[1].trim(); out.ch = +m[2]; return out; }
+    return out;
+  }
+
+  /* 적은 글에 맞는 책들을 «맞는 순서»로 — 같은 점수면 성경 순서 */
+  function qfMatch(text) {
+    const q = String(text == null ? '' : text).replace(/\s+/g, '');
+    if (!q) return [];
+    const lower = q.toLowerCase();
+    const choOnly = /^[ㄱ-ㅎ]+$/.test(q);
+    const aliasId = QF_ALIAS[q] || '';
+    const hits = [];
+    for (const b of qfIndex()) {
+      let s = 99;
+      if (choOnly) {
+        if (b.cho && b.cho === q) s = 0;
+        else if (b.acho && b.acho === q) s = 0;
+        else if (b.cho && b.cho.indexOf(q) === 0) s = 1;
+        else if (b.acho && b.acho.indexOf(q) === 0) s = 1;
+      } else if (b.nname === q || b.abbr === q || b.low === lower) s = 0;
+      else if (b.nen && b.nen === lower) s = 0;
+      else if (b.nname.indexOf(q) === 0 || (b.abbr && b.abbr.indexOf(q) === 0)) s = 1;
+      else if (b.nen && b.nen.indexOf(lower) === 0) s = 2;
+      else if (b.nname.indexOf(q) > 0) s = 3;
+      if (s === 99 && aliasId && aliasId === b.id) s = 0;
+      if (s < 99) hits.push({ id: b.id, s: s });
+    }
+    hits.sort((a, b) => a.s - b.s || a.id.localeCompare(b.id));
+    return hits.map(h => h.id);
+  }
+
+  function qfMeta(id) {
+    if (window.FLToc3 && FLToc3.meta) return FLToc3.meta(id);
+    return qfIndex().find(b => b.id === id) || null;
+  }
+  function qfName(id) {
+    const m = qfMeta(id);
+    return (m && m.name) || String(id || '');
+  }
+
+  /* ---------- 최근 본 장 (알약 단추) ---------- */
+  function qfRecent() {
+    let arr = null;
+    try { arr = JSON.parse(localStorage.getItem(LS_RECENT) || '[]'); } catch (e) { arr = null; }
+    return Array.isArray(arr) ? arr.filter(x => x && x.b && +x.c > 0) : [];
+  }
+  function qfRecentPush(bookId, chap) {
+    if (!bookId || !chap) return;
+    const arr = qfRecent().filter(x => !(x.b === bookId && +x.c === +chap));
+    arr.unshift({ b: bookId, c: +chap });
+    try { localStorage.setItem(LS_RECENT, JSON.stringify(arr.slice(0, 8))); } catch (e) {}
+  }
+  function qfRenderChips() {
+    const box = $('#qfChips');
+    if (!box) return;
+    const list = qfRecent()
+      .filter(x => !(x.b === S.bookId && +x.c === +S.chap))     // 지금 보는 장은 뺍니다
+      .slice(0, 3);
+    if (!list.length) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = list.map(x =>
+      '<button type="button" class="qfchip" data-b="' + x.b + '" data-c="' + x.c + '">' +
+      esc(qfName(x.b)) + ' <span class="c">' + (+x.c) + '장</span></button>').join('');
+    $$('#qfChips .qfchip').forEach(btn => {
+      btn.onclick = () => {
+        const b = btn.dataset.b, c = +btn.dataset.c;
+        closeSheetsThen(() => go(b, c));
+      };
+    });
+  }
+
+  /* ---------- 키패드 · 입력 ---------- */
+  let qfPad = 'cho';        // 지금 키패드 종류 — 'cho' | 'num'
+  let qfPadAuto = false;    // 책이 하나로 좁혀져 저절로 숫자로 바뀐 상태
+  let qfManual = '';        // 사용자가 직접 고른 키패드 (자동 전환을 막습니다)
+
+  function qfPadPref() {
+    try { return localStorage.getItem(LS_QPAD) === '0' ? false : true; } catch (e) { return true; }
+  }
+  function qfPadType(mode, auto) {
+    qfPad = mode === 'num' ? 'num' : 'cho';
+    qfPadAuto = !!auto;
+    const cho = $('#qfCho'), num = $('#qfNum');
+    if (cho) cho.hidden = qfPad !== 'cho';
+    if (num) num.hidden = qfPad !== 'num';
+    $$('#qfMode button').forEach(b => b.classList.toggle('on', b.dataset.pad === qfPad));
+  }
+  function qfPadOpen(on, save) {
+    const k = $('#qfKeys'), menu = $('#sheet-menu'), tg = $('#qfPadBtn');
+    if (k) k.hidden = !on;
+    if (menu) menu.classList.toggle('kpad', !!on);
+    if (tg) {
+      tg.setAttribute('aria-pressed', String(!!on));
+      tg.setAttribute('aria-label', on ? '초성·숫자 키패드 접기' : '초성·숫자 키패드 펼치기');
+    }
+    if (save) { try { localStorage.setItem(LS_QPAD, on ? '1' : '0'); } catch (e) {} }
+  }
+  function qfHint(text, cls) {
+    const el = $('#qfHint');
+    if (!el) return;
+    el.textContent = text || '';
+    el.classList.toggle('on', cls === 'on');
+    el.classList.toggle('no', cls === 'no');
+  }
+  function qfHintDefault() {
+    qfHint('예: ㅇㄷㅅ 11:5 · 창 3:16 · 시 23');
+  }
+
+  /* 지금 읽는 책의 장 수 — 숫자 키가 장을 넘어서면 절 칸으로 넘기기 위해 */
+  function qfChapMax(bookId) {
+    const m = qfMeta(bookId);
+    return (m && m.nc) || 150;
+  }
+
+  function qfInputNow() {
+    const inp = $('#qfInput');
+    return inp ? inp.value : '';
+  }
+  function qfSetInput(v) {
+    const inp = $('#qfInput');
+    if (inp) inp.value = v;
+  }
+
+  /* 입력이 바뀔 때마다 — 책 목록을 좁히고 첫 책을 골라 장 칸을 채웁니다 */
+  function qfUpdate() {
+    if (!S.toc3 || !S.toc3.filter) return;
+    const p = qfParse(qfInputNow());
+    const menu = $('#sheet-menu');
+    if (!p.book) {
+      S.toc3.filter(null);
+      if (menu) menu.classList.remove('qf-on');
+      qfManual = '';
+      qfHintDefault();
+      return;
+    }
+    const ids = qfMatch(p.book);
+    S.toc3.filter(ids);
+    if (menu) menu.classList.add('qf-on');
+    if (!ids.length) {
+      qfHint('‘' + p.book + '’에 맞는 책이 없습니다 — ㅇㄷㅅ·창·시처럼 적어 보세요', 'no');
+      if (qfPadAuto) qfPadType('cho', false);
+      return;
+    }
+    const bid = ids[0];
+    const nc = qfChapMax(bid);
+    const ch = p.ch ? Math.max(1, Math.min(p.ch, nc)) : 0;
+    S.toc3.reset({ pick: bid, chap: ch || undefined });
+    const verse = p.vs ? Math.max(1, Math.min(p.vs, 200)) : 0;
+    if (ids.length === 1) {
+      qfHint(qfName(bid) + (ch ? ' ' + ch + '장' : '') + (verse ? ' ' + verse + '절' : '') + ' — 이동을 누르세요', 'on');
+    } else {
+      const head = ids.slice(0, 3).map(qfName).join('·');
+      qfHint(head + (ids.length > 3 ? ' 외 ' + (ids.length - 3) + '권' : '') + (ch ? ' — 첫 책 ' + ch + '장' : ''));
+    }
+    /* 키패드를 숫자로 바꿀 때 — 책이 하나뿐이거나, 적은 초성·약어가 첫 책 이름을 «끝까지»
+       가리킬 때(「ㅇㄷㅅ」→역대상, 「삼상」)입니다. 「ㅅ」처럼 아직 더 적을 수 있는 동안은
+       초성 자판을 그대로 둡니다. */
+    const bi = qfIndex().find(x => x.id === bid) || {};
+    const typed = p.book.replace(/\s+/g, '');
+    const done = ids.length === 1 || (!!bi.cho && bi.cho === typed) || (!!bi.abbr && bi.abbr === typed);
+    if (done && qfPad !== 'num' && qfManual !== 'cho') qfPadType('num', true);
+    else if (!done && qfPadAuto) qfPadType('cho', false);
+  }
+
+  /* 곧장 그 책·장·절로 — 창을 닫고 본문으로 */
+  function qfJump() {
+    if (!S.toc3 || !S.toc3.filter) return;
+    const p = qfParse(qfInputNow());
+    const ids = p.book ? qfMatch(p.book) : [];
+    let bid = ids.length ? ids[0] : '';
+    if (!bid && !p.book) bid = (S.toc3.state && S.toc3.state.pick) || S.bookId;
+    if (!bid) {
+      toast('책을 찾지 못했습니다 — ㅇㄷㅅ·창·시처럼 적어 보세요');
+      return;
+    }
+    const nc = qfChapMax(bid);
+    let ch = p.ch;
+    if (!ch) ch = (S.toc3.state && S.toc3.state.pick === bid) ? (S.toc3.state.chap || 1) : 1;
+    ch = Math.max(1, Math.min(ch, nc));
+    const vs = p.vs ? Math.max(1, Math.min(p.vs, 200)) : 0;
+    closeSheetsThen(() => go(bid, ch, vs ? { verse: vs } : undefined));
+  }
+
+  /* 키패드 한 글자 — 숫자는 장 수를 넘어서면 절 칸으로 넘깁니다 (「ㅇㄷㅅ 11」+「5」= 「ㅇㄷㅅ 11 5」) */
+  function qfKeyText(t) {
+    const v = qfInputNow();
+    qfSetInput(v + t);
+    qfUpdate();
+  }
+  function qfKeyDigit(d) {
+    const v = qfInputNow();
+    /* 글자(초성·약어) 뒤에 처음 누르는 숫자는 한 칸 띄웁니다 — 「ㅇㄷㅅ」+「1」= 「ㅇㄷㅅ 1」 */
+    if (v && !/[0-9]$/.test(v)) {
+      qfSetInput(v + ' ' + d);
+      qfUpdate();
+      return;
+    }
+    const before = qfParse(v);
+    let bid = before.book ? (qfMatch(before.book)[0] || '') : '';
+    if (!bid && S.toc3 && S.toc3.state) bid = S.toc3.state.pick || '';
+    const nc = bid ? qfChapMax(bid) : 150;
+    const joined = qfParse(v + d);
+    if (before.ch && !before.vs && joined.vs === 0 && joined.ch > nc) {
+      qfSetInput(v + ' ' + d);       // 장이 넘쳤습니다 — 절 번호로 넘깁니다
+    } else {
+      qfSetInput(v + d);
+    }
+    qfUpdate();
+  }
+  function qfKeyColon() {
+    const v = qfInputNow();
+    if (!/[0-9]$/.test(v)) return;               // 콜론은 장 숫자 뒤에만 붙습니다
+    qfSetInput(v + ':');
+    qfUpdate();
+  }
+  function qfKeyDel() {
+    const v = qfInputNow();
+    if (!v) return;
+    qfSetInput(v.slice(0, -1).replace(/\s+$/, ''));
+    qfUpdate();
+  }
+
+  /* 찾기 창을 열 때·탭을 바꿀 때 — 입력과 좁히기를 처음으로 */
+  function qfHardReset() {
+    qfSetInput('');
+    qfManual = '';
+    if (S.toc3 && S.toc3.filter) S.toc3.filter(null);
+    const menu = $('#sheet-menu');
+    if (menu) menu.classList.remove('qf-on');
+    qfHintDefault();
+    qfRenderChips();
+    qfPadType('cho', false);
+    qfPadOpen(qfPadPref(), false);
+  }
+
+  function qfBind() {
+    const inp = $('#qfInput');
+    if (!inp) return;
+    const cho = $('#qfCho'), num = $('#qfNum');
+    if (cho) cho.innerHTML = QF_CHO_KEY.split('').map(k =>
+      '<button type="button" data-k="' + k + '">' + k + '</button>').join('');
+    if (num) num.innerHTML = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', ':', '이동'].map(k =>
+      '<button type="button" data-k="' + k + '"' + (k === '이동' ? ' class="go"' : '') + '>' + k + '</button>').join('');
+
+    inp.addEventListener('input', qfUpdate);
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); qfJump(); }
+    });
+    const keys = $('#qfKeys');
+    if (keys) keys.addEventListener('click', (e) => {
+      const b = e.target.closest ? e.target.closest('[data-k]') : null;
+      if (!b) return;
+      const k = b.dataset.k;
+      if (k === '이동') { qfJump(); return; }
+      if (k === ':') { qfKeyColon(); return; }
+      if (/^[0-9]$/.test(k)) { qfKeyDigit(k); return; }
+      qfKeyText(k);
+    });
+    const del = $('#qfDel');
+    if (del) del.onclick = qfKeyDel;
+    const tg = $('#qfPadBtn');
+    if (tg) tg.onclick = () => qfPadOpen($('#qfKeys').hidden, true);
+    $$('#qfMode button').forEach(b => b.onclick = () => {
+      qfManual = b.dataset.pad;
+      qfPadType(b.dataset.pad, false);
+    });
+    const goBtn = $('#qfGo');
+    if (goBtn) goBtn.onclick = qfJump;
+    const close = $('#menu-close');
+    if (close) close.onclick = () => closeSheets();
+    qfPadType('cho', false);
+    qfPadOpen(qfPadPref(), false);
+    qfHintDefault();
+    qfRenderChips();
+  }
+
   /* ---------------- 토라포션 탭 ---------------- */
   function hideTorahPanel() {
     const p = $('#torahPanel');
@@ -4222,16 +4563,20 @@
     }
     setTimeout(() => $('#splash').classList.add('off'), 260);
 
+    qfBind();          // 성경 찾기 — 초성·숫자 빠른 찾기 (v1.11.32)
+
     // 이벤트
     $('#btn-menu2').onclick = () => {
       $$('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.testament === 'ot'));
       hideTorahPanel();
+      qfHardReset();                 // 빠른 찾기는 늘 깨끗한 상태로 (v1.11.32)
       renderBookGrid('ot'); openSheet('sheet-menu');
     };
     $('#veil').onclick = closeSheets;
     $$('.tabs button').forEach(b => {
       b.onclick = () => {
         $$('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+        qfHardReset();               // 탭을 바꾸면 좁혀 둔 목록과 입력을 되돌립니다
         if (b.dataset.testament === 'tp') { showTorahPanel(); return; }
         if (b.dataset.testament === 'ap') { showAppendixPanel(); return; }
         hideTorahPanel();
@@ -4695,6 +5040,19 @@
       raw: rawFsNow,
       wide: isWideFs,
       max: () => pinchMaxRaw()
+    },
+    /* 성경 찾기 빠른 찾기 — 검증용 (v1.11.32) */
+    qf: {
+      parse: qfParse,
+      match: qfMatch,
+      update: qfUpdate,
+      jump: qfJump,
+      reset: qfHardReset,
+      input: qfInputNow,
+      setInput: (v) => { qfSetInput(v); qfUpdate(); },
+      key: (k) => (/^[0-9]$/.test(k) ? qfKeyDigit(k) : (k === ':' ? qfKeyColon() : (k === '⌫' ? qfKeyDel() : qfKeyText(k)))),
+      pad: () => ({ type: qfPad, auto: qfPadAuto, open: !$('#qfKeys') ? false : !$('#qfKeys').hidden }),
+      chips: () => qfRecent()
     }
   };
 

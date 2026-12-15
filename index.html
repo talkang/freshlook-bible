@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=5">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark light">
-<meta name="app-version" content="1.11.29">
+<meta name="app-version" content="1.11.32">
 <meta name="description" content="레마 바이블 — 대화·시·편지 조판과 8색 코드, 다크/화이트로 읽는 표준새번역 성경 앱(PWA).">
 <script>
 /* 저장된 테마·글꼴을 첫 화면 전에 적용합니다 (저장소가 막히면 무시하고 기본값) */
@@ -72,7 +72,33 @@
 <!-- 목차 -->
 <section class="sheet" id="sheet-menu">
   <div class="grab"></div>
-  <h2>성경 찾기 <span class="sub" id="menuSub">구약 39권 · 신약 27권</span></h2>
+  <h2>
+    <span class="h2tx">성경 찾기 <span class="sub" id="menuSub">구약 39권 · 신약 27권</span></span>
+    <button type="button" class="sheet-x" id="menu-close" aria-label="성경 찾기 닫기">✕</button>
+  </h2>
+  <!-- v1.11.32 — 초성·약어·숫자 원스톱 빠른 찾기 (ㅇㄷㅅ 11 5 / 창 3:16 / 시 23) -->
+  <div class="qfind" id="qfind">
+    <div class="qfbar">
+      <input id="qfInput" class="qfinput" type="text" placeholder="ㅇㄷㅅ · 창 3:16 · 시 23"
+             autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"
+             aria-label="책·장·절 빠른 찾기">
+      <button type="button" class="qfk-tg" id="qfPadBtn" aria-pressed="true" aria-label="초성·숫자 키패드 접기">ㄱㄴㄷ</button>
+      <button type="button" class="qfgo" id="qfGo">이동</button>
+    </div>
+    <div class="qfhint" id="qfHint"></div>
+    <div class="qfk" id="qfKeys">
+      <div class="qfk-top">
+        <div class="qfk-seg" id="qfMode" role="group" aria-label="키패드 종류">
+          <button type="button" data-pad="cho" class="on">초성</button>
+          <button type="button" data-pad="num">숫자</button>
+        </div>
+        <button type="button" class="qfk-del" id="qfDel" aria-label="한 글자 지우기">⌫</button>
+      </div>
+      <div class="qfk-grid cho" id="qfCho"></div>
+      <div class="qfk-grid num" id="qfNum" hidden></div>
+    </div>
+  </div>
+  <div class="qfchips" id="qfChips" hidden></div>
   <div class="tabs">
     <button class="on" data-testament="ot">구약</button>
     <button data-testament="nt">신약</button>
@@ -256,7 +282,7 @@
   </div>
   <div class="row">
     <div class="lab">정보</div>
-    <div class="hint" id="appInfoLine" style="text-align:right">불러온 본문의 저작권은 해당 권리자에게 있습니다<br>레마 바이블 · PWA v1.11.31</div>
+    <div class="hint" id="appInfoLine" style="text-align:right">불러온 본문의 저작권은 해당 권리자에게 있습니다<br>레마 바이블 · PWA v1.11.32</div>
   </div>
   <input type="file" id="file-input" accept=".txt,text/plain" hidden>
 </section>

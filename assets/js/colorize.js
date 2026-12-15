@@ -1555,6 +1555,15 @@
     return out;
   }
 
+  /* 낱말 뒤에 붙은 복수 접사 「들」까지 같은 색으로 칠합니다 (v1.11.32)
+     창 4:23 「아내들에게」에서 「아내」만 칠하고 「들」을 떼어 놓으면 한 낱말이 두 색으로
+     갈라집니다(화면에는 「아내」가 기본 글씨, 「들」만 하늘색). 「들」 뒤에 조사가 이어질 때만
+     붙입니다 — 「아내들에게」·「아내들은」은 붙이고, 「아들」+「들어라」처럼 다른 낱말은 그대로 둡니다. */
+  const DUL_TAIL = /^들[에게은는이가을를의과와도만께로서]$/;
+  function wordEnd(raw, e) {
+    return (raw.charAt(e) === '들' && DUL_TAIL.test(raw.slice(e, e + 2))) ? e + 1 : e;
+  }
+
   /* 절 하나(토막 하나)의 사용자 낱말·구절을 칩니다.
      counts — 「이 단어만」(v1.11.24)을 셀 때 쓰는, 같은 절의 앞선 토막이 이미 센 수.
        말씀 블록이 여러 토막(.dq·서사)으로 갈려도 «절 안에서 몇 번째»가 이어지도록
@@ -1620,7 +1629,7 @@
       if (w === undefined) continue;
       const ent = entAt(w);
       if (!ent || !ent.cls) continue;
-      const s = mu.index, e = s + w.length;
+      const s = mu.index, e = wordEnd(raw, s + w.length);
       if (s === e) continue;
       const cls0 = markCls(w, ent.cls, ent.f);
       if (!overlaps(marks, s, e)) { marks.push({ s: s, e: e, cls: cls0 }); continue; }
@@ -1647,7 +1656,7 @@
           const num = k + (base ? (base[w] || 0) : 0);
           const hit = sel.occ[w].filter(x => x.o === num)[0];
           if (!hit || !hit.cls) continue;
-          const s = arr[k], e = s + w.length;
+          const s = arr[k], e = wordEnd(raw, s + w.length);
           if (s >= raw.length) continue;
           let taken = false;
           for (let i = 0; i < keepN; i++) {
@@ -1681,13 +1690,17 @@
         re.lastIndex = m.s;
         let mm;
         while ((mm = re.exec(raw))) {
-          const s = mm.index, e = s + w.length;
+          const s = mm.index, e = wordEnd(raw, s + w.length);
           if (s >= m.e) break;
           if (e > m.e) continue;                       // 자리 밖으로 걸치면 보지 않습니다
           const ent3 = entAt(w);
           if (!ent3 || !ent3.cls) continue;
           const cls = markCls(w, ent3.cls, ent3.f);
           if (cls === m.cls) continue;
+          /* v1.11.32 — 색 «해제» 규칙은 이미 색이 붙은 낱말을 쪼개지 않습니다.
+             창 4:23 「아내들에게」에서 기본 사전의 성경 전체 「아내」→plain 이 화자·청자 규칙이
+             칠한 「아내들」 안을 갈라 「들」만 하늘색으로 남기던 자리입니다. */
+          if (cls === '__plain') continue;
           if (overlapsExcept(marks, s, e, m)) continue;   // 지금 갈라 넣을 넓은 표시 자신은 빼고
           if (inner.some(x => s < x.e && e > x.s)) continue;
           inner.push({ s: s, e: e, cls: cls, box: m });

@@ -1351,6 +1351,123 @@ html[data-nameemph="0"] .dv-prev .c-place{font-weight:var(--fw,450)}
 }
 .sheet-x:active{background:var(--press)}
 
+/* ---------- 성경 찾기 — 바닥 시트가 아니라 화면 가운데 «좁은 카드» (v1.11.32) ----------
+   예전에는 폰에서 가로 100%, 태블릿에서도 620px 로 넓어 바닥에서 올라오며 본문을 크게 가렸습니다.
+   이제 읽기 설정처럼 화면 가운데 뜨는 카드로 두되, 3열 목차(책 | 장 | 절)가 한눈에 읽히는
+   폭(min(90vw,410px))으로 좁혀 양옆에 본문이 살짝 비칩니다. */
+#sheet-menu{
+  left:50%;right:auto;top:50%;bottom:auto;
+  width:min(90vw,410px);max-width:min(90vw,410px);
+  max-height:min(84dvh,720px);
+  border:1px solid var(--line);border-top:1px solid var(--line);border-radius:18px;
+  padding:14px 14px calc(16px + env(safe-area-inset-bottom));
+  transform:translate(-50%,-50%) scale(.965);
+  opacity:0;pointer-events:none;
+  transition:transform .22s cubic-bezier(.22,.9,.25,1), opacity .18s ease;
+}
+#sheet-menu.on{transform:translate(-50%,-50%) scale(1);opacity:1;pointer-events:auto;box-shadow:var(--sheet-shadow-lg)}
+#sheet-menu .grab{display:none}
+#sheet-menu h2{margin:0 0 10px}
+#sheet-menu h2 .h2tx{display:flex;align-items:baseline;gap:8px;min-width:0}
+#sheet-menu .sback{top:-14px;margin:0 0 4px;padding:2px 0 5px}
+
+/* 3열 목차 높이 — 카드 안에 키패드가 펼쳐지면 목차가 그만큼 줄어 함께 보입니다 */
+#sheet-menu .toc3{height:min(54dvh,470px)}
+#sheet-menu.kpad .toc3{height:min(38dvh,340px)}
+@media (max-width:400px){
+  #sheet-menu .toc3{height:min(50dvh,420px)}
+  #sheet-menu.kpad .toc3{height:min(36dvh,320px)}
+}
+/* 낮은 화면(작은 폰) — 카드가 화면을 넘지 않게 목차를 먼저 줄입니다 */
+@media (max-height:700px){
+  #sheet-menu .toc3{height:min(42dvh,330px)}
+  #sheet-menu.kpad .toc3{height:min(25dvh,200px)}
+}
+
+/* ---------- 빠른 찾기 (초성·숫자) ---------- */
+.qfind{margin:0 0 8px}
+.qfbar{display:flex;align-items:center;gap:6px}
+.qfinput{
+  flex:1 1 auto;min-width:0;height:38px;padding:0 11px;
+  border-radius:10px;border:1px solid var(--border);background:var(--field-deep);
+  color:var(--ink);font-family:var(--fam);font-size:14px;letter-spacing:.01em;
+  -webkit-text-size-adjust:100%;
+}
+.qfinput::placeholder{color:var(--tx-placeholder);font-size:12px;letter-spacing:.02em}
+.qfinput:focus{outline:none;border-color:var(--accent-line);background:var(--field)}
+.qfk-tg{
+  flex:0 0 auto;height:38px;padding:0 9px;border-radius:10px;
+  background:var(--field);border:1px solid var(--border-soft);
+  font-family:var(--fam);font-size:12.5px;letter-spacing:.02em;color:var(--ink-dim);
+}
+.qfk-tg[aria-pressed="true"]{background:var(--field-on-2);border-color:var(--accent-line);color:var(--accent)}
+.qfk-tg:active{background:var(--press)}
+.qfgo{
+  flex:0 0 auto;height:38px;padding:0 13px;border-radius:10px;
+  background:var(--accent-bg);border:1px solid var(--accent-line);color:var(--accent);
+  font-family:var(--ui);font-size:12px;letter-spacing:.06em;
+}
+.qfgo:active{background:var(--field-on-2)}
+.qfhint{
+  margin:5px 2px 0;min-height:13px;
+  font-family:var(--ui);font-size:10.5px;letter-spacing:.02em;color:var(--ink-faint);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.qfhint.on{color:var(--accent-dim)}
+.qfhint.no{color:var(--danger)}
+
+.qfk{
+  margin-top:6px;padding:6px 6px 7px;
+  border:1px solid var(--line-soft);border-radius:11px;background:var(--field-deep);
+}
+.qfk[hidden]{display:none}
+.qfk-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 6px}
+.qfk-seg{display:flex;gap:3px;padding:2px;border-radius:8px;background:var(--panel-2)}
+.qfk-seg button{
+  height:24px;padding:0 10px;border-radius:6px;
+  font-family:var(--ui);font-size:10.5px;letter-spacing:.1em;color:var(--ink-faint);
+}
+.qfk-seg button.on{background:var(--field-on);color:var(--accent)}
+.qfk-del{
+  width:36px;height:26px;border-radius:7px;
+  background:var(--field);border:1px solid var(--line-soft);color:var(--ink-2);font-size:13px;line-height:1;
+}
+.qfk-del:active{background:var(--press)}
+.qfk-grid{display:grid;gap:4px}
+.qfk-grid[hidden]{display:none}
+.qfk-grid.cho{grid-template-columns:repeat(7,1fr)}
+.qfk-grid.num{grid-template-columns:repeat(4,1fr)}
+.qfk-grid button{
+  height:35px;border-radius:8px;
+  background:var(--field);border:1px solid var(--border-soft);
+  color:var(--ink-2);font-family:var(--fam);font-size:14px;line-height:1;
+}
+.qfk-grid.num button{font-family:var(--ui);font-size:15px;height:33px}
+.qfk-grid button:active{background:var(--field-on-2);color:var(--accent);transform:scale(.96)}
+.qfk-grid button.go{
+  background:var(--accent-bg);border-color:var(--accent-line);color:var(--accent);
+  font-family:var(--ui);font-size:11.5px;letter-spacing:.08em;
+}
+
+/* 최근 본 장 칩 */
+.qfchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.qfchips[hidden]{display:none}
+.qfchip{
+  display:inline-flex;align-items:baseline;gap:4px;height:28px;padding:0 11px;
+  border-radius:14px;background:var(--field);border:1px solid var(--border-soft);
+  font-family:var(--fam);font-size:12px;letter-spacing:.01em;color:var(--ink-2);
+}
+.qfchip .c{font-family:var(--ui);font-size:10px;letter-spacing:.02em;color:var(--accent-dim)}
+.qfchip:active{background:var(--field-on-2);color:var(--accent)}
+/* 빠른 찾기로 목록을 좁혀 둔 동안에는 구약·신약 탭이 «지금 목록»과 다르므로 흐리게 */
+#sheet-menu.qf-on .tabs{opacity:.42}
+
+/* 화이트 모드 — 좁은 카드에서도 테두리와 그림자가 깔끔하게 살아나도록 */
+[data-theme="light"] #sheet-menu{border-color:rgba(15,20,30,.14)}
+[data-theme="light"] .qfinput{border-color:rgba(15,20,30,.16);background:#FFF}
+[data-theme="light"] .qfk{border-color:rgba(15,20,30,.10);background:var(--panel-2)}
+[data-theme="light"] .qfk-grid button,[data-theme="light"] .qfchip{border-color:rgba(15,20,30,.10)}
+
 
 /* ---------- 보조 규칙 ---------- */
 .hide-fn .fn{display:none}

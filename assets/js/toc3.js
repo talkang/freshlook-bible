@@ -90,7 +90,16 @@
       cur: { bookId: (o.cur && o.cur.bookId) || '', chap: parseInt(o.cur && o.cur.chap, 10) || 0 }
     };
 
+    /* v1.11.32 — 빠른 찾기(초성·약어)로 책 목록을 좁혀 둘 때. null 이면 전체입니다. */
+    var filterIds = null;
+
     function booksOf() {
+      if (filterIds) {
+        var rank = {};
+        filterIds.forEach(function (id, i) { if (!(id in rank)) rank[id] = i; });
+        return allBooks().filter(function (b) { return b.id in rank; })
+          .sort(function (a, b) { return rank[a.id] - rank[b.id]; });
+      }
       return allBooks().filter(function (b) {
         return st.testament === 'nt' ? +b.id >= 40 : +b.id <= 39;
       });
@@ -103,6 +112,10 @@
 
     /* ---------- 1열: 책 ---------- */
     function renderBooks() {
+      if (filterIds && !filterIds.length) {
+        colBooks.innerHTML = '<div class="t3empty">맞는 책이 없습니다<br>초성·약어를 지우고 다시 적어 보세요</div>';
+        return;
+      }
       var out = '', lastG = '';
       booksOf().forEach(function (b) {
         if (b.g && b.g !== lastG) {
@@ -219,7 +232,7 @@
         var list = booksOf();
         var pick = opt.pick || st.pick;
         var ok = list.some(function (b) { return b.id === pick; });
-        if (!ok) pick = list[0] ? list[0].id : (allBooks()[0] || {}).id;
+        if (!ok) pick = list[0] ? list[0].id : (filterIds ? st.pick : (allBooks()[0] || {}).id);
         st.pick = pick;
 
         var chap = parseInt(opt.chap, 10) || 0;
@@ -251,6 +264,12 @@
       },
       select: select,
       state: st,
+      /** 책 1열을 주어진 책들만 보여 줍니다 — null 이면 전체(구약·신약 탭대로) (v1.11.32) */
+      filter: function (ids) {
+        filterIds = (ids && ids.length) ? ids.slice() : (ids === null || ids === undefined ? null : []);
+        renderBooks();
+        return api;
+      },
       update: function (opt) {
         opt = opt || {};
         if (opt.verse !== undefined) st.cur.verse = opt.verse;
