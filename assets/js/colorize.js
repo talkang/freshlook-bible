@@ -1559,9 +1559,12 @@
      counts — 「이 단어만」(v1.11.24)을 셀 때 쓰는, 같은 절의 앞선 토막이 이미 센 수.
        말씀 블록이 여러 토막(.dq·서사)으로 갈려도 «절 안에서 몇 번째»가 이어지도록
        낱말별로 이번 토막에 나온 자리 수를 더해 둡니다. */
-  function userMarks(raw, sel, marks, counts) {
+  function userMarks(raw, sel, marks, counts, weak) {
     if (!sel || !sel.re) return;
     const base = counts || null;
+    /* v1.11.31 — 이 호출 «전부터» 있던 표시(더 우선하는 표시)의 수.
+       weak 를 넘기면 이 앞쪽 표시와 겹치는 부분만 빼고 나머지를 «바탕»(weak)으로 칠합니다. */
+    const keepN = weak ? marks.length : 0;
     /* v1.11.30 — 등장 번호는 «낱말 첫머리»만 보는 규칙으로 셉니다(occSrc).
        색을 칠하는 규칙(altSrc)은 꼬리(조사·어미)까지 보므로, 「온의」의 「온」처럼
        꼬리 규칙에 걸리지 않는 자리는 칠해지지 않습니다. 그런데 사용자는 그 자리를
@@ -1591,6 +1594,23 @@
         if (m.e > e) marks.push({ s: e, e: m.e, cls: m.cls });
       }
     };
+    /* [s,e) 에서 앞서 들어온 표시(marks[0..keepN))를 빼고 남는 앞뒤 조각 (v1.11.31)
+       — 넓은 기본 구절을 통째로 버리지 않고, 이미 정해 둔 좁은 자리만 비워 둡니다. */
+    const carvePieces = (s, e) => {
+      let out = [{ s: s, e: e }];
+      for (let i = 0; i < keepN; i++) {
+        const m = marks[i];
+        const next = [];
+        for (const p of out) {
+          if (!(m.s < p.e && m.e > p.s)) { next.push(p); continue; }
+          if (m.s > p.s) next.push({ s: p.s, e: m.s });
+          if (m.e < p.e) next.push({ s: m.e, e: p.e });
+        }
+        out = next;
+        if (!out.length) return out;
+      }
+      return out;
+    };
     sel.re.lastIndex = 0;
     let mu;
     while ((mu = sel.re.exec(raw))) {
@@ -1602,11 +1622,24 @@
       if (!ent || !ent.cls) continue;
       const s = mu.index, e = s + w.length;
       if (s === e) continue;
-      if (overlaps(marks, s, e)) continue;
-      marks.push({ s, e, cls: markCls(w, ent.cls, ent.f) });
+      const cls0 = markCls(w, ent.cls, ent.f);
+      if (!overlaps(marks, s, e)) { marks.push({ s: s, e: e, cls: cls0 }); continue; }
+      if (!keepN || !weak) continue;
+      /* v1.11.31 — 더 우선하는 좁은 표시(탈님이 정한 「아내」 등)와 겹친다고 이 구절을 통째로
+         버리지 않고, 겹치지 않는 앞뒤 조각만 칠합니다. 창 18:9 「네 아내 사라가 어디 있느냐」에서
+         「아내」만 사용자 색으로 정해 두었을 때 「네 」·「 사라가 어디 있느냐」의 천사 금색이
+         통째로 사라지고 「사라」가 엉뚱한 색으로 깨지던 자리입니다.
+         같은 호출 안에서 먼저 들어온 표시는 예전처럼 그대로 이깁니다. */
+      for (const p of carvePieces(s, e)) {
+        if (p.e <= p.s) continue;
+        if (overlaps(marks, p.s, p.e)) continue;      // 이 호출에서 먼저 들어온 표시
+        weak.push({ s: p.s, e: p.e, cls: cls0 });
+      }
     }
     /* 「이 단어만」— 첫머리 자리를 세어 그 번호의 자리만 칩니다.
-       같은 낱말의 다른 규칙(이 절·이 장)이 먼저 칠했으면 그 자리를 갈라 내고 덮습니다. */
+       같은 낱말의 다른 규칙(이 절·이 장)이 먼저 칠했으면 그 자리를 갈라 내고 덮습니다.
+       v1.11.31 — 더 우선하는 자리(이 호출 전에 들어온 사용자 사전 표시)는 건드리지 않습니다.
+         기본 사전의 「이 단어만」이 탈님이 정한 그 자리를 덮어 버리면 안 됩니다(창 41:45 「온」). */
     if (sel.occ) {
       for (const w in sel.occ) {
         const arr = startsOf(w);
@@ -1616,6 +1649,12 @@
           if (!hit || !hit.cls) continue;
           const s = arr[k], e = s + w.length;
           if (s >= raw.length) continue;
+          let taken = false;
+          for (let i = 0; i < keepN; i++) {
+            const pm = marks[i];
+            if (s < pm.e && e > pm.s) { taken = true; break; }
+          }
+          if (taken) continue;
           carve(s, e);
           marks.push({ s, e, cls: markCls(w, hit.cls, hit.f) });
         }
@@ -1820,13 +1859,26 @@
     const weak = [];            // 말씀 전체 색 — 안쪽 낱말 색이 이기는 바탕 (v1.11.27)
     let m;
 
+    /* v1.11.31 — 「이 단어만」의 등장 번호를 이어 세는 occBase 는 «한 토막에 한 번»만 더합니다.
+       사용자 사전과 기본 사전이 같은 낱말의 o 를 함께 가지면 두 번 더해져 다음 토막의
+       번호가 밀렸습니다(창 41:45 「온」 — 첫 「온」을 눌러도 둘째 「온」의 색이 빠지던 자리).
+       두 사전 모두 «같은 번호»에서 시작하도록 사본을 넘기고, 이 토막에 나온 수는 마지막에 한 번만 더합니다. */
+    const occBase = opts.occBase || null;
+    const occCopy = () => occBase ? Object.assign(Object.create(null), occBase) : Object.create(null);
+    const occSeen = Object.create(null);
+    const occTally = (sel) => { if (sel && sel.occ) for (const w in sel.occ) occSeen[w] = 1; };
+
     // 0) 탈님이 정한 단어 — 규칙보다 먼저, 가장 세게. 범위가 좁은 곳부터 (v1.11.15)
     if (USER.vers || USER.chaps) {
       const sc = opts.scope;
       if (sc && sc.b && sc.ch) {
         const vk = sc.v ? refKey(sc.b, sc.ch, sc.v) : '';
         const ck = chapKey(sc.b, sc.ch);
-        if (vk && USER.vers[vk]) userMarks(raw, scopeSel('v', vk), marks, opts.occBase || null);
+        if (vk && USER.vers[vk]) {
+          const usel = scopeSel('v', vk);
+          occTally(usel);
+          userMarks(raw, usel, marks, occCopy());
+        }
         if (USER.chaps[ck]) userMarks(raw, scopeSel('c', ck), marks);
       }
       userMarks(raw, USER.gsel, marks);
@@ -1845,17 +1897,33 @@
         if (vk && BUILTIN.vers[vk]) {
           /* v1.11.28 — 「이 단어만」의 등장 번호를 절 안에서 이어 셉니다(사용자 사전과 같게).
              앞서 토막별로 0부터 다시 세던 탓에, 대화로 갈린 절에서는 두 번째 토막의
-             첫 자리가 늘 «첫 번째»로 잡혔습니다. */
-          userMarks(raw, builtinSel('v', vk), marks, opts.occBase || Object.create(null));
+             첫 자리가 늘 «첫 번째»로 잡혔습니다.
+             v1.11.31 — weak 를 넘겨, 탈님이 그 자리에 먼저 정해 둔 표시와 겹치는 부분만
+             빼고 나머지를 «바탕»으로 칠합니다(기본 구절을 통째로 잃지 않게). */
+          const bsel = builtinSel('v', vk);
+          occTally(bsel);
+          userMarks(raw, bsel, marks, occCopy(), weak);
           /* v1.11.27 — 긴 구절(말씀 전체)은 다른 역본에 그대로 있지 않습니다.
              그 역본에서 그 절의 인용문 중 이 구절과 가장 비슷한 토막에 같은 색을 줍니다. */
           speechFallback(raw, BUILTIN.vers[vk], weak, opts.vt);
         }
-        if (BUILTIN.chaps[ck]) userMarks(raw, builtinSel('c', ck), marks);
+        if (BUILTIN.chaps[ck]) userMarks(raw, builtinSel('c', ck), marks, null, weak);
       }
       /* 성경 전체라도 여러 낱말로 된 구절(「여호와의 동산」·「여호와의 말씀」)은
          화자·하나님 규칙보다 먼저 침니다 — 그래야 한 덩어리로 제 색이 납니다 */
-      if (BUILTIN.gphr) userMarks(raw, BUILTIN.gphr, marks);
+      if (BUILTIN.gphr) userMarks(raw, BUILTIN.gphr, marks, null, weak);
+    }
+
+    /* 이 토막에 나온 등장 수를 한 번만 더합니다 — 같은 절의 다음 토막이 이어서 셉니다 */
+    if (occBase) {
+      for (const w in occSeen) {
+        let re;
+        try { re = new RegExp(occSrc(w), 'g'); } catch (e) { continue; }
+        let n = 0, mm;
+        re.lastIndex = 0;
+        while ((mm = re.exec(raw))) { n++; if (!mm[0].length) re.lastIndex++; }
+        if (n) occBase[w] = (occBase[w] || 0) + n;
+      }
     }
 
     // 1) 나이·기간 — 수사+단위는 다른 표시와 겹치지 않으므로 가장 먼저 칩니다 (v1.11.14)

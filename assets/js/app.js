@@ -1702,7 +1702,10 @@
 
   /* 조사 떼기 — 두 글자 이상 조사와, 이름 끝에 붙기 쉬운 한 글자 조사만 봅니다.
      ('베드로'의 '로', '바울로'의 '로'처럼 이름 끝 글자를 조사로 떼지 않도록 '로'는 넣지 않았습니다) */
-  const JOSA_STRIP = ['에게서', '으로부터', '에게', '에서는', '으로서', '으로써', '부터', '까지',
+  /* v1.11.31 — 복수 호격 「들이여」·「들아」를 더했습니다. 창 4:23 「아내들이여」를 길게 누르면
+     「아내」로 떼지지 않고 「아내들이여」가 통째로 잡혀, 색을 정해도 본문 어디에도 칠해지지
+     않았습니다. 긴 조사 자리(「에게서」 앞쪽)에 두어 짧은 조사보다 먼저 보게 합니다. */
+  const JOSA_STRIP = ['들이여', '들아', '들에게', '에게서', '으로부터', '에게', '에서는', '으로서', '으로써', '부터', '까지',
     '이며', '이라', '이요', '에는', '에도', '으로', '에서', '한테', '처럼', '보다', '께서',
     '이나', '라고', '라는', '들이', '들을', '들은', '이란', '라는', '이', '가', '을', '를', '은', '는',
     '의', '에', '와', '과', '도', '만', '들', '께'];
@@ -2321,7 +2324,13 @@
   function lpIsWordCh(c) { return !!c && /[0-9A-Za-z가-힣]/.test(c); }
 
   /* 길게 누른 자리를 낱말 하나로 늘립니다 — 색 span 으로 나뉜 자리도 이어 붙입니다
-     돌려주는 것: { text, rect } (rect 는 그 낱말의 화면 자리) */
+     돌려주는 것: { text, rect, sn, so }
+       rect — 그 낱말의 화면 자리
+       sn·so — 그 낱말 «첫 글자»가 있는 글자 노드와 그 안에서의 자리
+     v1.11.31 — 첫 글자 자리를 함께 돌려줍니다. 손가락이 낱말의 오른쪽 절반에 닿으면
+       브라우저 카렛은 낱말 «끝»에 서기 때문에, 누른 카렛 자리로 등장 번호를 세면
+       방금 누른 낱말까지 세어져 번호가 한 칸 밀렸습니다(창 4:23 「아내들이여」·창 18:9 「아내」).
+       번호는 언제나 낱말 «첫 글자» 앞까지를 세면 손가락이 어디에 닿든 정확합니다. */
   function lpWordAt(node, off) {
     if (!node || node.nodeType !== 3) return null;
     let sn = node, so = Math.max(0, Math.min(off, node.data.length));
@@ -2345,7 +2354,7 @@
     try {
       const r = document.createRange();
       r.setStart(sn, so); r.setEnd(en, eo);
-      return { text: r.toString(), rect: r.getBoundingClientRect() };
+      return { text: r.toString(), rect: r.getBoundingClientRect(), sn: sn, so: so };
     } catch (e) { return null; }
   }
 
@@ -2727,8 +2736,10 @@
     if (r && r.top > window.innerHeight * 0.28) {
       try { window.scrollBy(0, r.top - window.innerHeight * 0.18); } catch (e) {}
     }
-    /* 이 자리가 그 절 안에서 같은 말의 몇 번째인가 — 「이 단어만」이 씁니다 (v1.11.24) */
-    openLpSheet(raw, word, ref, { occ: lpOccOf(c.node, c.off, word) });
+    /* 이 자리가 그 절 안에서 같은 말의 몇 번째인가 — 「이 단어만」이 씁니다 (v1.11.24)
+       v1.11.31 — 손가락이 닿은 카렛(c.node, c.off)이 아니라 «낱말 첫 글자»(at.sn, at.so)
+       앞까지를 셉니다. 낱말 오른쪽을 누르면 카렛이 낱말 끝에 서서 번호가 한 칸 밀렸습니다. */
+    openLpSheet(raw, word, ref, { occ: lpOccOf(at.sn, at.so, word) });
   }
 
   function bindLongPress() {
