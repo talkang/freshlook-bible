@@ -317,6 +317,10 @@
         const numword = cw.length > 1 ? cw[cw.length - 2] : '';
         if (/^(?:명|사람)/.test(cw[cw.length - 1] || '') &&
             /^[영일이삼사오육칠팔구십백천만억조\d,]+$/.test(numword)) {
+          /* v1.12.1 — 수 칸이 너무 길면(「사만 삼천칠백삼십 명이었더라」) 오른쪽 칸이 폭을
+             다 먹어 왼쪽 글이 한 낱말씩 줄바꿈됩니다 (민 26장). 그런 줄은 칸을 나누지 않고
+             한 줄로 그립니다. */
+          if (emOf(cnt) > 12) return null;
           return [{ t: head.join(' '), r: 'lead' }, { t: cnt, r: 'count' }];
         }
       }
