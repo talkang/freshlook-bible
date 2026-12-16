@@ -744,10 +744,13 @@ body.tr-dragging .trpick{pointer-events:none}
 .dq:empty{border-left:0!important;margin:0!important;padding:0!important}
 .dq:not(.inl){
   border-left:2px solid var(--dq-rule,#CFCFCF);
-  padding:.15em 0 .15em .85em;
+  /* v1.11.43 — 위아래 여백(.35em + .15em)을 없앴습니다. 대화 줄만 일반 본문 줄보다
+     한 줄 높이의 1/4쯤 더 벌어져 «줄간격이 다르다»고 보이던 원인입니다(탈님 12-16 창 25:30~33).
+     왼쪽 실이 글자에서 떨어지지 않을 만큼의 왼쪽 여백(.85em)만 남깁니다. */
+  padding:0 0 0 .85em;
   /* v1.11.40 — 아래 여백(.4em)을 없앴습니다. 한 화자의 말이 여러 줄·문단으로 이어질 때
      조각마다 아래 여백이 생겨 왼쪽 실이 뚝뚝 끊겨 보이던 원인입니다 (창 42:30~34). */
-  margin:.35em 0 0 1.1em;
+  margin:0 0 0 1.1em;
 }
 /* 이어지는 대화 조각 — 위 여백·안쪽 여백을 없애 앞 조각의 실과 한 줄로 잇습니다 */
 .dq.cont:not(.inl){margin-top:0;padding-top:0}
@@ -996,6 +999,11 @@ html[data-nameemph="0"] .c-force-gothic{font-weight:var(--fw,450)}
 /* 색·고딕 해제 — 잘못 칠해진 자리를 보통 글씨로 되돌립니다. 부모 대화 블록
    (.dq.dw·.dq.jw·.dq.aw·.dq.sq)이 물려주는 색까지 걷어 내야 하므로 자기 색을 갖습니다 (v1.11.17) */
 .plain{color:var(--ink);font-weight:inherit;font-family:var(--fam);font-style:normal}
+/* v1.11.43 — 말씀 블록(하나님·예수님·천사) 안의 「색·고딕 해제」는 그 블록의 색을 그대로 물려받습니다.
+   탈님 12-16: 창 6:18·17:19 의 「아내」, 20:6 의 「마음」이 전 성경 기본 사전의 「아내·마음 → plain」
+   규칙 때문에 하나님 말씀(보라) 속에서 혼자 검정으로 튀어나왔습니다. 색을 «해제»하는 뜻은
+   «도드라지지 않게»이지 «말씀 색을 걷어 내라»가 아니므로, 말씀 블록 안에서는 색만 물려받습니다. */
+.dq.dw .plain,.dq2.dw .plain,.dq.jw .plain,.dq2.jw .plain,.dq.aw .plain,.dq2.aw .plain{color:inherit}
 /* 인명·지명 강조를 끄면 사람·땅 이름은 본문 굵기로 돌아갑니다 (고딕은 그대로).
    화자도 같은 스위치를 따릅니다 (v1.11.22) */
 html[data-nameemph="0"] .c-name,
@@ -1624,7 +1632,7 @@ html[data-nameemph="0"] .dv-prev .c-place{font-weight:var(--fw,450)}
 .po .gutter{line-height:calc(var(--lh) * 1.05)}
 .sec-norail .sec-body{padding-left:0}
 .sec .rail span{max-height:78vh;overflow:hidden}
-.v .dq:first-child{margin-top:.15em}
+.v .dq:first-child{margin-top:0}
 .v .dq.cont:first-child{margin-top:0}
 
 /* 책 개요 */
