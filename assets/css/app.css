@@ -642,7 +642,9 @@ body.tr-dragging .trpick{pointer-events:none}
    다른 문단과 같은 만큼 띄워 «문단»으로 보이게 합니다. */
 /* v1.11.40 — 대화가 문단 나눔(「…하기를 / …하라」)을 건너 이어지면 그 줄도 실을 잇습니다 */
 .p .v.pb{margin-top:.9em}
-.p .v.pb.dqcont{margin-top:0}
+/* 이어지는 대화 줄은 앞 줄과 «맞붙여» 왼쪽 실이 한 줄로 보이게 합니다
+   (문단 줄상자 반 줄 높이만큼 남던 2.6px 틈을 없앱니다) */
+.p .v.pb.dqcont{margin-top:-.15em}
 
 /* =========================================================
    족보 조판 (v1.11.5) — 세대·가문·명단을 한 줄씩, 은은한 교차 배경으로
@@ -747,6 +749,8 @@ body.tr-dragging .trpick{pointer-events:none}
 }
 /* 이어지는 대화 조각 — 위 여백·안쪽 여백을 없애 앞 조각의 실과 한 줄로 잇습니다 */
 .dq.cont:not(.inl){margin-top:0;padding-top:0}
+/* 안쪽 인용(.dq2)도 이어지는 조각이면 위 여백을 없애 실을 잇습니다 */
+.dq2.cont:not(.inl),.dq.cont:not(.inl) > .dq2:first-child{margin-top:0;padding-top:0}
 .dq2{margin-left:2.15em;font-weight:var(--fw-soft,380);color:var(--tx-dq2)}
 /* 담화 속 인용은 바깥 대화 안에서 한 번 더 얇게 — 들여쓰기가 과하지 않게 */
 .dq2:not(.inl){
