@@ -1348,23 +1348,24 @@ html[data-nameemph="0"] .dv-prev .c-place{font-weight:var(--fw,450)}
 
 /* 검색 — 단어 1~3 · 모두 포함(AND) / 하나라도(OR) */
 .searchbox{display:flex;flex-direction:column;gap:7px;margin-bottom:10px}
-.searchbox .sword{position:relative;display:flex;align-items:center}
+/* v1.12.4 — 단어 1·2·3 입력칸을 가로 한 줄(3칸)로. 360px 폰에서도 한눈에 들어오게 */
+.searchbox .sword-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.searchbox .sword{position:relative;display:flex;align-items:center;min-width:0}
 .searchbox .sword .sq{
-  position:absolute;left:10px;width:16px;height:16px;border-radius:50%;
-  display:grid;place-items:center;font-family:var(--ui);font-size:9px;line-height:1;
+  position:absolute;left:7px;width:15px;height:15px;border-radius:50%;
+  display:grid;place-items:center;font-family:var(--ui);font-size:8.5px;line-height:1;
   color:var(--ink-faint);background:var(--chip-bg);pointer-events:none;
 }
 .searchbox input{
-  flex:1;width:100%;height:38px;border-radius:10px;background:var(--field);border:1px solid var(--border);
-  color:var(--ink);padding:0 34px;font-family:var(--fam);font-size:14px;outline:none;
+  flex:1;width:100%;min-width:0;height:36px;border-radius:9px;background:var(--field);border:1px solid var(--border);
+  color:var(--ink);padding:0 24px 0 25px;font-family:var(--fam);font-size:13px;outline:none;
 }
-.searchbox .sword + .sword input{height:34px;font-size:13px}
 .searchbox input::placeholder{color:var(--tx-placeholder)}
 .searchbox input::-webkit-search-cancel-button{display:none;-webkit-appearance:none}
 .searchbox input:focus{border-color:var(--accent-line)}
 .searchbox .sclr{
-  position:absolute;right:8px;width:20px;height:20px;border-radius:50%;
-  display:grid;place-items:center;font-size:10px;line-height:1;
+  position:absolute;right:5px;width:18px;height:18px;border-radius:50%;
+  display:grid;place-items:center;font-size:9px;line-height:1;
   color:var(--ink-faint);background:var(--chip-bg);
 }
 .searchbox .sclr[hidden]{display:none}
@@ -1376,6 +1377,43 @@ html[data-nameemph="0"] .dv-prev .c-place{font-weight:var(--fw,450)}
   flex:0 0 auto;width:64px;height:36px;border-radius:10px;
   background:var(--field-on);color:var(--accent);font-size:12.5px;
 }
+/* v1.12.4 — 검색 범위(전체 | 대분류 | 중분류 | 소분류). 모바일 검색 시트와 PC 사이드바가 같은 부품을 씁니다 */
+.sscope{display:flex;flex-direction:column;gap:7px;margin:0 0 9px}
+.seg.sseg{width:100%;border-radius:9px}
+.seg.sseg button{flex:1;min-width:0;padding:8px 2px;font-size:11px;letter-spacing:0}
+.sscope-pane{display:flex;flex-direction:column;gap:6px}
+.sscope-note{
+  padding:7px 2px;font-family:var(--ui);font-size:10.5px;letter-spacing:.03em;
+  color:var(--ink-faint);line-height:1.5;
+}
+.sscope-note span{color:var(--ink-dim);margin-left:6px}
+.schips{display:flex;flex-wrap:wrap;gap:5px}
+.schip{
+  display:inline-flex;align-items:center;gap:4px;height:31px;padding:0 10px;
+  border-radius:8px;background:var(--field);border:1px solid var(--border);
+  color:var(--ink-dim);font-family:var(--fam);font-size:11.5px;letter-spacing:.02em;
+  white-space:nowrap;
+}
+.schip em{font-style:normal;font-family:var(--ui);font-size:9px;color:var(--ink-faint);letter-spacing:.02em}
+.schip.on{background:var(--field-on);color:var(--accent);border-color:var(--accent-line)}
+.schip.on em{color:var(--accent-dim)}
+.schip:active{background:var(--press)}
+.sgrp-row{display:flex;align-items:flex-start;gap:7px}
+.sgrp-lab{
+  flex:0 0 26px;padding-top:8px;font-family:var(--ui);font-size:9.5px;
+  letter-spacing:.1em;color:var(--ink-faint);white-space:nowrap;
+}
+.sgrp-row .schips{flex:1;min-width:0}
+.sbook-row{display:flex;gap:6px;align-items:center}
+.schip-cur{flex:0 0 auto;max-width:52%;overflow:hidden;text-overflow:ellipsis}
+.schip-cur b{font-weight:500;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis}
+.schip-cur.on b{color:var(--accent)}
+.sbook-sel{
+  flex:1;min-width:0;height:31px;padding:0 6px;border-radius:8px;
+  background:var(--field);border:1px solid var(--border);color:var(--ink);
+  font-family:var(--fam);font-size:11.5px;outline:none;
+}
+.sbook-sel:focus{border-color:var(--accent-line)}
 /* 검색 조건 요약 — 시트를 굴려도 위에 붙어 있습니다 */
 .s-cond{
   position:sticky;top:0;z-index:3;margin:2px 0 6px;padding:7px 0 8px;
@@ -1384,6 +1422,7 @@ html[data-nameemph="0"] .dv-prev .c-place{font-weight:var(--fw,450)}
 }
 .s-cond b{color:var(--accent)}
 .s-cond .n{color:var(--ink-faint)}
+.s-cond b.s-scope{font-weight:600}
 .results .res{padding:11px 2px;border-bottom:1px solid var(--line-soft)}
 .results .res .r-top{font-size:10.5px;color:var(--accent-dim);letter-spacing:.06em;margin-bottom:3px}
 .results .res .r-tx{font-family:var(--fam);font-size:13.5px;line-height:1.7;color:var(--ink-2)}

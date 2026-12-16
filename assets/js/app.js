@@ -3854,6 +3854,138 @@
   const SEARCH_FIELDS = ['searchInput', 'searchInput2', 'searchInput3'];
   const SEARCH_CAP = 240;
 
+  /* ---------------- 검색 범위 (v1.12.4) ----------------
+     전체 | 대분류(구약·신약) | 중분류(성경 구조) | 소분류(책)
+     · toc3.js 의 FLToc3.scopeIds/scopeLabel 이 tocmeta 의 책 분류(g)로 범위를 가립니다.
+     · searchScope.lv 가 지금 고른 단계, test/grp/book 은 그 단계에서 고른 값입니다. */
+  const SEARCH_SCOPE_LV = ['all', 'test', 'group', 'book'];
+  let searchScope = { lv: 'all', test: null, grp: null, book: null };
+
+  function scopeBooks() { return (S.index && S.index.books) || []; }
+  function scopeCurBookId() {
+    const bs = scopeBooks();
+    if (!bs.length) return '01';
+    return bs.some(b => b.id === S.bookId) ? S.bookId : bs[0].id;
+  }
+  function scopeGroupDefs() {
+    return (window.FLToc3 && FLToc3.scopeGroups) ? FLToc3.scopeGroups() : [];
+  }
+  function scopeDefaultGrp() {
+    const n = +scopeCurBookId();
+    const g = scopeGroupDefs().find(x => n >= x.from && n <= x.to);
+    return g ? g.key : 'law';
+  }
+  function scopeDefaultTest() { return +scopeCurBookId() >= 40 ? 'nt' : 'ot'; }
+  function currentScope() {
+    const bs = scopeBooks();
+    const out = { lv: SEARCH_SCOPE_LV.indexOf(searchScope.lv) >= 0 ? searchScope.lv : 'all', test: null, grp: null, book: null };
+    if (out.lv === 'test') {
+      out.test = (searchScope.test === 'nt' || searchScope.test === 'ot') ? searchScope.test : scopeDefaultTest();
+    } else if (out.lv === 'group') {
+      out.grp = scopeGroupDefs().some(g => g.key === searchScope.grp) ? searchScope.grp : scopeDefaultGrp();
+    } else if (out.lv === 'book') {
+      out.book = bs.some(b => b.id === searchScope.book) ? searchScope.book : scopeCurBookId();
+    }
+    return out;
+  }
+  function scopeBookIds() {
+    return (window.FLToc3 && FLToc3.scopeIds) ? FLToc3.scopeIds(scopeBooks(), currentScope()) : scopeBooks().map(b => b.id);
+  }
+  function scopeLabelNow() {
+    return (window.FLToc3 && FLToc3.scopeLabel) ? FLToc3.scopeLabel(scopeBooks(), currentScope()) : '전체';
+  }
+  function scopeSubText() {
+    const sc = currentScope(), label = scopeLabelNow(), n = scopeBookIds().length;
+    return sc.lv === 'book' ? label : label + ' · ' + n + '권';
+  }
+
+  /* 검색 범위 선택 UI — 단계 탭 아래에 단계별 칩/책 선택을 그립니다 */
+  function renderSearchScope() {
+    const pane = $('#searchScopePane');
+    if (!pane) return;
+    const sc = currentScope(), bs = scopeBooks();
+    $$('#seg-scope button').forEach(b => {
+      const on = b.dataset.lv === sc.lv;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    const sub = $('#searchSub');
+    if (sub) sub.textContent = bs.length ? scopeSubText() : '전체';
+    if (!bs.length) {
+      pane.innerHTML = '<div class="sscope-note">본문을 불러오면 검색 범위를 고를 수 있습니다</div>';
+      return;
+    }
+    let html = '';
+    if (sc.lv === 'all') {
+      const ot = bs.filter(b => +b.id <= 39).length;
+      html = '<div class="sscope-note">성경 전체 ' + bs.length + '권에서 찾습니다 <span>구약 ' + ot + '권 · 신약 ' + (bs.length - ot) + '권</span></div>';
+    } else if (sc.lv === 'test') {
+      const ot = bs.filter(b => +b.id <= 39).length, nt = bs.length - ot;
+      html = '<div class="schips">' +
+        '<button type="button" class="schip' + (sc.test === 'ot' ? ' on' : '') + '" data-scope-test="ot">구약 <em>' + ot + '권</em></button>' +
+        '<button type="button" class="schip' + (sc.test === 'nt' ? ' on' : '') + '" data-scope-test="nt">신약 <em>' + nt + '권</em></button>' +
+        '</div>';
+    } else if (sc.lv === 'group') {
+      [['ot', '구약'], ['nt', '신약']].forEach(([t, lab]) => {
+        html += '<div class="sgrp-row"><span class="sgrp-lab">' + lab + '</span><div class="schips">';
+        scopeGroupDefs().filter(g => g.test === t).forEach(g => {
+          const cnt = bs.filter(b => { const n = +b.id; return n >= g.from && n <= g.to; }).length;
+          html += '<button type="button" class="schip' + (sc.grp === g.key ? ' on' : '') + '" data-scope-grp="' + g.key + '">' +
+            esc(g.name) + ' <em>' + cnt + '</em></button>';
+        });
+        html += '</div></div>';
+      });
+    } else {
+      const curId = scopeCurBookId();
+      const curName = (bs.find(b => b.id === curId) || {}).name || '';
+      html = '<div class="sbook-row">' +
+        '<button type="button" class="schip schip-cur' + (sc.book === curId ? ' on' : '') + '" data-scope-cur="1" title="지금 읽는 책으로 찾기">지금: <b>' + esc(curName) + '</b></button>' +
+        '<select id="scopeBookSel" class="sbook-sel" aria-label="검색할 책 고르기">';
+      [['ot', '구약 39권'], ['nt', '신약 27권']].forEach(([t, lab]) => {
+        const grp = bs.filter(b => (t === 'nt' ? +b.id >= 40 : +b.id <= 39));
+        if (!grp.length) return;
+        html += '<optgroup label="' + lab + '">';
+        grp.forEach(b => {
+          html += '<option value="' + b.id + '"' + (b.id === sc.book ? ' selected' : '') + '>' + esc(b.name) + '</option>';
+        });
+        html += '</optgroup>';
+      });
+      html += '</select></div>';
+    }
+    pane.innerHTML = html;
+    $$('#searchScopePane [data-scope-test]').forEach(b => b.onclick = () => {
+      searchScope.test = b.dataset.scopeTest; searchScope.lv = 'test'; afterScopePick();
+    });
+    $$('#searchScopePane [data-scope-grp]').forEach(b => b.onclick = () => {
+      searchScope.grp = b.dataset.scopeGrp; searchScope.lv = 'group'; afterScopePick();
+    });
+    const curBtn = pane.querySelector('[data-scope-cur]');
+    if (curBtn) curBtn.onclick = () => {
+      searchScope.book = scopeCurBookId(); searchScope.lv = 'book'; afterScopePick();
+    };
+    const sel = pane.querySelector('#scopeBookSel');
+    if (sel) sel.onchange = () => {
+      searchScope.book = sel.value; searchScope.lv = 'book'; afterScopePick();
+    };
+  }
+
+  function afterScopePick() {
+    renderSearchScope();
+    if (searchTerms().length) runSearch();      // 검색어가 있으면 곧바로 다시 찾습니다
+  }
+
+  function setScopeLevel(lv) {
+    if (SEARCH_SCOPE_LV.indexOf(lv) < 0) lv = 'all';
+    if (lv === 'test' && !searchScope.test) searchScope.test = scopeDefaultTest();
+    if (lv === 'group' && !searchScope.grp) searchScope.grp = scopeDefaultGrp();
+    if (lv === 'book') {
+      const bs = scopeBooks();
+      if (!searchScope.book || !bs.some(b => b.id === searchScope.book)) searchScope.book = scopeCurBookId();
+    }
+    searchScope.lv = lv;
+    afterScopePick();
+  }
+
   function searchTerms() {
     const out = [];
     const add = t => {
@@ -3912,10 +4044,11 @@
     return (s > 0 ? '…' : '') + clean.slice(s, e) + (e < clean.length ? '…' : '');
   }
 
-  /* “사랑” · “믿음” (AND · 모두 포함) · 12곳 */
+  /* “사랑” · “믿음” (AND · 모두 포함) · 구약 · 12곳 */
   function searchCondHtml(terms, mode, n) {
     const qs = terms.map(t => '“' + esc(t) + '”').join(' · ');
     return qs + ' <b>(' + (mode === 'or' ? 'OR · 하나라도' : 'AND · 모두 포함') + ')</b>' +
+      ' · <b class="s-scope">' + esc(scopeLabelNow()) + '</b>' +
       (n === null ? '' : ' <span class="n">· ' + n + '곳' +
         (n >= SEARCH_CAP ? ' (일부만 표시)' : '') + '</span>');
   }
@@ -3937,7 +4070,12 @@
     if (cond) { cond.hidden = false; cond.innerHTML = searchCondHtml(terms, mode, null); }
     box.innerHTML = '<div class="empty">검색 중…</div>';
     const hits = [];
-    const books = S.index.books;
+    /* v1.12.4 — 고른 검색 범위의 책만 순회합니다 */
+    const scNow = currentScope();
+    const scopeIds = scopeBookIds();
+    const books = scNow.lv === 'all'
+      ? S.index.books
+      : S.index.books.filter(b => scopeIds.indexOf(b.id) >= 0);
     for (let i = 0; i < books.length; i++) {
       if (token !== searchToken) return;
       const meta = books[i];
@@ -4739,6 +4877,7 @@
     loadCmp();          // 지난번에 비교하던 칸이 있으면 이어서
     await loadIndex();
     updateTrUI();
+    renderSearchScope();        // 검색 범위 버튼 (v1.12.4)
 
     let pos = null;
     try { pos = JSON.parse(localStorage.getItem(LS_POS) || 'null'); } catch (e) {}
@@ -4786,7 +4925,7 @@
     $('#btn-prev').onclick = () => nextChapter(-1);
     $('#btn-next').onclick = () => nextChapter(1);
     $('#btn-search').onclick = () => {
-      openSheet('sheet-search'); syncSearchClear();
+      openSheet('sheet-search'); syncSearchClear(); renderSearchScope();
       setTimeout(() => $('#searchInput').focus(), 300);
     };
     $('#btn-legend').onclick = () => openSheet('sheet-legend');
@@ -4968,6 +5107,9 @@
       $$('#seg-andor button').forEach(x => x.classList.toggle('on', x === b));
       if (searchTerms().length) runSearch();      // 조건을 바꾸면 바로 다시 찾습니다
     });
+    /* v1.12.4 — 검색 범위 단계 탭(전체·대분류·중분류·소분류) */
+    $$('#seg-scope button').forEach(b => b.onclick = () => setScopeLevel(b.dataset.lv));
+    renderSearchScope();
     $('#searchGo').onclick = () => runSearch();
     $$('.searchbox .sclr').forEach(b => b.onclick = () => {
       const el = document.getElementById(b.dataset.clr);
@@ -5257,6 +5399,17 @@
       pad: () => ({ type: qfPad, auto: qfPadAuto, open: !$('#qfKeys') ? false : !$('#qfKeys').hidden }),
       /* v1.11.33 —「최근 본 장」 알약 단추는 없앴습니다(탈님 요청) */
       chips: () => []
+    },
+    /* 검색 범위 — 검증용 (v1.12.4) */
+    search: {
+      scope: () => currentScope(),
+      label: () => scopeLabelNow(),
+      ids: () => scopeBookIds(),
+      setLevel: setScopeLevel,
+      setTest: (t) => { searchScope.test = t === 'nt' ? 'nt' : 'ot'; searchScope.lv = 'test'; afterScopePick(); },
+      setGroup: (k) => { searchScope.grp = k; searchScope.lv = 'group'; afterScopePick(); },
+      setBook: (id) => { searchScope.book = id; searchScope.lv = 'book'; afterScopePick(); },
+      run: runSearch
     }
   };
 

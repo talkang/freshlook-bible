@@ -324,11 +324,82 @@
     return api;
   }
 
+  /* =========================================================
+     v1.12.4 — 검색 범위(전체 · 대분류 · 중분류 · 소분류)
+     · tocmeta 의 책 분류(g) — 율법서·역사서·시가서·예언서·복음서·서신서·묵시록 — 을
+       교회에서 쓰는 성경 구조(모세오경 … 요한계시록)로 나눈 중분류입니다.
+     · 책 번호(01~66) 순서를 그대로 따릅니다.
+         구약 — 모세오경(율법서) 역사서 시가서 대선지서 소선지서(예언서)
+         신약 — 복음서 사도행전(역사서) 바울서신 공동서신(서신서) 요한계시록(묵시록)
+     ========================================================= */
+  var SCOPE_GROUPS = [
+    { key: 'law',   name: '모세오경',     test: 'ot', from: 1,  to: 5  },
+    { key: 'hist',  name: '역사서',       test: 'ot', from: 6,  to: 17 },
+    { key: 'poet',  name: '시가서',       test: 'ot', from: 18, to: 22 },
+    { key: 'major', name: '대선지서',     test: 'ot', from: 23, to: 27 },
+    { key: 'minor', name: '소선지서',     test: 'ot', from: 28, to: 39 },
+    { key: 'gosp',  name: '복음서',       test: 'nt', from: 40, to: 43 },
+    { key: 'acts',  name: '사도행전',     test: 'nt', from: 44, to: 44 },
+    { key: 'paul',  name: '바울서신',     test: 'nt', from: 45, to: 57 },
+    { key: 'cath',  name: '공동서신',     test: 'nt', from: 58, to: 65 },
+    { key: 'rev',   name: '요한계시록',   test: 'nt', from: 66, to: 66 }
+  ];
+  function scopeGroups() {
+    return SCOPE_GROUPS.map(function (g) {
+      return { key: g.key, name: g.name, test: g.test, from: g.from, to: g.to };
+    });
+  }
+  function scopeGroup(key) {
+    for (var i = 0; i < SCOPE_GROUPS.length; i++) if (SCOPE_GROUPS[i].key === key) return SCOPE_GROUPS[i];
+    return null;
+  }
+  /* 범위에 드는 책 id 목록. scope = { lv:'all'|'test'|'group'|'book', test:'ot'|'nt', grp:'law'…, book:'01'… } */
+  function scopeIds(books, scope) {
+    books = books || [];
+    scope = scope || { lv: 'all' };
+    var out = [];
+    if (!books.length) return out;
+    if (scope.lv === 'test') {
+      var nt = scope.test === 'nt';
+      books.forEach(function (b) { if ((+b.id >= 40) === nt) out.push(b.id); });
+      return out;
+    }
+    if (scope.lv === 'group') {
+      var g = scopeGroup(scope.grp);
+      if (!g) { books.forEach(function (b) { out.push(b.id); }); return out; }
+      books.forEach(function (b) { var n = +b.id; if (n >= g.from && n <= g.to) out.push(b.id); });
+      return out;
+    }
+    if (scope.lv === 'book') {
+      var has = false;
+      books.forEach(function (b) { if (b.id === scope.book) has = true; });
+      if (has) out.push(scope.book);
+      return out;
+    }
+    books.forEach(function (b) { out.push(b.id); });
+    return out;
+  }
+  function scopeLabel(books, scope) {
+    books = books || [];
+    scope = scope || { lv: 'all' };
+    if (scope.lv === 'test') return scope.test === 'nt' ? '신약' : '구약';
+    if (scope.lv === 'group') { var g = scopeGroup(scope.grp); return g ? g.name : '전체'; }
+    if (scope.lv === 'book') {
+      for (var i = 0; i < books.length; i++) if (books[i].id === scope.book) return books[i].name;
+      return '전체';
+    }
+    return '전체';
+  }
+
   global.FLToc3 = {
     create: create,
     enName: enName,
     verseCount: tableVerseCount,
     meta: metaOf,
-    books: allBooks
+    books: allBooks,
+    scopeGroups: scopeGroups,
+    scopeGroup: scopeGroup,
+    scopeIds: scopeIds,
+    scopeLabel: scopeLabel
   };
 })(typeof window !== 'undefined' ? window : this);
