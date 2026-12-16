@@ -1089,25 +1089,34 @@ html[data-mode="essential"] .c-name{color:var(--ink)}
   backdrop-filter:blur(2px);
 }
 .veil.on{opacity:1;pointer-events:auto}
+/* v1.12.6 — 메뉴형 시트를 아래에서 올라오는 바텀시트에서 «화면 가운데 팝업»으로 바꿉니다.
+   탈님: 「레마 바이블의 메뉴형식이 대부분 아래서 위로 올라오는 방식인데, 나는 이거보다는
+   가운데 팝업처럼 보여지는 형식이면 좋게」. 좁은 폭을 따로 정한 시트(#sheet-book·#sheet-chap·
+   #sheet-settings·#sheet-menu)는 그 폭을 그대로 두고 가운데 배치만 이 규칙을 이어받습니다. */
 .sheet{
-  position:fixed;left:0;right:0;bottom:0;z-index:70;
-  max-height:88dvh;overflow:auto;
+  position:fixed;left:50%;top:50%;right:auto;bottom:auto;z-index:70;
+  width:min(92vw,440px);max-width:min(92vw,440px);
+  max-height:min(84dvh,740px);overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   background:var(--panel);
-  border-top:1px solid var(--line);
-  border-radius:18px 18px 0 0;
-  transform:translateY(102%);
-  transition:transform .3s cubic-bezier(.22,.9,.25,1);
-  padding:8px 16px calc(24px + env(safe-area-inset-bottom));
+  border:1px solid var(--line);border-top:1px solid var(--line);
+  border-radius:18px;
+  transform:translate(-50%,-48%) scale(.96);
+  opacity:0;pointer-events:none;
+  transition:transform .22s cubic-bezier(.22,.9,.25,1), opacity .18s ease;
+  padding:14px 16px calc(18px + env(safe-area-inset-bottom));
+  box-shadow:var(--sheet-shadow-lg);
 }
 /* v1.10.23 — 그림자(0 -20px 50px)는 여는 시트에만 답니다.
    화면 밖에 모여 있던 시트 11장이 모두 그림자를 드리우면 하단 바 위로 겹겹이
    깔려 하단 메뉴가 거의 검게 가렸습니다(닫힌 시트는 화면 밖이라 보이지 않지만
    그림자는 위로 50px 퍼집니다). */
 .sheet.on{
-  transform:translateY(0);
-  box-shadow:var(--sheet-shadow);
+  transform:translate(-50%,-50%) scale(1);
+  opacity:1;pointer-events:auto;
+  box-shadow:var(--sheet-shadow-lg);
 }
-.sheet .grab{width:36px;height:4px;border-radius:3px;background:var(--grab);margin:6px auto 14px}
+/* v1.12.6 — 가운데 팝업에서는 바텀시트용 손잡이를 보이지 않습니다 */
+.sheet .grab{display:none}
 /* v1.11.26 — 시트마다 위쪽 「‹ 뒤로」 한 줄. 시트를 내려도 위에 붙어 있고(스티키),
    누르면 이 시트를 열기 전 시트로, 되돌아갈 곳이 없으면 본문으로 돌아갑니다. */
 .sback{
@@ -1293,15 +1302,18 @@ html[data-mode="essential"] .c-name{color:var(--ink)}
 .fcard.on{border-color:var(--accent);background:var(--accent-bg);box-shadow:inset 0 0 0 1px var(--accent-line)}
 .fcard.on .fs{color:var(--accent)}
 .fcard.on .fl{color:var(--accent)}
+/* v1.12.6 — 탈님: 「환경설정에서 컬러글씨들이 너무 커서 촌스러운듯… 적당하게 크기를 줄여줘」
+   · 「이 글씨도 커서 같이 줄여줘」 — 미리보기 문장을 설정 항목 제목(13px)보다 살짝 작은
+   12.5px 로 낮추고 여백·자간을 차분하게 다듬습니다 (글꼴·호칭 미리보기 모두). */
 .fprev{
-  margin:9px 0 0;font-family:var(--fam);font-size:16px;line-height:1.7;
-  font-weight:var(--fw,450);color:var(--ink);word-break:keep-all;
+  margin:8px 0 0;font-family:var(--fam);font-size:12.5px;line-height:1.65;
+  letter-spacing:.01em;font-weight:var(--fw,450);color:var(--ink-2);word-break:keep-all;
 }
 .fprev .nm{font-family:var(--fam-name);font-weight:var(--fw-emph,600)}
 html[data-nameemph="0"] .fprev .nm{font-weight:var(--fw,450)}
 /* 삼위 호칭 미리보기 — 설정에서 고른 글꼴이 그대로 보입니다 (v1.11.21) */
 .fsec>.seg{display:inline-flex;margin-top:9px}
-.dv-prev{margin:9px 0 0}
+.dv-prev{margin:8px 0 0;font-size:12.5px;line-height:1.6;letter-spacing:.01em;color:var(--ink-2)}
 .dv-prev .c-god,.dv-prev .c-jesus,.dv-prev .c-spirit,
 .dv-prev .c-angel,.dv-prev .c-name,.dv-prev .c-place{font-family:var(--fam-name,var(--fam));font-weight:var(--fw-emph,600)}
 html[data-divine-font="serif"] .dv-prev .c-god,
@@ -1507,8 +1519,7 @@ html[data-nameemph="0"] .dv-prev .c-place{font-weight:var(--fw,450)}
   #chapter{max-width:none;width:100%;margin:0;padding:0 clamp(18px,4vw,56px)}
   .bar{max-width:none;width:100%;margin:0;border-radius:0;padding:0 clamp(10px,2vw,26px)}
   .bottom{left:24px;right:24px;transform:none;width:auto;max-width:none;bottom:calc(12px + env(safe-area-inset-bottom))}
-  .sheet{left:50%;transform:translateX(-50%) translateY(102%);max-width:620px;border-radius:18px 18px 0 0}
-  .sheet.on{transform:translateX(-50%) translateY(0)}
+  .sheet{max-width:min(92vw,440px)}
   .h1{margin-top:2.1em}
 }
 
@@ -2561,7 +2572,7 @@ html.lp-hold #chapter{-webkit-user-select:none;user-select:none}
    알려 왔습니다. 시트를 세로 flex 로 두고 12색 격자만 안에서 스크롤하며, 안내 글과 적용 단추는
    늘 아래에 붙어 있습니다(390×844 · 360×640 · 320×568 에서 확인). */
 #sheet-lp{
-  max-height:92dvh;overflow:hidden;
+  max-height:min(88dvh,760px);overflow:hidden;
   display:flex;flex-direction:column;
   padding-bottom:calc(10px + env(safe-area-inset-bottom));
 }

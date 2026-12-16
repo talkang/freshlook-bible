@@ -1,6 +1,6 @@
 /* 레마 바이블 — Service Worker
    셸은 즉시, 본문 66권은 설치 후 백그라운드로 캐시합니다. */
-const VERSION = 'fl-v1.12.5';
+const VERSION = 'fl-v1.12.6';
 const SHELL = VERSION + '-shell';
 const DATA = VERSION + '-data';
 /* 웹글꼴(Noto Serif KR · Pretendard)은 판이 바뀜다고 다시 받지 않도록 별도 이름으로 둡니다 */

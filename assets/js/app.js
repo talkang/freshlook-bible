@@ -3174,7 +3174,10 @@
     if (id === 'sheet-settings') { setTrOpen(false); syncPrintSection(); }
     el.scrollTop = 0;
     sheetOpen = true;
-    if (!wasOn) {
+    /* v1.12.6 — 시트가 뜨면 «지금 기록 상태»가 {fl:'sheet'} 인지까지 봅니다.
+       첫 진입 기록이 없거나 다른 상태인데 wasOn 만 믿으면, 뒤로가기가 시트를 거치지
+       않고 앱 밖으로 나가 버립니다. */
+    if (!wasOn || !history.state || history.state.fl !== 'sheet') {
       try { history.pushState({ fl: 'sheet' }, ''); } catch (e) {}
     }
   }
@@ -3228,7 +3231,9 @@
     $('#veil').classList.remove('on');
     SHEET_TRAIL.length = 0;
     sheetOpen = false;
-    if (had && !fromPop) {
+    /* v1.12.6 — 현재 기록이 «우리가 세운 시트 칸»일 때만 history.back() 을 부릅니다.
+       그렇지 않으면 history.back() 이 앱 자체를 종료시킬 수 있습니다. */
+    if (had && !fromPop && history.state && history.state.fl === 'sheet') {
       try { history.back(); } catch (e) {}
     }
   }
@@ -5378,7 +5383,9 @@
     try { history.pushState({ fl: 'app' }, ''); } catch (e) {}
     // 뒤로 가기 → 시트 한 단계 (되돌아갈 곳이 없으면 시트를 닫고 본문으로)
     window.addEventListener('popstate', () => {
-      if (!sheetOpen) return;
+      /* v1.12.6 — 기억값(sheetOpen)이 아니라 «화면»도 함께 봅니다. 기억값이 어긋났을 때
+         시트가 떠 있는데도 그냥 지나가며 앱이 닫히던 자리를 막습니다. */
+      if (!sheetOpen && !document.querySelector('.sheet.on')) return;
       if (overlayOn()) return;                 // 부록·출력 화면이 위에 떠 있으면 그 화면이 맡습니다
       if (sheetStepBack()) {
         try { history.pushState({ fl: 'sheet' }, ''); } catch (e) {}   // 시트가 남아 있으니 자리를 다시 세워 둡니다
@@ -5386,6 +5393,21 @@
       }
       closeSheets(true);
     });
+    /* v1.12.6 — 크롬의 History Manipulation Intervention 은 «사용자 제스처 없이» 부른
+       pushState 를 무시합니다. 첫 터치·클릭·키 입력 때 기록이 비어 있으면 {fl:'app'} 칸을
+       한 번 세워 두어, 그 뒤 시트를 열고 닫을 때 기록이 어긋나지 않게 합니다. */
+    let histPrimed = false;
+    const primeHistory = () => {
+      if (histPrimed) return;
+      histPrimed = true;
+      try {
+        if (!history.state || !history.state.fl) history.pushState({ fl: 'app' }, '');
+      } catch (e) {}
+    };
+    window.addEventListener('pointerdown', primeHistory, { capture: true, passive: true });
+    window.addEventListener('touchstart', primeHistory, { capture: true, passive: true });
+    window.addEventListener('click', primeHistory, { capture: true });
+    window.addEventListener('keydown', primeHistory, { capture: true });
 
     // 키보드
     window.addEventListener('keydown', e => {
