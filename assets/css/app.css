@@ -1421,9 +1421,12 @@ html[data-nameemph="0"] .dv-prev .c-place{font-weight:var(--fw,450)}
   letter-spacing:.1em;color:var(--ink-faint);white-space:nowrap;
 }
 .sgrp-row .schips{flex:1;min-width:0}
-.sbook-row{display:flex;gap:6px;align-items:center}
-.schip-cur{flex:0 0 auto;max-width:52%;overflow:hidden;text-overflow:ellipsis}
-.schip-cur b{font-weight:500;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis}
+.sbook-row{display:flex;gap:6px;align-items:stretch}
+/* v1.12.5 — 왼쪽 「지금: 책」 단추와 오른쪽 책 고르기 단추를 반반으로 —
+   「예레미야 애가」처럼 긴 책 이름도 잘리지 않고 두 줄까지 들어갑니다 */
+.schip-cur{flex:1 1 50%;max-width:none;min-width:0;height:auto;min-height:31px;padding:5px 8px;box-sizing:border-box;
+  white-space:normal;word-break:keep-all;line-height:1.25;align-items:center;justify-content:center;text-align:center}
+.schip-cur b{font-weight:500;color:var(--ink-2);white-space:normal;word-break:keep-all;line-height:1.25}
 .schip-cur.on b{color:var(--accent)}
 .sbook-sel{
   flex:1;min-width:0;height:31px;padding:0 6px;border-radius:8px;
@@ -1432,7 +1435,7 @@ html[data-nameemph="0"] .dv-prev .c-place{font-weight:var(--fw,450)}
 }
 .sbook-sel:focus{border-color:var(--accent-line)}
 /* v1.12.5 — 소분류 책 고르기: 앱 테마를 따르는 작은 팝오버 (네이티브 select 대신) */
-.sbook-pick{position:relative;flex:1;min-width:0}
+.sbook-pick{position:relative;flex:1 1 50%;min-width:0}
 .sbook-btn{
   width:100%;height:31px;padding:0 8px 0 10px;border-radius:8px;
   display:flex;align-items:center;justify-content:space-between;gap:6px;

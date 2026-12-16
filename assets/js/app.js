@@ -4010,7 +4010,7 @@
          (안드로이드 시스템 다크 메뉴가 화이트 모드에서도 떠 폭이 넓게 열리던 자리) */
       const curB = bs.find(b => b.id === sc.book) || bs.find(b => b.id === curId) || {};
       html = '<div class="sbook-row">' +
-        '<button type="button" class="schip schip-cur' + (sc.book === curId ? ' on' : '') + '" data-scope-cur="1" title="지금 읽는 책으로 찾기">지금: <b>' + esc(curName) + '</b></button>' +
+        '<button type="button" class="schip schip-cur' + (sc.book === curId ? ' on' : '') + '" data-scope-cur="1" title="지금 읽는 책으로 찾기">현재: <b>' + esc(curName) + '</b></button>' +
         '<div class="sbook-pick">' +
           '<button type="button" class="sbook-btn" id="scopeBookBtn" aria-haspopup="listbox" aria-expanded="false">' +
             '<span>' + esc(curB.name || '책 고르기') + '</span><i aria-hidden="true">▾</i></button>' +
