@@ -218,8 +218,12 @@ body.fl-open{overflow:hidden}
 .fl-doc[data-ink="deep"] .fl-text{-webkit-text-stroke:.12pt currentColor}
 .fl-page{position:relative;overflow:hidden;background:#fff;--dq-rule:#D2D2D2;--c-qty:#B8530E}
 /* 규격·수량 주황은 종이에서도 같은 결 — 흑백 인쇄(.fl-mono)에서만 회색으로 바뀝니다 (v1.11.20) */
-/* 대화 왼쪽 실 (v1.11.7) — 종이에서는 연한 회색 한 줄기로만 */
-.fl-doc .dq:not(.inl){border-left:1.4pt solid var(--dq-rule);padding:.1em 0 .1em .85em;margin:.3em 0 .35em 1.1em}
+/* 대화 왼쪽 실 (v1.11.7) — 종이에서는 연한 회색 한 줄기로만
+   v1.11.44 — 위아래 여백(.3em / .35em / .1em)을 없애 화면(app.css 의 .dq:not(.inl)
+   margin:0 · padding:0)과 똑같이 조였습니다. 종이에서만 대화 줄 간격이 본문 줄보다
+   벌어져 보이던 자리입니다(탈님 12-16). 왼쪽 여백(.85em)만 남깁니다. */
+.fl-doc .dq:not(.inl){border-left:1.4pt solid var(--dq-rule);padding:0 0 0 .85em;margin:0 0 0 1.1em}
+.fl-doc .dq.cont:not(.inl){margin-top:0;padding-top:0}
 /* 글자 없는 대화 블록에는 실·여백을 그리지 않습니다 (v1.11.9 안전망) */
 .fl-doc .dq:empty{border-left:0!important;margin:0!important;padding:0!important}
 .fl-doc .dq2:not(.inl){border-left:1pt solid var(--dq-rule);padding-left:.7em;margin-left:1em}
