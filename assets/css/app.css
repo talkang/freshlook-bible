@@ -763,6 +763,16 @@ body.tr-dragging .trpick{pointer-events:none}
   padding-left:.7em;
   margin-left:1em;
 }
+/* v1.11.45 — 3겹 인용(.dq3): 인용 속의 인용 속의 인용 (창 50:16~17
+   「… 이르시기를 / 너희는 … 이르라 / 네 형들이 … 용서하라 / 하셨나니 …」).
+   굵기·색은 겹인용(.dq2)과 같게 두고 왼쪽 실만 한 겹 더 안쪽에 긋습니다. */
+.dq3{margin-left:2.15em;font-weight:var(--fw-soft,380);color:var(--tx-dq2)}
+.dq3:not(.inl){
+  border-left:1px solid var(--dq-rule,#CFCFCF);
+  padding-left:.6em;
+  margin-left:2em;
+}
+.dq3.cont:not(.inl){margin-top:0;padding-top:0}
 .dq.inl{display:inline;margin:0 0 0 .5em;font-weight:inherit}
 .dq.sq{font-weight:var(--fw-dq,410);color:var(--tx-sq)}
 .dq.jw,.jw{color:var(--c-jesus)}

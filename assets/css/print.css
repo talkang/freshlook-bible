@@ -227,6 +227,8 @@ body.fl-open{overflow:hidden}
 /* 글자 없는 대화 블록에는 실·여백을 그리지 않습니다 (v1.11.9 안전망) */
 .fl-doc .dq:empty{border-left:0!important;margin:0!important;padding:0!important}
 .fl-doc .dq2:not(.inl){border-left:1pt solid var(--dq-rule);padding-left:.7em;margin-left:1em}
+/* v1.11.45 — 3겹 인용(창 50:16~17)도 화면과 같이 왼쪽 실을 한 겹 더 */
+.fl-doc .dq3:not(.inl){border-left:.8pt solid var(--dq-rule);padding-left:.6em;margin-left:2em}
 .fl-in{position:absolute;bottom:0;display:flex;flex-direction:column}
 .fl-ph{
   flex:0 0 auto;display:flex;align-items:baseline;justify-content:space-between;gap:6mm;

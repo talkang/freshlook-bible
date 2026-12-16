@@ -418,10 +418,13 @@
     '01|24|39': [{ k: 'keep' }, { k: 'nest', a: '여쭈되', on: 1 }, { k: 'nest', a: '어찌하리이까', on: 0, after: 1 }],
     '01|24|40': [{ k: 'keep' }, { k: 'nest', a: '이르되', on: 1 }, { k: 'nest', a: '하시기로', on: 0 }],
     '01|24|41': [{ k: 'keep' }, { k: 'nest', a: '하시기로', on: 0 }],
-    '01|24|43': [{ k: 'keep' }, { k: 'nest', a: '청하기를', on: 1 }, { k: 'nest', a: '하라', on: 0, after: 1 }],
-    /* 24:42~44 — v1.11.43 (탈님 12-16): 「42 …말하기를 / 내 주인 아브라함의 하나님이여 … 44 주신 자가 되리이다 / 하며」 */
-    '01|24|42': [{ k: 'cut', a: '말하기를' }],
-    '01|24|44': [{ k: 'keep' }, { k: 'nest', a: '당신은', on: 1, after: 0 }, { k: 'nest', a: '하면', on: 0 },
+    /* 24:42~44 — v1.11.45 (탈님 12-16 22:29): 「42 말하기를 / 내 주인 아브라함의 하나님이여 …
+       44 주신 자가 되리이다 / 하며」 — 종이 라반에게 보고하는 말(.dq) 안에서 자기 기도를
+       겹인용(.dq2)으로 42절 「내 주인」부터 44절 「되리이다」까지 한 줄로 잇고, 「하며」는 바깥 대화입니다.
+       (43절의 「청하기를」·44절 「당신은」 안쪽 인용은 이 한 줄에 묻혀 사라지므로 걷어 냈습니다.) */
+    '01|24|42': [{ k: 'cut', a: '말하기를' }, { k: 'nest', a: '내 주인', on: 1, after: 0 }],
+    '01|24|43': [{ k: 'keep' }],
+    '01|24|44': [{ k: 'keep' }, { k: 'nest', a: '되리이다', on: 0, after: 1 },
                  { k: 'cut', a: '하며', after: 0 }],
     '01|25|22': [{ k: 'close', a: '어찌할꼬' }, { k: 'cut', a: '어찌할꼬' }],
     '01|25|30': [{ k: 'close', a: '먹게 하라' }, { k: 'cut', a: '먹게 하라' }],
@@ -489,7 +492,10 @@
        낱말은 개역개정 본문 그대로입니다(다른 역본에서는 그 낱말이 없으면 그대로 지나갑니다).
        14·45·46·47절은 겹인용(안쪽 수직선)과 45~47절 대화 연결을 함께 잡았습니다. */
     '01|24|14': [{ k: 'keep' }, { k: 'nest', a: '청하건대', on: 1, after: 0 }, { k: 'nest', a: '마시게 하라', on: 0, after: 1 },
-                 /* v1.11.43 — 탈님 12-16: 「…하리니 그의 대답이 / 마시라 … 마시게 하리라 / 하면 …」 */ 
+                 /* v1.11.45 — 탈님 12-16 22:29: 「…하리니 그의 대답이 / 마시라 … 마시게 하리라 / 하면 …」
+                    「마시라 … 마시게 하리라」는 소녀의 대답이라 겹인용(.dq2) 수직선을 두르고,
+                    「하면」부터는 다시 바깥 대화(종의 기도)입니다. */
+                 { k: 'nest', a: '마시라', on: 1, after: 0 }, { k: 'nest', a: '마시게 하리라', on: 0, after: 1 },
                  { k: 'cut', a: '마시라', after: 0 }, { k: 'cut', a: '하면', after: 0 }],
     '01|24|45': [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '마시게 하라', on: 0, after: 1 }],
     '01|24|46': [{ k: 'keep' }, { k: 'nest', a: '이르되', on: 1 }, { k: 'nest', a: '하리라', on: 0, after: 1 }],
@@ -510,8 +516,11 @@
     '01|31|12': [{ k: 'keep' }, { k: 'nest', a: '이르시되', on: 1, spk: 'divine' }],
     '01|31|13': [{ k: 'keep' }, { k: 'nest', a: '돌아가라', on: 0, after: 1 }],
     '01|32|4':  [{ k: 'nest', a: '말하기를', on: 1 }],
-    /* 창 32:9 — v1.11.43 (탈님 12-16): 「…명하시기를 / 네 고향, … 베풀리라 / 하셨나이다」 */
-    '01|32|9':  [{ k: 'cut', a: '명하시기를' }, { k: 'cut', a: '하셨나이다', after: 0 }],
+    /* 창 32:9 — v1.11.45 (탈님 12-16 22:29): 「…명하시기를 / 네 고향, … 베풀리라 / 하셨나이다」.
+       야곱의 기도(.dq) 안에 든 하나님의 말씀이라 「네 고향」부터 「베풀리라」까지가 겹인용(.dq2)입니다. */
+    '01|32|9':  [{ k: 'cut', a: '명하시기를' },
+                 { k: 'nest', a: '네 고향', on: 1, after: 0 }, { k: 'nest', a: '베풀리라', on: 0, after: 1 },
+                 { k: 'cut', a: '하셨나이다', after: 0 }],
     /* 창 32:5 — 「… 원하나이다 / 하라 / 하였더니」: 안쪽 인용은 「원하나이다」에서 닫고,
        「하라」는 바깥 대화, 「하였더니」는 서사입니다 (v1.11.35). */
     '01|32|5':  [{ k: 'keep' }, { k: 'nest', a: '원하나이다', on: 0, after: 1 },
@@ -533,8 +542,15 @@
                  { k: 'open', a: '내가 내', after: 0 }, { k: 'close', a: '받아 주리라' },
                  { k: 'cut', a: '함이었더라', after: 0 }],   // v1.11.35 — 「함이었더라」는 제 줄
     '01|32|30': [{ k: 'close', a: '함이더라', after: 0 }],   // v1.11.33 —「함이더라」는 대화 밖
-    /* 창 37:17 — v1.11.43 (탈님 12-16): 「…들으니 / 도단으로 가자 / 하더라 / 하니라 …」 */
-    '01|37|17': [{ k: 'cut', a: '들으니' }, { k: 'cut', a: '도단으로 가자' }, { k: 'cut', a: '하더라' }],
+    /* 창 37:17 — v1.11.45 (탈님 12-16 22:29): 「… 들으니 / 도단으로 가자 / 하더라 / 하니라 …」.
+       어떤 사람의 말(.dq) 안에 든 「도단으로 가자」만 겹인용(.dq2), 「하더라」는 그 사람의 말,
+       「하니라 요셉이 …」는 대화 밖 서술입니다. */
+    '01|37|17': [{ k: 'cut', a: '들으니' },
+                 { k: 'nest', a: '도단으로 가자', on: 1, after: 0 },
+                 { k: 'nest', a: '가자', on: 0, after: 1 }, { k: 'cut', a: '가자', after: 1 },
+                 { k: 'open', a: '하더라', after: 0 },
+                 { k: 'close', a: '하니라', after: 0 },
+                 { k: 'cut', a: '하니라', after: 0 }],
     '01|34|12': [{ k: 'closeEnd' }],
         /* 창 38:21~22 — 「… 창녀가 없느니라 / 그가 유다에게로 돌아와 이르되 …」: 뒷줄은 대화가 아니고
        새 문단에서 종의 보고가 다시 열립니다 (v1.11.35 — 탈님 12-16) */
@@ -573,11 +589,15 @@
                  { k: 'close', a: '하고', after: 0 }],
     '01|43|4':  [{ k: 'keep' }],
         '01|43|7':  [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '있느냐', on: 0, after: 1 }],
-    '01|44|4':  [{ k: 'nest', a: '이르기를', on: 1 }],
+    /* 창 44:4~5 — v1.11.45 (탈님 12-16 22:29): 「… 따라 + 가서 그들에게 이르기를 / 너희가 …
+       5절 … 악하도다 / 하라」. 요셉이 청지기에게 시킨 말(.dq)이 「따라 가서 그들에게 이르기를」까지
+       끊기지 않고(hold — 자동 종결구로 닫지 않음) 이어지고, 그 안의 전할 말이 겹인용(.dq2)입니다. */
+    '01|44|4':  [{ k: 'hold' },
+                 { k: 'nest', a: '너희가', on: 1, after: 0 }, { k: 'cut', a: '너희가', after: 0 }],
     '01|44|5':  [{ k: 'keep' }, { k: 'nest', a: '악하도다', on: 0, after: 1 },
                  /* v1.11.43 — 「…악하도다 / 하라 / 6절 청지기가 …」 */ 
                  { k: 'cut', a: '하라', after: 0 }],
-    '01|44|6':  [{ k: 'cut', a: '청지기가', after: 0 }],
+    '01|44|6':  [{ k: 'close', a: '청지기가', after: 0 }, { k: 'cut', a: '청지기가', after: 0 }],
     '01|44|10': [{ k: 'closeEnd' }],
         '01|44|14': [{ k: 'close', a: '유다와', after: 0 }, { k: 'cut', a: '유다와', after: 0 }],
     /* v1.11.41 — 창 44:18~34 는 유다의 한 대화입니다. 19~34절을 keep 으로 이어 붙이고,
@@ -598,8 +618,9 @@
     '01|44|31': [{ k: 'keep' }],
     '01|44|33': [{ k: 'keep' }],
     '01|44|34': [{ k: 'keep' }, { k: 'closeEnd' }],
-    /* 창 45:3 — v1.11.43 (탈님 12-16): 「… 살아 계시니이까 / 형들이 …」 */
-    '01|45|3':  [{ k: 'cut', a: '형들이', after: 0 }],
+    /* 창 45:3 — v1.11.45 (탈님 12-16 22:29): 「… 살아 계시니이까(여기까지만 대화) / 형들이 …」.
+       요셉의 말은 「살아 계시니이까」에서 닫고, 「형들이 그 앞에서 놀라서 …」는 서술입니다. */
+    '01|45|3':  [{ k: 'close', a: '형들이', after: 0 }, { k: 'cut', a: '형들이', after: 0 }],
     '01|45|5':  [{ k: 'keep' }],
     '01|45|6':  [{ k: 'keep' }],
     '01|45|7':  [{ k: 'keep' }],
@@ -659,18 +680,29 @@
     '01|49|32': [{ k: 'keep' }],
     '01|49|33': [{ k: 'close', a: '야곱이', after: 0 }],
     '01|50|4':  [{ k: 'keep' }],
-    /* v1.11.43 — 탈님 12-16: 「하였나니 + 나로 올라가서 … 오리이다 / 하라 / 하였더니 + 6절 바로가 …」.
-       「하였나니」 뒤에서 끊던 문단 나눔을 걷어 5절 앞줄과 잇고, 6절은 「하였더니」와 한 줄로 둡니다. */
-    '01|50|5':  [{ k: 'keep' }, { k: 'nest', a: '이르되', on: 1 }, { k: 'nest', a: '장사하라', on: 0, after: 1 },
-                 { k: 'close', a: '오리이다' }, { k: 'cut', a: '하라', after: 0 },
-                 { k: 'cut', a: '하였더니', after: 0 }],
+    /* 창 50:5 — v1.11.45 (탈님 12-16 22:29, «아까 내 설명이 틀렸어 다시»):
+       「/ 하였나니 / 나로 올라가서 … 오리이다 / 하라 / 하였더니 + 6절 바로가 …」.
+       요셉의 말(.dq) 안에서 「나로 올라가서 … 오리이다」가 바로에게 전할 말이라 겹인용(.dq2)이고,
+       「하라」는 바깥 대화, 「하였더니」는 서술이라 대화를 닫고 6절과 한 줄로 둡니다. */
+    '01|50|5':  [{ k: 'keep' }, { k: 'cut', a: '하였나니', after: 0 },
+                 { k: 'nest', a: '나로 올라가서', on: 1, after: 0 }, { k: 'cut', a: '나로 올라가서', after: 0 },
+                 { k: 'nest', a: '오리이다', on: 0, after: 1 },
+                 { k: 'cut', a: '하라 하였더니', after: 0 },
+                 { k: 'close', a: '하였더니', after: 0 }, { k: 'cut', a: '하였더니', after: 0 }],
     '01|50|16': [{ k: 'close', a: '요셉에게', after: 0 },
-                 { k: 'nest', a: '이르되', on: 1 },
-                 /* v1.11.43 — 「… 명령하여 이르시기를 / 17절 너희는 … 용서하라 / 하셨나니 … 용서하소서 / 하매 …」 */
-                 { k: 'cut', a: '이르시기를' }],
-    '01|50|17': [{ k: 'keep' }, { k: 'nest', a: '용서하라', on: 0, after: 1 }, { k: 'nest', a: '용서하소서', on: 0 },
+                 /* v1.11.45 — 「… 명령하여 이르시기를 / 17절 너희는 … 이르라 / 네 형들이 … 용서하라 /
+                    하셨나니 … 용서하소서 / 하매 …」 — 3겹 인용(.dq3)까지 씁니다.
+                    안쪽 인용은 「이르시기를」 뒤 빈 자리에서 열어 다음 절 17 번호부터 들어가게 하고,
+                    문단도 그 자리에서 나눕니다. */
+                 { k: 'nest', a: '이르시기를', on: 1, after: 1 },
+                 { k: 'cut', a: '이르시기를', after: 1 }],
+    '01|50|17': [{ k: 'keep' },
+                 { k: 'nest', a: '이르라', on: 0, after: 1, lvl: 2 },
+                 { k: 'nest', a: '네 형들이', on: 1, after: 0, lvl: 3 },
+                 { k: 'cut', a: '네 형들이', after: 0 },
+                 { k: 'nest', a: '용서하라', on: 0, after: 1, lvl: 3 },
                  { k: 'cut', a: '하셨나니', after: 0 }, { k: 'cut', a: '하매', after: 0 },
-                 { k: 'closeEnd' }],
+                 { k: 'close', a: '하매', after: 0 }],
     '01|50|25': [{ k: 'nest', a: '내 해골을', on: 1, after: 0 }, { k: 'nest', a: '올라가겠다', on: 0, after: 1 }],
 
     /* ── v1.11.40 — 탈님 12-16 제보: 창세기 단락·겹인용 14건 ──
@@ -1085,9 +1117,11 @@
           const nop = group.find(x => x.k === 'nest') || {};
           const ispk = nop.spk || r.spk;
           const spkSet = nop.spk ? 1 : 0;
+          /* v1.11.45 — 표에 lvl: 3 을 적으면 3겹 인용(.dq3)입니다 (창 50:16~17). */
+          const nlvl = nop.lvl || 2;
           if (st) { st.nest = 1; st.adq = true; st.adqSpan = true; }
-          if (!tail) { out.push({ type: 'an', lvl: 2, spk: ispk, spkSet: spkSet }); break; }   // 다음 글자부터 안쪽
-          r = { type: 'a', lvl: 2, open: true, spk: ispk, spkSet: spkSet, text: tail };
+          if (!tail) { out.push({ type: 'an', lvl: nlvl, spk: ispk, spkSet: spkSet }); break; }   // 다음 글자부터 안쪽
+          r = { type: 'a', lvl: nlvl, open: true, spk: ispk, spkSet: spkSet, text: tail };
           continue;
         }
         /* 닫은 뒤 남은 글자 — 대화가 닫혔으면 서사(자동 분리)로, 안쪽 인용이면 이어짐으로 */
@@ -1647,7 +1681,7 @@
   function contCls(st, inline) {
     const lvl = (st && st.lvl) || 1;
     const small = !(st && st.dq);
-    let cls = (lvl >= 2 ? 'dq dq2' : 'dq') + (small ? ' sq' : '') +
+    let cls = (lvl >= 3 ? 'dq dq3' : lvl >= 2 ? 'dq dq2' : 'dq') + (small ? ' sq' : '') +
       (lvl >= 2 ? '' : speakerCls(st));
     if (inline) cls += ' inl';
     return cls;
@@ -1999,20 +2033,23 @@
       if (!stack.length) stack.push({ cls: contCls(ctx.state, inline), qm: '', open: false });
     }
 
-    /* pre — 처음 열리는 대화 span 안쪽 맨 앞에 넣을 글자(절 번호) */
+    /* pre — 처음 열리는 대화 span 안쪽 맨 앞에 넣을 글자(절 번호)
+       v1.11.45 — 겹인용(.dq2)·3겹 인용(.dq3)이 한 줄을 차지하므로, 절 번호는 «가장 안쪽»
+       대화 줄 안에 넣습니다. 그래야 다음 절이 안쪽 인용으로 시작해도 「17 너희는 …」처럼
+       번호와 본문이 한 줄에 놓입니다 (창 50:16~17). */
     const openAll = (pre) => {
-      let put = false;
-      for (let i = 0; i < stack.length; i++) {
-        const e = stack[i];
-        if (e.open) continue;
+      const pending = stack.filter(e => !e.open);
+      if (!pending.length) return false;
+      for (let i = 0; i < pending.length; i++) {
+        const e = pending[i];
         /* v1.11.40 — 앞 줄·앞 문단에서 이어진 대화 조각에는 cont 를 답니다.
            CSS 가 이 조각의 위 여백을 없애 왼쪽 실이 한 줄로 이어집니다 (창 42:30~34). */
         html += '<span class="' + e.cls + (e.carry ? ' cont' : '') + '">';
-        if (pre && !put) { html += pre; put = true; }
+        if (pre && i === pending.length - 1) html += pre;
         if (e.qm && !e.qmDone) html += '<i class="qm">' + e.qm + '</i>';
         e.open = true; e.qmDone = true;
       }
-      return put;
+      return true;
     };
     const closeTop = () => {
       const top = stack.pop();
@@ -2055,22 +2092,29 @@
         }
         /* v1.11.28 — 글자 없이 «안쪽 대화»만 여는 표지(창 27:6 끝 「이르시기를」).
            다음 글자부터 .dq2 가 열리도록 자리만 잡아 둡니다.
-           v1.11.29 — 표가 화자를 정했으면 그 색을 함께 답니다. */
-        if (r.type === 'an') { stack.push({ cls: 'dq dq2' + (r.spkSet ? speakerCls({ speaker: r.spk }) : ''), qm: '', open: false }); continue; }
+           v1.11.29 — 표가 화자를 정했으면 그 색을 함께 답니다.
+           v1.11.45 — lvl 3 은 3겹 인용(.dq3, 창 50:16~17). */
+        if (r.type === 'an') {
+          stack.push({ cls: (r.lvl >= 3 ? 'dq dq3' : 'dq dq2') + (r.spkSet ? speakerCls({ speaker: r.spk }) : ''), qm: '', open: false });
+          continue;
+        }
         /* 인용부호만 남은 대화(…「' 」)는 블록을 만들지 않습니다 */
         const plain = (r.text || '').replace(/[\s'"\u201c\u201d\u2018\u2019]/g, '');
         if (r.type !== 'n' && r.open && plain) {
           let cls, qm = '';
           if (r.type === 'a') {
             /* v1.11.28 — 겹인용(안쪽 수직선, .dq2)
-               v1.11.29 — 표가 화자를 정한 안쪽 인용은 그 색까지(창 3:3 하나님 말씀 .dw) */
-            cls = (r.lvl >= 2 ? 'dq dq2' + (r.spkSet ? speakerCls({ speaker: r.spk }) : '') : 'dq' + runSpkCls(r, ctx));
+               v1.11.29 — 표가 화자를 정한 안쪽 인용은 그 색까지(창 3:3 하나님 말씀 .dw)
+               v1.11.45 — lvl 3 은 3겹 인용(.dq3, 창 50:16~17) */
+            cls = (r.lvl >= 3 ? 'dq dq3' + (r.spkSet ? speakerCls({ speaker: r.spk }) : '')
+                 : r.lvl >= 2 ? 'dq dq2' + (r.spkSet ? speakerCls({ speaker: r.spk }) : '')
+                 : 'dq' + runSpkCls(r, ctx));
           } else if (r.type === 'q') {
-            cls = (r.lvl >= 2 ? 'dq dq2' : 'dq') + (r.lvl >= 2 ? '' : runSpkCls(r, ctx));
+            cls = (r.lvl >= 3 ? 'dq dq3' : r.lvl >= 2 ? 'dq dq2' : 'dq') + (r.lvl >= 2 ? '' : runSpkCls(r, ctx));
             qm = '"';
           } else {
             const long = (r.text || '').replace(/\u0001\d+\u0002/g, '').length >= 30;
-            cls = (r.lvl >= 2 ? 'dq dq2 sq' : 'dq sq') + (long ? ' sqbox' : '') +
+            cls = (r.lvl >= 3 ? 'dq dq3 sq' : r.lvl >= 2 ? 'dq dq2 sq' : 'dq sq') + (long ? ' sqbox' : '') +
               (r.lvl >= 2 ? '' : runSpkCls(r, ctx));
             qm = "'";
           }
@@ -2169,8 +2213,8 @@
           if (r.type !== 'n' && r.open && plain) {
             const spk = (r.lvl >= 2) ? (r.spkSet ? speakerCls({ speaker: r.spk }) : '') : runSpkCls(r, ctx);
             const cls = r.type === 'a'
-              ? ('dq inl' + spk)
-              : ('dq inl' + (r.lvl >= 2 ? ' dq2' : '') + (r.type === 's' ? ' sq' : '') + spk);
+              ? ('dq inl' + (r.lvl >= 3 ? ' dq3' : '') + spk)
+              : ('dq inl' + (r.lvl >= 3 ? ' dq3' : r.lvl >= 2 ? ' dq2' : '') + (r.type === 's' ? ' sq' : '') + spk);
             stack.push({ cls: cls, qm: r.type === 'a' ? '' : (r.type === 'q' ? '"' : "'"), open: false });
           }
           const body = inner(r, ctx);
