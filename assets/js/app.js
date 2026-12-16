@@ -3112,13 +3112,17 @@
     if (cur === id) { sheetShow(id); return; }
     if (cur) SHEET_TRAIL.push({ id: cur, top: sheetTopOf(cur) });
     else SHEET_TRAIL.length = 0;        // 본문에서 새로 열면 새 흐름입니다
+    /* v1.11.40 — 「시트가 떠 있는가」를 기억값이 아니라 «화면»에서 다시 봅니다.
+       기억값이 어긋나면 기록을 안 쌓아, 안드로이드 뒤로가기가 시트를 닫지 않고
+       앱을 끝내 버렸습니다. */
+    const wasOn = !!document.querySelector('.sheet.on');
     const el = sheetShow(id);
     if (!el) return;
     // 읽기 설정은 열 때마다 번역본 목록을 접은 채로 시작합니다
     if (id === 'sheet-settings') { setTrOpen(false); syncPrintSection(); }
     el.scrollTop = 0;
-    if (!sheetOpen) {
-      sheetOpen = true;
+    sheetOpen = true;
+    if (!wasOn) {
       try { history.pushState({ fl: 'sheet' }, ''); } catch (e) {}
     }
   }
@@ -3167,14 +3171,13 @@
     });
   }
   function closeSheets(fromPop) {
+    const had = sheetOpen || !!document.querySelector('.sheet.on');
     $$('.sheet').forEach(s => s.classList.remove('on'));
     $('#veil').classList.remove('on');
     SHEET_TRAIL.length = 0;
-    if (sheetOpen && !fromPop) {
-      sheetOpen = false;
+    sheetOpen = false;
+    if (had && !fromPop) {
       try { history.back(); } catch (e) {}
-    } else {
-      sheetOpen = false;
     }
   }
 
@@ -5131,6 +5134,9 @@
     }, { passive: true });
     $('#reader').addEventListener('touchcancel', pinchEnd, { passive: true });
 
+    /* v1.11.40 — 앱 첫 화면에도 기록을 한 칸 세워 둡니다. 시트·부록을 모두 닫은 뒤
+       뒤로가기 한 번에 앱이 끝나지 않고 앱 안으로 한 번 돌아옵니다. */
+    try { history.pushState({ fl: 'app' }, ''); } catch (e) {}
     // 뒤로 가기 → 시트 한 단계 (되돌아갈 곳이 없으면 시트를 닫고 본문으로)
     window.addEventListener('popstate', () => {
       if (!sheetOpen) return;

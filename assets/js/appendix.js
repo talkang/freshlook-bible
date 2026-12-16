@@ -78,7 +78,7 @@
     pod.id = 'apxPodium';
     pod.innerHTML =
       '<header class="apx-head">' +
-        '<button class="apx-back" id="pdBack" type="button" aria-label="닫기">✕</button>' +
+        '<button class="apx-back" id="pdBack" type="button" aria-label="뒤로">‹</button>' +
         '<div class="apx-titles"><div class="apx-eyebrow">PODIUM</div>' +
         '<div class="apx-title" id="pdTitle">강단 모드</div></div>' +
         '<div class="apx-acts">' +
@@ -130,7 +130,13 @@
       try { history.pushState({ apx: 1 }, ''); } catch (e) {}
       return;
     }
+    /* v1.11.40 — 첫 화면에서도 «닫기(✕)»가 아니라 «한 단계 뒤로»입니다.
+       부록·찬송가를 열어 준 메뉴(목차·부록 목록)가 뒤에 남아 있으면 그 화면으로 돌아가고,
+       그 기록도 한 칸 다시 세워 다음 뒤로가기가 메뉴를 닫게 합니다. */
     close(true);
+    if (document.querySelector('.sheet.on')) {
+      try { history.pushState({ fl: 'sheet' }, ''); } catch (e) {}
+    }
   }
 
   function close(fromPop) {
@@ -154,9 +160,10 @@
     $('#apxEyebrow').textContent = v.sub || 'APPENDIX';
     $('#apxTitle').textContent = v.title || '부록';
     var bk = $('#apxBack');
-    var deep = S.stack.length > 1;
-    bk.textContent = deep ? '‹' : '✕';
-    bk.setAttribute('aria-label', deep ? '뒤로' : '닫기');
+    /* v1.11.40 — 찬송가·교독문 어느 화면에서든 «종료(✕)» 대신 «‹ 뒤로» — 누르면
+       바로 성경 본문으로 튕기지 않고 한 단계(개별 곡 → 목록 → 부록 메뉴) 물러납니다. */
+    bk.textContent = '‹';
+    bk.setAttribute('aria-label', '뒤로');
     bk.style.visibility = 'visible';
     var acts = $('#apxActs');
     acts.innerHTML = v.acts || '';

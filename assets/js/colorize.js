@@ -255,7 +255,14 @@
   const RULES = [
     // 예수님 (호칭 포함)
     /* '예수아'(스 2장·느 7장 등 15회)는 사람 이름이라 '예수'로 잡지 않습니다 (v1.11.9) */
-    { cls: 'c-jesus', re: /(예수 그리스도|예수께서|예수님|예수(?!아)|그리스도|메시아|인자(?!하)|하나님의 아들(?!들)|다윗의 자손|주 예수|나사렛 예수)/g },
+    { cls: 'c-jesus', re: /(예수 그리스도|예수께서|예수님|예수(?!아)|그리스도|메시아|하나님의 아들(?!들)|다윗의 자손|주 예수|나사렛 예수)/g },
+    /* v1.11.40 — 「인자」는 신약에서만 예수님 호칭입니다.
+       구약의 「인자」는 «인자함·인자를 베푸시매»처럼 «자비·은혜»라는 보통 명사라
+       보라(예수님) 고딕이 붙으면 안 됩니다 — 창 24:49 「인자함과 진실함으로」가
+       예전 규칙 `인자(?!하)`에 걸린 것은 «하» 한 글자만 보고 «함·한·히»를 보지
+       않았기 때문입니다. 이제 신약(40권 이후)에서만, «하/한/함/히/합/해»가 아닌
+       자리의 「인자」만 예수님 호칭으로 칩니다. */
+    { cls: 'c-jesus', nt: true, re: /(?<![가-힣])인자(?![하한함히합해])/g },
     // 성령님 — v1.11.27: 다른 역본의 '하나님의 신'·'하느님의 기운'도 함께 잡습니다
     { cls: 'c-spirit', re: /(성령님|성령|하나님의 영|하느님의 영|하나님의 신|하느님의 신|하느님의 기운|하나님의 기운|주님의 영|보혜사|진리의 영)/g },
     // 하나님 — v1.11.27: 공동번역·가톨릭의 '야훼'도 잡습니다
@@ -916,7 +923,7 @@
     ['내가 내 언약을 나와 너 및 네 대대 후손 사이에 세워서 영원한 언약을 삼고 너와 네 후손의 하나님이 되리라','c-god','01',17,0,'serif'],
     ['내가 너와 네 후손에게 네가 거류하는 이 땅 곧 가나안 온 땅을 주어 영원한 기업이 되게 하고 나는 그들의 하나님이 되리라','c-god','01',17,0,'serif'],
     ['내가','c-god','01',18,19,'serif',0],
-    ['그 아이에게 네 손을 대지 말라 그에게 아무 일도 하지 말라 네가 네 아들 네 독자까지도 내게 아끼지 아니하였으니 내가 이제야 네가 하나님을 경외하는 줄을 아노라','c-god','01',22,0,'serif'],
+    ['그 아이에게 네 손을 대지 말라 그에게 아무 일도 하지 말라 네가 네 아들 네 독자까지도 내게 아끼지 아니하였으니 내가 이제야 네가 하나님을 경외하는 줄을 아노라','c-angel','01',22,0,'serif'],
     ['하나님','c-god','01',22,12,'gothic',0],
     ['여호와의','c-god','01',22,14,'serif',0],
     ['산','c-god','01',22,14,'serif'],
@@ -996,7 +1003,7 @@
     ['아비멜렉의 종들','c-name','01',21,25,'gothic'],
     ['일곱','c-qty','01',21,29,'serif'],
     ['내','c-god','01',22,2,'serif', 0],
-    ['제삼일','c-dur','01',22,4,'serif'],
+    ['제삼일','c-dur','01',22,4,'gothic'],
     ['이 일','plain','01',22,20,'gothic'],
     ['밀가','c-name','01',22,20,'gothic'],
     ['가나안','c-place','01',23,19,'serif'],
@@ -1019,7 +1026,6 @@
     ['하기로','plain','01',31,11,'gothic'],
     ['내가','plain','01',31,11,'gothic'],
     ['내','plain','01',31,11,'gothic'],
-    ['벧엘의','c-god','01',31,13,'gothic'],
     ['라헬','c-speaker','01',31,14,'gothic'],
     ['길르앗 산','c-place','01',31,21,'gothic'],
     ['삼','c-god','01',31,24,'serif'],
@@ -1276,7 +1282,7 @@
     ['아내와','c-angel','01',19,15,'serif',0],
     ['아내','c-angel','01',19,15,'serif'],
     /* 화자 — 파랑 */
-    ['여호와의 사자','c-speaker','01',22,11,'gothic'],
+    ['여호와의 사자','c-angel','01',22,11,'gothic',0],
     ['내가','c-speaker','01',41,24,'gothic'],
     ['그 땅의 주인','c-speaker','01',42,33,'gothic',0],   // 탈님이 보낸 「그 땅위 주인」은 본문 표기 「그 땅의 주인」입니다
     /* 청자 — 하늘 */
@@ -1348,7 +1354,7 @@
     ['나의','c-god','01',28,21,'gothic'],
     ['주께서','c-god','01',32,12,'gothic'],
     ['내가 반드시 네게 은혜를 베풀어 네 씨로 바다의 셀 수 없는 모래와 같이 많게 하리라','c-god','01',32,12,'serif'],
-    ['나는 벧엘의 하나님이라 네가 거기서 기둥에 기름을 붓고 거기서 내게 서원하였으니 지금 일어나 이 곳을 떠나서 네 출생지로 돌아가라','c-god','01',31,0,'serif'],
+    ['나는 벧엘의 하나님이라 네가 거기서 기둥에 기름을 붓고 거기서 내게 서원하였으니 지금 일어나 이 곳을 떠나서 네 출생지로 돌아가라','c-angel','01',31,0,'serif'],
     ['이스라엘','c-speaker','01',37,14,'gothic'],
     ['작은','c-listener','01',19,34,'serif'],
     ['아브라함','c-listener','01',20,9,'serif'],
@@ -1412,6 +1418,111 @@
     ['이제 주의 종으로 그 아이를 대신하여 머물러 있어 내 주의 종이 되게 하시고 그 아이는 그의 형제들과 함께 올려 보내소서','plain','01',44,0,'gothic'],
     ['그 아이가 나와 함께 가지 아니하면 내가 어찌 내 아버지에게로 올라갈 수 있으리이까 두렵건대 재해가 내 아버지에게 미침을 보리이다','plain','01',44,0,'gothic'],
     ['씩','plain','01',45,22,'gothic'],
+    /* v1.11.40 — 창 31:11~13 겹인용 속 낱말: 바깥은 천사 금색 명조를 그대로 두고
+       안쪽 「야곱」(검정 고딕)·「벧엘」(분홍 명조)·「하나님」(보라 고딕)만 살립니다. */
+    ['야곱','c-name','01',31,11,'gothic'],
+    ['벧엘','c-place','01',31,13,'serif',0],
+    ['하나님','c-god','01',31,13,'gothic',0],
+    /* ── v1.11.40 — 2026-12-16 탈님 인명·지명·색상 수정 목록(창세기 98건) ──
+       이름(검정 고딕)·지명(분홍 명조)·하나님·천사(금색)·화자·기간·규격(주황)·색 해제.
+       「열두 령제」는 본문 표기 「열두 형제」, 「아 [31:11]」은 「야곱아」로 확인해 넣었습니다. */
+    ['아브람','c-name','01',17,1,'gothic',0],
+    ['아비멜렉','c-name','01',20,8,'gothic',0],
+    ['에서','c-name','01',27,24,'gothic',0],
+    ['야곱','c-name','01',27,22,'gothic',0],
+    ['야곱','c-name','01',31,24,'gothic',0],
+    ['스올','c-name','01',37,35,'gothic',0],
+    ['히브리','c-name','01',41,0,'gothic'],
+    ['스올','c-name','01',44,31,'gothic',0],
+    ['이스라엘','c-name','01',49,0,'gothic'],
+    ['헷','c-name','01',49,0,'gothic'],
+    ['에브론','c-name','01',49,0,'gothic'],
+    ['헷','c-name','01',50,13,'gothic',0],
+    ['에브론','c-name','01',50,0,'gothic'],
+    ['가나안','c-place','01',24,37,'serif',0],
+    ['술','c-place','01',16,7,'serif',0],
+    ['막벨라','c-place','01',23,9,'serif',0],
+    ['가나안','c-place','01',24,3,'serif',0],
+    ['하늘의 문','c-god','01',28,17,'serif',0],
+    ['아내','c-god','01',20,7,'serif',0],
+    ['이 땅을 네 씨에게 주리라','c-god','01',24,7,'serif'],
+    ['하나님의 군대','c-god','01',32,2,'serif',0],
+    ['전능한','c-god','01',35,11,'gothic',0],
+    ['여호와의 사자','c-angel','01',22,11,'gothic',0],
+    ['사자','c-angel','01',22,12,'gothic',0],
+    ['하나님의 사자','c-angel','01',28,12,'gothic',0],
+    ['야곱아','c-angel','01',31,11,'serif'],
+    ['네 눈을 들어 보라 양 떼를 탄 숫양은 다 얼룩무늬 있는 것, 점 있는 것과 아롱진 것이니라 라반이 네게 행한 모든 것을 내가 보았노라','c-angel','01',31,0,'serif'],
+    ['하나님의 사자들','c-angel','01',32,1,'gothic',0],
+    ['이삭','c-speaker','01',27,22,'gothic',0],
+    ['제삼일','c-dur','01',22,4,'gothic'],
+    ['정오','c-dur','01',43,0,'gothic'],
+    ['이 년','c-dur','01',45,6,'serif',0],
+    ['그 날','c-dur','01',3,8,'gothic',0],
+    ['창조되던 날','c-dur','01',5,2,'gothic',0],
+    ['여러 날','c-dur','01',21,34,'serif',0],
+    ['몇 날','c-dur','01',27,44,'serif',0],
+    ['칠 일 길','c-dur','01',31,23,'serif',0],
+    ['열두','c-qty','01',17,20,'gothic',0],
+    ['두령','c-qty','01',17,20,'gothic',0],
+    ['십분의 일','c-qty','01',28,22,'serif',0],
+    ['십분의 일','c-qty','01',14,20,'serif',0],
+    ['두','c-qty','01',32,0,'serif'],
+    ['두','c-qty','01',32,22,'gothic'],
+    ['한','c-qty','01',32,8,'serif'],
+    ['오분의 일','c-qty','01',41,34,'serif'],
+    ['열두 형제','c-qty','01',42,0,'gothic'],
+    ['열두 형제','c-qty','01',42,13,'gothic',0],
+    ['한 사람','c-qty','01',42,13,'gothic',0],
+    ['하나','c-qty','01',42,13,'gothic'],
+    ['두 아들','c-qty','01',48,0,'gothic'],
+    ['세 아들','c-qty','01',6,10,'gothic',0],
+    ['다섯 왕','c-qty','01',14,9,'gothic',0],
+    ['한 오라기','c-qty','01',14,23,'serif',0],
+    ['한 가닥','c-qty','01',14,23,'serif',0],
+    ['사람','c-qty','01',18,2,'serif',0],
+    ['두 딸','c-qty','01',19,0,'gothic'],
+    ['은','c-qty','01',20,16,'serif',0],
+    ['한 민족','c-qty','01',21,13,'gothic',0],
+    ['두 사람','c-qty','01',21,0,'gothic'],
+    ['두 종','c-qty','01',22,3,'gothic',0],
+    ['두 사람','c-qty','01',22,0,'gothic'],
+    ['한 숫양','c-qty','01',22,13,'serif',0],
+    ['여덟 사람','c-qty','01',22,23,'gothic',0],
+    ['지도자들','c-qty','01',25,16,'gothic',0],
+    ['세 아들','c-qty','01',29,34,'gothic',0],
+    ['두 여종','c-qty','01',33,1,'gothic',0],
+    ['한 민족','c-qty','01',34,22,'gothic',0],
+    ['두 아들','c-qty','01',34,25,'gothic',0],
+    ['두 사람','c-qty','01',36,7,'gothic',0],
+    ['열한 별','c-qty','01',37,9,'serif',0],
+    ['한 무리','c-qty','01',37,25,'gothic',0],
+    ['일곱 암소','c-qty','01',41,0,'serif'],
+    ['일곱 이삭','c-qty','01',41,0,'serif'],
+    ['일곱 살진 소','c-qty','01',41,20,'serif',0],
+    ['일곱','c-qty','01',41,26,'serif',0],
+    ['일곱','c-qty','01',41,26,'serif',2],
+    ['일곱 소','c-qty','01',41,27,'serif',0],
+    ['암소','c-qty','01',41,26,'serif',0],
+    ['이삭','c-qty','01',41,26,'serif',0],
+    ['열두 형제','c-qty','01',42,32,'gothic',0],
+    ['하나','c-qty','01',42,32,'gothic',0],
+    ['갑절의 돈','c-qty','01',43,0,'serif'],
+    ['두 아들','c-qty','01',44,27,'gothic',0],
+    ['옷','c-qty','01',45,22,'serif'],
+    ['다섯 명','c-qty','01',47,2,'gothic',0],
+    ['한 족속','c-qty','01',48,19,'gothic',0],
+    ['여러 민족','c-qty','01',48,19,'gothic',0],
+    ['외삼촌','plain','01',30,33,'',0],
+    ['굴','plain','01',23,9,'',0],
+    ['네','plain','01',24,23,'',0],
+    ['인자','plain','01',24,49,'',0],
+    ['소와 낙타를','plain','01',32,7,'',0],
+    ['자녀','plain','01',37,0,''],
+    ['살진','plain','01',41,20,'',0],
+    ['또 주의 종들에게 말씀하시되','plain','01',44,23,'',0],
+    ['기한','plain','01',50,0,''],
+
   ];
   /* ---------- 다역본 표기 대응 (v1.11.27) ----------
      탈님이 개역개정에서 정한 낱말을 다른 번역본이 다른 표기로 씁니다.
@@ -1769,6 +1880,7 @@
        낱말별로 이번 토막에 나온 자리 수를 더해 둡니다. */
   function userMarks(raw, sel, marks, counts, weak) {
     if (!sel || !sel.re) return;
+    const startN = marks.length;
     const base = counts || null;
     /* v1.11.31 — 이 호출 «전부터» 있던 표시(더 우선하는 표시)의 수.
        weak 를 넘기면 이 앞쪽 표시와 겹치는 부분만 빼고 나머지를 «바탕»(weak)으로 칠합니다. */
@@ -1798,8 +1910,8 @@
         const m = marks[i];
         if (!(m.s < e && m.e > s)) continue;
         marks.splice(i, 1);
-        if (m.s < s) marks.push({ s: m.s, e: s, cls: m.cls });
-        if (m.e > e) marks.push({ s: e, e: m.e, cls: m.cls });
+        if (m.s < s) marks.push({ s: m.s, e: s, cls: m.cls, b: m.b });
+        if (m.e > e) marks.push({ s: e, e: m.e, cls: m.cls, b: m.b });
       }
     };
     /* [s,e) 에서 앞서 들어온 표시(marks[0..keepN))를 빼고 남는 앞뒤 조각 (v1.11.31)
@@ -1831,7 +1943,9 @@
       const s = mu.index, e = wordEnd(raw, s + w.length);
       if (s === e) continue;
       const cls0 = markCls(w, ent.cls, ent.f);
-      if (!overlaps(marks, s, e)) { marks.push({ s: s, e: e, cls: cls0 }); continue; }
+      /* b:1 — 탈님이 정한 기본 사전(장·절) 표시. 자동 규칙과 구별해 두어, 뒤에 오는
+         «늦은 한 번 더»(lateBuiltin)가 글꼴만 보태려다 이 표시를 걷어 내지 않게 합니다 (v1.11.40) */
+      if (!overlaps(marks, s, e)) { marks.push({ s: s, e: e, cls: cls0, b: 1 }); continue; }
       if (!keepN || !weak) continue;
       /* v1.11.31 — 더 우선하는 좁은 표시(탈님이 정한 「아내」 등)와 겹친다고 이 구절을 통째로
          버리지 않고, 겹치지 않는 앞뒤 조각만 칠합니다. 창 18:9 「네 아내 사라가 어디 있느냐」에서
@@ -1864,7 +1978,7 @@
           }
           if (taken) continue;
           carve(s, e);
-          marks.push({ s, e, cls: markCls(w, hit.cls, hit.f) });
+          marks.push({ s, e, cls: markCls(w, hit.cls, hit.f), b: 1 });
         }
       }
     }
@@ -1876,7 +1990,10 @@
        안쪽 낱말을 모은 뒤, 넓은 표시를 그 좌우로 갈라 끼워 넣어 표시가 서로 겹치지 않게 합니다.
        (낱말 수가 적으면 훑지 않고, 낱말별 규칙은 한 번 만들어 둡니다 — 사전이 커져도 느려지지 않게) */
     if (sel.words.length < 2) return;
-    const wide = marks.slice();
+    /* v1.11.40 — 이번 호출에서 칠한 넓은 표시만 쪼갭니다. 앞선 호출(다른 범위)이 칠한
+       넓은 표시를 이 낱말로 쪼개면, 창 36:39 「메사합」(사람 이름)이 성경 전체 지명
+       「메사」+「합」으로 갈라집니다. */
+    const wide = marks.slice(startN);
     const inner = [];
     for (const m of wide) {
       const span = m.e - m.s;
@@ -1913,8 +2030,8 @@
       let pos = m.s;
       for (const c of list) {
         if (c.s < pos) continue;                      // 앞 낱말과 겹치면 버립니다
-        if (c.s > pos) parts.push({ s: pos, e: c.s, cls: m.cls });
-        parts.push({ s: c.s, e: c.e, cls: c.cls });
+        if (c.s > pos) parts.push({ s: pos, e: c.s, cls: m.cls, b: m.b });
+        parts.push({ s: c.s, e: c.e, cls: c.cls, b: 1 });
         pos = c.e;
       }
       if (pos < m.e) parts.push({ s: pos, e: m.e, cls: m.cls });
@@ -2067,8 +2184,14 @@
      먼저 칠하면(기간·청자·지명·인명) 기본 사전의 글꼴(고딕/명조)이 사라졌습니다.
      탈님이 12-16에 보낸 「롯 [19:5]」·「아브라함 [20:9]」·「일곱 [41:26~36]」이 그랬습니다.
      탈님 사전(USER) 표시는 marks 앞쪽 keepN 개라 그 자리는 건드리지 않습니다. */
-  function lateBuiltin(raw, sel, marks, keepN, base) {
+  function lateBuiltin(raw, sel, marks, keepN, base, plainOnly, protect) {
     if (!sel || !sel.re) return;
+    /* 이 절에만 정한 색이 덮은 자리는 장 전체 «해제»가 걷어 내지 않습니다 */
+    const kept = (s, e) => {
+      if (!protect) return false;
+      for (const p of protect) { if (p.s <= s && p.e >= e) return true; }
+      return false;
+    };
     const inUser = (s, e) => {
       for (let i = 0; i < keepN; i++) { const m = marks[i]; if (m && s < m.e && e > m.s) return true; }
       return false;
@@ -2077,13 +2200,44 @@
       for (let i = marks.length - 1; i >= keepN; i--) {
         const m = marks[i];
         if (!m || !(m.s < e && m.e > s)) continue;
+        if (kept(m.s, m.e)) continue;
+        /* v1.11.40 — 기본 사전이 이미 칠한 자리(안쪽 낱말 포함)는 걷어 내지 않습니다.
+           「야곱아」의 글꼴을 다시 칠하려다 그 안의 「야곱」 색을 잃던 자리입니다. */
+        if (m.b) continue;
         marks.splice(i, 1);
         if (m.s < s) marks.push({ s: m.s, e: s, cls: m.cls });
         if (m.e > e) marks.push({ s: e, e: m.e, cls: m.cls });
       }
     };
+    const carveInside = (s, e) => {
+      /* «색 해제»는 그 낱말에만 붙은 표시만 걷어 냅니다.
+         「일곱 이삭」(주황)처럼 넓은 구절 표시는 그대로 둡니다 — 낱말 하나를 풀려다
+         탈님이 따로 정한 구절 색까지 잃는 일을 막습니다. */
+      for (let i = marks.length - 1; i >= keepN; i--) {
+        const m = marks[i];
+        if (!m) continue;
+        if (m.s < s || m.e > e) continue;
+        if (kept(m.s, m.e)) continue;
+        if (m.cls === '__plain') continue;   // 이미 «보통 글씨»인 자리는 그대로 둡니다
+        /* 자동 규칙(인명·지명·예수님…)이 칠한 것만 걷어 냅니다. 기본 사전이 «더 긴 이름»의
+           일부로 칠한 자리(창 36:39 「메사합」 속 「메사」)까지 쪼개지 않습니다. */
+        if (m.b) continue;
+        marks.splice(i, 1);
+      }
+    };
     const put = (w, s, e, cls) => {
       if (s >= e || inUser(s, e)) return;
+      /* v1.11.40 — 「색·고딕 해제」(plain) 줄은 자동 규칙이 칠한 자리에서 그 표시를 걷어 냅니다.
+         예전에는 글꼴 지정(c-force-*) 줄만 늦게 다시 칠해서, 「인자 [창 24:49]」·「자녀 [창 37장]」처럼
+         «색을 빼 달라»는 줄은 자동 규칙(예수님·인명)에 늘 밀렸습니다. */
+      if (cls === '__plain') { carveInside(s, e); return; }
+      if (plainOnly) return;
+      /* v1.11.40 — 이 자리에 이미 «더 좁은 기본 사전» 표시가 있으면(「야곱아」 속의 「야곱」)
+         넓은 줄로 덮지 않습니다. 덮으면 안쪽 낱말 색이 사라집니다. */
+      for (let i = keepN; i < marks.length; i++) {
+        const mm = marks[i];
+        if (mm && mm.b && mm.s >= s && mm.e <= e && (mm.s > s || mm.e < e)) return;
+      }
       /* 글꼴을 콕 집은 줄만입니다 — 글꼴이 빈 줄('' = 그동안의 기본)이 자동 규칙의
          글꼴·안쪽 이름 색을 걷어 내면 안 됩니다 (창 10·11장 지명, 창 4:9 안쪽 이름). */
       if (!/c-force-(serif|gothic)/.test(cls)) return;
@@ -2373,7 +2527,11 @@
     }
 
     // 2) 어휘 규칙
+    /* v1.11.40 — 규칙 하나만 신약에서만 적용합니다 (nt:true — 예수님 「인자」) */
+    const scopeBk = (opts.scope && opts.scope.b) ? String(opts.scope.b) : '';
+    const inNT = !scopeBk || !/^\d\d$/.test(scopeBk) || Number(scopeBk) >= 40;
     for (const rule of RULES) {
+      if (rule.nt && !inNT) continue;
       rule.re.lastIndex = 0;
       while ((m = rule.re.exec(raw))) {
         const text = m[0];
@@ -2414,7 +2572,34 @@
       const sc2 = opts.scope;
       if (sc2 && sc2.b && sc2.ch) {
         const vk2 = sc2.v ? refKey(sc2.b, sc2.ch, sc2.v) : '';
+        const ck2 = chapKey(sc2.b, sc2.ch);
         if (vk2 && BUILTIN.vers[vk2]) lateBuiltin(raw, builtinSel('v', vk2), marks, userN, Object.create(null));
+        /* v1.11.40 — 그 장에만 정한 「색·고딕 해제」도 자동 규칙 뒤에 걷어 냅니다.
+           글꼴 줄은 그 장 전체 문장까지 다시 칠해 안쪽 이름 색을 걷어 낼 수 있으므로
+           여기서는 «해제(plain)» 줄만 적용합니다.
+           다만 그 °절에만° 따로 정한 색(창 41:26 「이삭」 주황)은 그 장 해제보다 우선합니다. */
+        if (BUILTIN.chaps[ck2]) {
+          let protect = null;
+          if (vk2 && BUILTIN.vers[vk2]) {
+            protect = [];
+            const psel = builtinSel('v', vk2);
+            if (psel && psel.re) {
+              psel.re.lastIndex = 0;
+              let pm;
+              while ((pm = psel.re.exec(raw))) {
+                let gi = 1;
+                while (gi < pm.length && pm[gi] === undefined) gi++;
+                const w = psel.words[gi - 1];
+                const ent = w !== undefined && psel.ent && psel.ent[w];
+                if (ent && ent.cls && ent.cls !== 'plain') {
+                  protect.push({ s: pm.index, e: wordEnd(raw, pm.index + w.length) });
+                }
+                if (!pm[0].length) psel.re.lastIndex++;
+              }
+            }
+          }
+          lateBuiltin(raw, builtinSel('c', ck2), marks, userN, Object.create(null), true, protect);
+        }
       }
     }
 

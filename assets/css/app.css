@@ -122,7 +122,8 @@
   --c-qty:     #E69148;
   --c-speaker: #5CA8FF;
   --c-listener:#7FE7FF;
-  --c-god:     #BA82FF;
+  /* v1.11.40 — 하나님 호칭도 말씀 블록(--tx-divine)과 같은 눈이 편한 보라로 통일 */
+  --c-god:     #D9C8F2;
   --c-jesus:   #FF5A60;
   --c-spirit:  #E85D9C;
   /* 천사 — 프레시룩 천사색(#A19638)을 어두운 화면에서도 읽히게 밝힌 따뜻한 금색 (v1.11.6) */
@@ -280,7 +281,7 @@ html[data-fw="bold"]{--fw:540;--fw-dq:500;--fw-soft:470;--fw-emph:700;--fw-head:
   --c-qty:     #C25E12;   /* 규격·수량 — 테라코타 주황 (v1.11.20) */
   --c-speaker: #1D63DC;   /* 화자 — 로열 블루 */
   --c-listener:#0284C7;   /* 청자 — 스카이 블루 */
-  --c-god:     #7C3AED;   /* 하나님 — 퍼플 */
+  --c-god:     #5B3A9E;   /* 하나님 — 말씀 블록(--tx-divine)과 같은 차분한 보라 (v1.11.40) */
   --c-jesus:   #D92D20;   /* 예수님 — 크림슨 */
   --c-spirit:  #B81D65;   /* 성령님 — 마젠타 */
   /* 천사 — 흰 종이에서 또렷한 진금색 (v1.11.6) */
@@ -639,7 +640,9 @@ body.tr-dragging .trpick{pointer-events:none}
 .p .v{margin:0;text-indent:0}
 /* v1.11.28 — 한 절 안에서 문단을 나눈 자리(「어찌할꼬 / 하고 가서」)는
    다른 문단과 같은 만큼 띄워 «문단»으로 보이게 합니다. */
+/* v1.11.40 — 대화가 문단 나눔(「…하기를 / …하라」)을 건너 이어지면 그 줄도 실을 잇습니다 */
 .p .v.pb{margin-top:.9em}
+.p .v.pb.dqcont{margin-top:0}
 
 /* =========================================================
    족보 조판 (v1.11.5) — 세대·가문·명단을 한 줄씩, 은은한 교차 배경으로
@@ -738,8 +741,12 @@ body.tr-dragging .trpick{pointer-events:none}
 .dq:not(.inl){
   border-left:2px solid var(--dq-rule,#CFCFCF);
   padding:.15em 0 .15em .85em;
-  margin:.35em 0 .4em 1.1em;
+  /* v1.11.40 — 아래 여백(.4em)을 없앴습니다. 한 화자의 말이 여러 줄·문단으로 이어질 때
+     조각마다 아래 여백이 생겨 왼쪽 실이 뚝뚝 끊겨 보이던 원인입니다 (창 42:30~34). */
+  margin:.35em 0 0 1.1em;
 }
+/* 이어지는 대화 조각 — 위 여백·안쪽 여백을 없애 앞 조각의 실과 한 줄로 잇습니다 */
+.dq.cont:not(.inl){margin-top:0;padding-top:0}
 .dq2{margin-left:2.15em;font-weight:var(--fw-soft,380);color:var(--tx-dq2)}
 /* 담화 속 인용은 바깥 대화 안에서 한 번 더 얇게 — 들여쓰기가 과하지 않게 */
 .dq2:not(.inl){
@@ -1612,6 +1619,7 @@ html[data-nameemph="0"] .dv-prev .c-place{font-weight:var(--fw,450)}
 .sec-norail .sec-body{padding-left:0}
 .sec .rail span{max-height:78vh;overflow:hidden}
 .v .dq:first-child{margin-top:.15em}
+.v .dq.cont:first-child{margin-top:0}
 
 /* 책 개요 */
 .title{border:0;background:none;padding:2px 6px;border-radius:9px}
