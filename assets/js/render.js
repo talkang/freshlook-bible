@@ -906,9 +906,11 @@
     '04|11|20': [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하라', on: 0 }],
     '04|16|24': [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하라', on: 0 }],
     '04|23|7': [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하라', on: 0 }],
+    '05|1|25': [{ k: 'nest', a: '이르되', on: 1 }, { k: 'nest', a: '좋더라', on: 0, after: 1 }],
     '05|1|28': [{ k: 'nest', a: '말하기를', on: 1 }, { k: 'nest', a: '하기로', on: 0 }],
     '05|1|42': [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하니', on: 0 }],
     '05|18|16': [{ k: 'nest', a: '말하기를', on: 1 }, { k: 'nest', a: '하매', on: 0 }],
+    '05|27|10': [{ k: 'keep' }],
     '05|33|9': [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하였다', on: 0 }],
     '06|1|11': [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하라', on: 0 }],
     '06|1|13': [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하라', on: 0 }],
@@ -1319,6 +1321,40 @@
     [32, 29, 32, 30],
     [32, 31, 32, 32]
   ];
+  /* ══════════ v1.12.2 — 신명기의 «이어지는 한 말씀» 구간 ══════════
+     신명기는 모세의 설교가 긴 연설입니다. 내장 표준새번역의 따옴표 구간 가운데
+     안에 하나님 말씀의 도입어(이르시되·말씀하시되…)가 들어 있지 않아 화자가
+     바뀌지 않는 구간만 「이어지는 한 말씀」으로 묶습니다. */
+  const SPEECH_SPANS_05 = [
+    [3, 10, 3, 10],
+    [3, 12, 3, 13],
+    [6, 1, 6, 25],       // 율법을 따르도록 권면
+    [7, 1, 7, 26],       // 가나안 민족을 진멸하라
+    [8, 1, 8, 20],       // 광야의 교훈
+    [11, 1, 11, 32],     // 사랑과 순종
+    [12, 29, 12, 32],
+    [13, 7, 13, 7],
+    [14, 1, 14, 29],     // 거룩한 백성의 삶
+    [15, 1, 15, 23],     // 면제년과 종
+    [16, 1, 16, 22],     // 절기
+    [19, 1, 19, 21],     // 도피성
+    [20, 1, 20, 20],     // 전쟁
+    [21, 1, 21, 23],
+    [22, 13, 22, 30],
+    [23, 1, 23, 25],
+    [24, 1, 24, 22],
+    [25, 5, 25, 19],
+    [26, 1, 26, 19],
+    [27, 2, 27, 8],
+    [27, 12, 27, 26],
+    [28, 1, 28, 68],     // 복과 저주
+    [29, 3, 29, 29],     // 언약 갱신
+    [30, 1, 30, 20],
+    [31, 3, 31, 6],
+    [31, 11, 31, 13],
+    [31, 17, 31, 21],
+    [31, 26, 31, 29]
+  ];
   /* 장 머리에서 곧바로 이어지는 말씀 — 이 절 첫머리에서 대화를 엽니다
      (앞 절이 없거나 앞 절이 서사로 끝나 상태가 닫힌 자리). */
   const OPEN_AT = {
@@ -1347,9 +1383,17 @@
     '04|18|9': 'divine',
     '04|18|21': 'divine',
     '04|34|17': 'divine',
-    '04|30|2': 'other'
+    '04|30|2': 'other',
+    /* v1.12.2 — 신명기: 절 첫머리에서 곧바로 이어지는 모세의 말씀 (위 SPEECH_SPANS_05 구간 머리) */
+    '05|3|10': 'other', '05|3|12': 'other', '05|6|1': 'other', '05|7|1': 'other',
+    '05|8|1': 'other', '05|11|1': 'other', '05|12|29': 'other', '05|13|7': 'other',
+    '05|14|1': 'other', '05|15|1': 'other', '05|16|1': 'other', '05|19|1': 'other',
+    '05|20|1': 'other', '05|21|1': 'other', '05|22|13': 'other', '05|23|1': 'other',
+    '05|24|1': 'other', '05|25|5': 'other', '05|26|1': 'other', '05|27|2': 'other',
+    '05|27|12': 'other', '05|28|1': 'other', '05|29|3': 'other', '05|30|1': 'other',
+    '05|31|3': 'other', '05|31|11': 'other', '05|31|26': 'other'
   };
-  const SPEECH_BOOKS = { '02': SPEECH_SPANS_02, '03': SPEECH_SPANS_03, '04': SPEECH_SPANS_04 };
+  const SPEECH_BOOKS = { '02': SPEECH_SPANS_02, '03': SPEECH_SPANS_03, '04': SPEECH_SPANS_04, '05': SPEECH_SPANS_05 };
   for (const bid in SPEECH_BOOKS) {
     for (const sp of SPEECH_BOOKS[bid]) {
       const [c0, v0, c1, v1] = sp;
@@ -1392,7 +1436,10 @@
     '03|10|7':  [{ k: 'close', a: '그들이', after: 0 }],          // 「…면하리라」 뒤 「그들이 모세의 말대로」는 서사
     '04|9|4':   [{ k: 'open', a: '유월절', after: 0, spk: 'other' }],
     '04|20|12': [{ k: 'close', a: '하시니라', after: 0 }],
-    '04|12|14': [{ k: 'close', a: '하시니', after: 0 }]
+    '04|12|14': [{ k: 'close', a: '하시니', after: 0 }],
+    /* v1.12.2 — 신명기: 구간이 끝나는 절 끝에서 대화를 닫습니다 (다음 절은 서사) */
+    '05|31|21': [{ k: 'closeEnd' }],
+    '05|31|29': [{ k: 'closeEnd' }]
   };
   for (const k in DQ_EXTRA) {
     const cur = DQ_FIX[k] || (DQ_FIX[k] = []);
@@ -1935,8 +1982,10 @@
          (…하리라.’” ) 여는 부호가 아니라 바깥 인용을 닫는 부호입니다 (v1.11.14).
          이 자리를 여는 부호로 보면 그 인용이 책 끝까지 닫히지 않습니다. */
       if (opener && afterQ && (!stack.length || stack[stack.length - 1].t === mk.t)) opener = false;
-      /* 앞 절에서 이어 온 인용의 머리에 다시 붙은 여는 부호 — 새로 열지 않고 잇습니다 */
-      if (stack.length && k === 0 && mk.i <= 1 && opener) {
+      /* 앞 절에서 이어 온 인용의 머리에 다시 붙은 여는 부호 — 새로 열지 않고 잇습니다
+         v1.12.2 — «같은 종류»의 부호일 때만입니다. 바깥 큰따옴표가 열려 있는 채로 절이
+         작은따옴표로 시작하면(신 5:6 십계명) 그것은 겹인용을 «여는» 부호입니다. */
+      if (stack.length && k === 0 && mk.i <= 1 && opener && stack[stack.length - 1].t === mk.t) {
         out.push({ i: mk.i, act: 'lit', t: mk.t });
         continue;
       }
@@ -1966,9 +2015,11 @@
   /* 지금 열려 있는 상태를 스택 꼴로 (한 절만 볼 때의 기본값) */
   function stateStack(st) {
     if (!st) return [];
-    if (st.dq) return [{ t: 'q', lvl: st.lvl || 1 }];
-    if (st.sq) return [{ t: 's', lvl: st.lvl || 1 }];
-    return [];
+    const out = [];
+    for (const q of (st.qs || [])) out.push({ t: q.sq ? 's' : 'q', lvl: q.lvl || 1 });
+    if (st.dq) out.push({ t: 'q', lvl: st.lvl || 1 });
+    else if (st.sq) out.push({ t: 's', lvl: st.lvl || 1 });
+    return out;
   }
 
   /** 장 전체의 인용부호 짝 → { map: { 절 글자: [{i, act, t, lvl}] }, stack: 장 끝에 열린 인용 }
@@ -2002,7 +2053,14 @@
      (autoRuns·parseRuns·updateSpeaker)를 쓰므로 이어 읽기와 결과가 같습니다. */
   const BOOK_ENTRY = (typeof WeakMap === 'function') ? new WeakMap() : null;
 
-  function entryState() { return { dq: false, sq: false, lvl: 0, nest: 0, speaker: null }; }
+  function entryState() { return { dq: false, sq: false, lvl: 0, nest: 0, speaker: null, qs: [] }; }
+  /* v1.12.2 — 겹인용(작은따옴표)이 절·문단을 넘어 닫힐 때 바깥 큰따옴표 상태로 돌아가도록,
+     인용 상태 스택을 장 사이로도 들고 갑니다 (신명기 모세 설교의 겹인용에서 드러남). */
+  function copyState(st) {
+    const c = Object.assign({}, st);
+    c.qs = (st && st.qs ? st.qs : []).map(q => ({ dq: q.dq, sq: q.sq, lvl: q.lvl }));
+    return c;
+  }
 
   /* 한 장의 상태만 훑기 — HTML 은 만들지 않습니다 */
   function walkChapter(book, chObjIn, st, stackIn) {
@@ -2050,13 +2108,13 @@
     let st = entryState();
     let stack = [];
     for (const chObj of book.ch) {
-      out.push({ state: Object.assign({}, st), stack: stack.map(q => ({ t: q.t, lvl: q.lvl })) });
+      out.push({ state: copyState(st), stack: stack.map(q => ({ t: q.t, lvl: q.lvl })) });
       if (!chObj) continue;
       const r = walkChapter(book, chObj, st, stack);
       st = r.state;
       stack = r.stack;
       if ((st.dq || st.sq) && r.lastAct !== 'open') {
-        st.dq = false; st.sq = false; st.lvl = 0;
+        st.dq = false; st.sq = false; st.lvl = 0; st.qs = [];
         stack = [];
       }
       /* v1.12.1 — 레위기·민수기: 장 끝에서 «도입어(…이르시되·…이르라)»로 맺지 않았으면
@@ -2106,7 +2164,7 @@
     /* 겹인용 안쪽이 닫히면 바깥 인용 상태로 돌아갑니다 (v1.11.14) —
        '"나더러 '주님, 주님' 하는 사람이라고 …"'(마 7:21)처럼 안쪽 작은따옴표가 닫힐 때
        장 전체를 닫아 버려, 다음 절부터 예수님 말씀의 빨강이 풀리던 자리입니다. */
-    const stack = [];
+    const stack = st.qs || (st.qs = []);
     let pos = 0;
     for (const a of acts) {
       if (a.i > pos) cur.text += src.slice(pos, a.i);
@@ -2656,7 +2714,7 @@
     const plan = buildQuotePlan(chObj, entry ? entry.stack : null);
     const ctx = {
       bookId: book.id, chap: chObj && chObj.n, opts, fnTable: (chObj && chObj.fn) || [],
-      state: entry ? Object.assign(entryState(), entry.state) : entryState(),
+      state: entry ? copyState(Object.assign(entryState(), entry.state)) : entryState(),
       prevVerse: 0, qstack: [],
       contOpen: !!(entry && (entry.state.dq || entry.state.sq)),
       xmap: null, showXref: opts.showXref !== false,
