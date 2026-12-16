@@ -4006,19 +4006,26 @@
     } else {
       const curId = scopeCurBookId();
       const curName = (bs.find(b => b.id === curId) || {}).name || '';
+      /* v1.12.5 — 네이티브 <select> 대신 앱 테마를 따르는 작은 팝오버 메뉴
+         (안드로이드 시스템 다크 메뉴가 화이트 모드에서도 떠 폭이 넓게 열리던 자리) */
+      const curB = bs.find(b => b.id === sc.book) || bs.find(b => b.id === curId) || {};
       html = '<div class="sbook-row">' +
         '<button type="button" class="schip schip-cur' + (sc.book === curId ? ' on' : '') + '" data-scope-cur="1" title="지금 읽는 책으로 찾기">지금: <b>' + esc(curName) + '</b></button>' +
-        '<select id="scopeBookSel" class="sbook-sel" aria-label="검색할 책 고르기">';
+        '<div class="sbook-pick">' +
+          '<button type="button" class="sbook-btn" id="scopeBookBtn" aria-haspopup="listbox" aria-expanded="false">' +
+            '<span>' + esc(curB.name || '책 고르기') + '</span><i aria-hidden="true">▾</i></button>' +
+          '<div class="sbook-menu" id="scopeBookMenu" role="listbox" aria-label="검색할 책 고르기" hidden>';
       [['ot', '구약 39권'], ['nt', '신약 27권']].forEach(([t, lab]) => {
         const grp = bs.filter(b => (t === 'nt' ? +b.id >= 40 : +b.id <= 39));
         if (!grp.length) return;
-        html += '<optgroup label="' + lab + '">';
+        html += '<div class="sbm-grp">' + lab + '</div>';
         grp.forEach(b => {
-          html += '<option value="' + b.id + '"' + (b.id === sc.book ? ' selected' : '') + '>' + esc(b.name) + '</option>';
+          html += '<button type="button" role="option" class="sbm-item' + (b.id === sc.book ? ' on' : '') +
+            '" data-book="' + b.id + '" aria-selected="' + (b.id === sc.book ? 'true' : 'false') + '">' +
+            esc(b.name) + '</button>';
         });
-        html += '</optgroup>';
       });
-      html += '</select></div>';
+      html += '</div></div></div>';
     }
     pane.innerHTML = html;
     $$('#searchScopePane [data-scope-test]').forEach(b => b.onclick = () => {
@@ -4031,10 +4038,32 @@
     if (curBtn) curBtn.onclick = () => {
       searchScope.book = scopeCurBookId(); searchScope.lv = 'book'; afterScopePick();
     };
-    const sel = pane.querySelector('#scopeBookSel');
-    if (sel) sel.onchange = () => {
-      searchScope.book = sel.value; searchScope.lv = 'book'; afterScopePick();
-    };
+    /* v1.12.5 — 커스텀 책 팝오버: 열고, 고르면 그 책으로 범위를 바꿉니다 */
+    const bkBtn = pane.querySelector('#scopeBookBtn');
+    const bkMenu = pane.querySelector('#scopeBookMenu');
+    if (bkBtn && bkMenu) {
+      const closeMenu = () => { bkMenu.hidden = true; bkBtn.setAttribute('aria-expanded', 'false'); };
+      bkBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        const on = bkMenu.hidden;
+        bkMenu.hidden = !on;
+        bkBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+        if (on) {
+          const cur = bkMenu.querySelector('.sbm-item.on');
+          if (cur) setTimeout(() => cur.scrollIntoView({ block: 'center' }), 30);
+        }
+      };
+      bkMenu.querySelectorAll('[data-book]').forEach(it => {
+        it.onclick = (ev) => {
+          ev.stopPropagation();
+          searchScope.book = it.dataset.book; searchScope.lv = 'book';
+          closeMenu(); afterScopePick();
+        };
+      });
+      pane.addEventListener('click', (ev) => {
+        if (!bkMenu.hidden && !bkMenu.contains(ev.target) && ev.target !== bkBtn) closeMenu();
+      }, { once: true });
+    }
   }
 
   function afterScopePick() {
