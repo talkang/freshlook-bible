@@ -379,6 +379,27 @@
     books.forEach(function (b) { out.push(b.id); });
     return out;
   }
+  /* v1.12.5 — 중분류 칩에 넣는 «책 약어 범위» (창~신 · 수~에 …).
+     탈님이 검색 중분류에서 그 분류에 어떤 책들이 드는지 한눈에 보이게 해 달라고 했습니다. */
+  var SCOPE_RANGE = {
+    law: '창~신', hist: '수~에', poet: '욥~아', major: '사~단', minor: '호~말',
+    gosp: '마~요', acts: '행', paul: '롬~몬', cath: '히~유', rev: '계'
+  };
+  function scopeRange(key) { return SCOPE_RANGE[key] || ''; }
+  function abbrOf(b) {
+    if (b && b.abbr) return b.abbr;
+    return ((b && b.name) || '').slice(0, 2);
+  }
+  /* 범위에 드는 책들의 약어 (창 · 출 · 레 …) — index.json 의 abbr 을 씁니다 */
+  function scopeAbbrs(books, scope) {
+    books = books || [];
+    var ids = scopeIds(books, scope), out = [];
+    for (var i = 0; i < books.length; i++) {
+      if (ids.indexOf(books[i].id) >= 0) out.push(abbrOf(books[i]));
+    }
+    return out;
+  }
+
   function scopeLabel(books, scope) {
     books = books || [];
     scope = scope || { lv: 'all' };
@@ -398,6 +419,9 @@
     meta: metaOf,
     books: allBooks,
     scopeGroups: scopeGroups,
+    scopeRange: scopeRange,
+    scopeAbbrs: scopeAbbrs,
+    abbrOf: abbrOf,
     scopeGroup: scopeGroup,
     scopeIds: scopeIds,
     scopeLabel: scopeLabel

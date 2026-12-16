@@ -90,7 +90,10 @@
     /* 수 12장 서른한 왕 명단에서 남아 있던 곳 */
     '랏사론','마돈','아랏',
     // v1.12.3 — 사사기·룻기의 지명
-    '하롯 샘','아얄론 골짜기','소렉 골짜기','에벤에셀','아벨므홀라','아벨케라밈'
+    '하롯 샘','아얄론 골짜기','소렉 골짜기','에벤에셀','아벨므홀라','아벨케라밈',
+    // v1.12.5 — 사무엘상·하의 지명 (개역개정·표준새번역 표기 함께)
+    '엘라 골짜기','에베스담밈','벧세메스','벳세메스','베스세메스','바후림','바훌임','바알브라심',
+    '아라우나의 타작마당','아벨 벧마아가','아벨벧마아가','기럇여아림','바알브라심 골짜기'
   ].sort((a, b) => b.length - a.length);
 
   /* 조사가 붙은 꼴까지 같은 낱말로 봅니다 — '예루살렘에', '애굽에서', '요단을'
@@ -182,6 +185,9 @@
     '므비보셋','후새','아그립바','베스도','이스보셋','바실래','베가','벨릭스','므나헴',
     '도엑','홉니','안나스','유스도','갈리오','도르가','다비다','소스데네','유두고',
     '디오누시오','다마리','이가봇',
+    // v1.12.5 — 사무엘상·하에서 사전에 없던 이름
+    '브닌나','메랍','아사헬','아라우나','아히마아스','나하스','하난','요나답',
+    '다그몬','아게','하랄','엘르아살','요셉밧세벳','아디노','삼마','아비엘','넬',
     // 공동번역 표기
     '안드레아',
     '바로','눈','옥',
@@ -516,7 +522,7 @@
      범위가 좁은 것부터 칩니다 — 그 절 → 그 장 → 성경 전체. */
   /* v1.11.23 — 규칙마다 글꼴(fonts: 낱말→'gothic'|'serif', refs[].f)을 함께 받습니다.
      사용자가 색상 화면에서 고른 글꼴은 규칙·부모 색보다 언제나 먼저입니다. */
-  const USER = { map: null, refs: null, fonts: null, gsel: null, vers: null, chaps: null, cache: null };
+  const USER = { map: null, refs: null, fonts: null, gsel: null, vers: null, chaps: null, books: null, cache: null };
   const dictFont = (f) => (f === 'gothic' || f === 'serif') ? f : '';
 
   /* ---------- 기본 장절 사전 (v1.11.25) ----------
@@ -530,6 +536,16 @@
      v1.11.25 — 창세기 1~21장 306건(이름·지명·하나님·천사·화자·청자·나이·기간·
      규격·수량·색 해제)을 옮겼습니다. */
   const BUILTIN_ROWS = [
+    /* v1.12.5 — 사무엘하 20장: 「세바」는 사람(비그리의 아들), 「아벨」은 성읍이라
+       (세바는 다른 곳에서 지명 '스바/세바', 아벨은 창세기의 사람 이름이므로 이 장에서만). */
+    /* 기간(초록) — 다윗·사울의 치리 연수와 법궤가 머문 기간 */
+    ['스무 해','c-dur','09',7,2,'gothic'],
+    ['일곱 해','c-dur','10',5,5,'gothic'],
+    ['서른세 해','c-dur','10',5,5,'gothic'],
+    ['세바','c-name','10',20,0,''],
+    ['아벨','c-place','10',20,0,'serif'],
+    ['아벨 벧마아가','c-place','10',20,0,'serif'],
+    ['벧마아가','c-place','10',20,0,'serif'],
     ['태초에','c-dur','01',1,1,''],
     ['하나님의 영','c-spirit','01',1,2,'gothic'],
     ['첫째 날','c-dur','01',1,5,'gothic'],
@@ -2214,6 +2230,7 @@
     USER.fonts = (fonts && typeof fonts === 'object') ? fonts : null;
     USER.vers = Object.create(null);
     USER.chaps = Object.create(null);
+    USER.books = Object.create(null);           // v1.12.5 — 「이 책만」 규칙 (책|0)
     USER.cache = Object.create(null);
     USER.gsel = null;
     const glob = [];
@@ -2223,10 +2240,16 @@
       glob.push({ w: w, cls: cls, f: USER.fonts ? dictFont(USER.fonts[w]) : '' });
     }
     for (const r of USER.refs) {
-      if (!r || !r.w || !r.c || !r.b || !r.ch) continue;
+      if (!r || !r.w || !r.c || !r.b) continue;
       const e = { w: String(r.w), cls: String(r.c), f: dictFont(r.f) };
       if (r.o !== undefined && r.o !== null && r.o !== '') e.o = Number(r.o);   // 이 단어만 (v1.11.24)
       if (r.a) { glob.push(e); continue; }          // 성경 전체 + 장·절은 참고 기록
+      /* v1.12.5 — 「이 책만」: 장이 없는 규칙(ch=0)은 그 책 전체에서만 칠합니다 */
+      if (!(+r.ch || 0)) {
+        const bk = pad2(r.b);
+        (USER.books[bk] = USER.books[bk] || []).push(e);
+        continue;
+      }
       const box = r.v ? USER.vers : USER.chaps;
       const k = r.v ? refKey(r.b, r.ch, r.v) : chapKey(r.b, r.ch);
       (box[k] = box[k] || []).push(e);
@@ -2239,7 +2262,7 @@
     const ck = kind + ':' + key;
     let c = USER.cache[ck];
     if (c) return c;
-    c = buildSel((kind === 'v' ? USER.vers : USER.chaps)[key] || []);
+    c = buildSel((kind === 'v' ? USER.vers : kind === 'b' ? USER.books : USER.chaps)[key] || []);
     USER.cache[ck] = c;
     return c;
   }
@@ -2799,7 +2822,7 @@
     const occTally = (sel) => { if (sel && sel.occ) for (const w in sel.occ) occSeen[w] = 1; };
 
     // 0) 탈님이 정한 단어 — 규칙보다 먼저, 가장 세게. 범위가 좁은 곳부터 (v1.11.15)
-    if (USER.vers || USER.chaps) {
+    if (USER.vers || USER.chaps || USER.books) {
       const sc = opts.scope;
       if (sc && sc.b && sc.ch) {
         const vk = sc.v ? refKey(sc.b, sc.ch, sc.v) : '';
@@ -2810,6 +2833,8 @@
           userMarks(raw, usel, marks, occCopy());
         }
         if (USER.chaps[ck]) userMarks(raw, scopeSel('c', ck), marks);
+        /* v1.12.5 — 「이 책만」: 장·절 규칙 다음, 성경 전체보다 먼저 (넓은 규칙이 이깁니다) */
+        if (USER.books[pad2(sc.b)]) userMarks(raw, scopeSel('b', pad2(sc.b)), marks);
       }
       userMarks(raw, USER.gsel, marks);
     }

@@ -1668,10 +1668,19 @@
 
   /* {b, ch, v} → '마 4:18' · '창 5장' */
   function dictRefLabel(r) {
-    if (!r || !r.b || !r.ch) return '';
+    if (!r || !r.b) return '';
+    if (!r.ch) return dictBookAbbr(r.b);                    // v1.12.5 — 이 책만
     return dictBookAbbr(r.b) + ' ' + r.ch + (r.v ? ':' + r.v : '장');
   }
-  function dictScopeLabel(r) { return r && r.a ? '성경 전체' : ((r && r.o !== undefined && r.o !== null) ? '이 단어만' : (r && r.v ? '이 절만' : '이 장만')); }
+  /* v1.12.5 — 범위 이름: 이 단어만 → 이 절만 → 이 장만 → 이 책만 → 성경 전체 */
+  function dictScopeLabel(r) {
+    if (!r) return '';
+    if (r.a) return '성경 전체';
+    if (r.o !== undefined && r.o !== null) return '이 단어만';
+    if (r.v) return '이 절만';
+    if (r.ch) return '이 장만';
+    return '이 책만';
+  }
 
   /* 받침에 맞는 조사 — '창세기는' / '마태복음은' / '청자로' / '예수님으로' */
   function dictHasJong(word) {
@@ -1698,6 +1707,14 @@
     s = s.replace(/\s*[-–—~]\s*\d+\s*절?$/, '');             // '창 5:3-4' → '창 5:3'
     s = s.replace(/(\d+)\s*장\s*(\d+)\s*절?$/, '$1:$2');
     s = s.replace(/(\d+)\s*장$/, '$1');
+    /* v1.12.5 — 「이 책만」: 숫자 없이 책 이름만 적으면 그 책 전체(ch=0)로 봅니다 */
+    if (!/\d/.test(s)) {
+      const b0 = dictBookId(s);
+      if (!b0) return { bad: '책 이름을 알아보지 못했습니다 — 「창 5:3」처럼 적어 주십시오' };
+      const ib0 = ((S.index && S.index.books) || []).find(x => x.id === b0);
+      if (!ib0) return { bad: '아직 불러오지 않은 책입니다' };
+      return { b: b0, ch: 0, v: 0 };
+    }
     let m = /^(.*?)\s*(\d{1,3})\s*[:：]\s*(\d{1,3})\s*절?$/.exec(s);
     let book = '', ch = 0, v = 0;
     if (m) { book = m[1]; ch = +m[2]; v = +m[3]; }
@@ -1754,7 +1771,7 @@
       }
       if (Array.isArray(d.refs)) {
         for (const r of d.refs) {
-          if (!r || !r.w || !r.c || !r.b || !r.ch) continue;
+          if (!r || !r.w || !r.c || !r.b) continue;       // v1.12.5 — ch=0 은 「이 책만」
           const e = { w: String(r.w), c: String(r.c), b: p2(r.b), ch: +r.ch };
           if (+r.v) e.v = +r.v;
           if (r.a) e.a = 1;
@@ -1830,6 +1847,27 @@
     const ch = (ref && ref.ch) ? +ref.ch : 0;
     const v = (ref && ref.v) ? +ref.v : 0;
     let msg;
+    /* v1.12.5 — 「이 책만」: 그 책의 모든 곳(ch=0, v=0)에만 적용하는 규칙입니다 */
+    if (scope === 'book' && b) {
+      const idx = DICT.refs.findIndex(r => r && !r.a && r.w === w && p2(r.b) === b && !(+r.ch || 0));
+      const label = dictBookAbbr(b) + ' · 이 책만';
+      if (idx >= 0) {
+        if (DICT.refs[idx].c === cls && (DICT.refs[idx].f || '') === f) {
+          DICT.refs.splice(idx, 1);
+          msg = '「' + w + '」 ' + label + ' 규칙을 뺐습니다';
+        } else {
+          DICT.refs[idx].c = cls;
+          if (f) DICT.refs[idx].f = f; else delete DICT.refs[idx].f;
+          msg = '「' + w + '」 → ' + dictClsName(cls) + fontTag + ' (' + label + ')';
+        }
+      } else {
+        const e = { w: w, c: cls, b: b, ch: 0 };
+        if (f) e.f = f;
+        DICT.refs.push(e);
+        msg = '「' + w + '」 → ' + dictClsName(cls) + fontTag + ' (' + label + ')';
+      }
+      return msg;
+    }
     if (scope === 'all' || !b || !ch) {
       if (DICT.map[w] === cls && dictFontOf(w) === f) {
         delete DICT.map[w]; delete DICT.memo[w]; delete DICT.fonts[w];
@@ -2545,7 +2583,8 @@
 
   /* 범위 값 → 화면 이름 */
   function lpScopeName(v) {
-    return v === 'word' ? '이 단어만' : v === 'verse' ? '이 절만' : v === 'chap' ? '이 장만' : v === 'all' ? '성경 전체' : '';
+    return v === 'word' ? '이 단어만' : v === 'verse' ? '이 절만' : v === 'chap' ? '이 장만'
+      : v === 'book' ? '이 책만' : v === 'all' ? '성경 전체' : '';
   }
 
   /* 머리말 — 지금 단어·장절과 고른 범위를 한 줄로 */
@@ -2580,8 +2619,13 @@
     const wordBtn = $('#lpScopes [data-lpscope="word"]');
     const verseBtn = $('#lpScopes [data-lpscope="verse"]');
     const chapBtn = $('#lpScopes [data-lpscope="chap"]');
+    const bookBtn = $('#lpScopes [data-lpscope="book"]');
+    const bookOk = !!(parsed && !parsed.bad && parsed.b);
     if (verseBtn) verseBtn.disabled = !v;
     if (chapBtn) chapBtn.disabled = !has;
+    if (bookBtn) bookBtn.disabled = !bookOk;
+    const bk = $('#lpScopeBook');
+    if (bk) bk.textContent = bookOk ? dictBookAbbr(parsed.b) + ' 모든 곳' : '책을 먼저 확인해 주세요';
     const vs = $('#lpScopeVerse'), cs = $('#lpScopeChap');
     if (has) {
       const lab = dictRefLabel({ b: parsed.b, ch: parsed.ch, v: v });
@@ -2664,6 +2708,7 @@
     const btn = $('#lpScopes [data-lpscope="' + scope + '"]');
     if (!btn || btn.disabled) {
       toast(scope === 'word' ? '한 자리(한 절 안의 한 곳)만 골랐을 때 「이 단어만」을 쓸 수 있습니다'
+        : scope === 'book' ? '책 이름을 먼저 확인해 주세요'
         : '책·장·절을 먼저 확인해 주세요');
       return;
     }
@@ -2682,7 +2727,8 @@
     /* 1단계에서 고른 범위와 지금 책·장·절이 어긋나면(장절을 지웠거나 절 번호를 뺐거나)
        저장하지 않고 1단계로 되돌려 범위를 다시 고르게 합니다 */
     const has = !!(parsed && parsed.b && parsed.ch);
-    if (!LP.scope || (LP.scope !== 'all' && !has) ||
+    const hasBook = !!(parsed && parsed.b);
+    if (!LP.scope || (LP.scope !== 'all' && (LP.scope === 'book' ? !hasBook : !has)) ||
         ((LP.scope === 'verse' || LP.scope === 'word') && !parsed.v)) {
       lpSetStep(1);
       toast('적용 범위를 다시 골라 주세요');
@@ -2704,9 +2750,15 @@
       const items = LP.pieces.slice(0, 60).map(p => ({
         w: p.text,
         ref: scope === 'all' ? { scope: 'all' }
+          : scope === 'book' ? { b: p.b, ch: 0, v: 0, scope: 'book' }
           : { b: p.b, ch: p.ch, v: scope === 'verse' ? p.v : 0, scope: scope }
       }));
       if (!dictSetMany(items, cls, font)) return;
+      closeSheets();
+      return;
+    }
+    if (scope === 'book') {
+      if (!dictSet(typed, cls, { b: parsed.b, ch: 0, v: 0, scope: 'book' }, font)) return;
       closeSheets();
       return;
     }
@@ -3894,9 +3946,19 @@
   function scopeLabelNow() {
     return (window.FLToc3 && FLToc3.scopeLabel) ? FLToc3.scopeLabel(scopeBooks(), currentScope()) : '전체';
   }
+  function scopeAbbrList() {
+    return (window.FLToc3 && FLToc3.scopeAbbrs) ? FLToc3.scopeAbbrs(scopeBooks(), currentScope()) : [];
+  }
   function scopeSubText() {
     const sc = currentScope(), label = scopeLabelNow(), n = scopeBookIds().length;
-    return sc.lv === 'book' ? label : label + ' · ' + n + '권';
+    if (sc.lv === 'book') return label;
+    /* v1.12.5 — 중분류를 고르면 그 분류의 책 약어를 모두 보여 줍니다
+       (모세오경 (5권) · 창 · 출 · 레 · 민 · 신) */
+    if (sc.lv === 'group') {
+      const ab = scopeAbbrList();
+      return label + ' (' + n + '권)' + (ab.length ? ' · ' + ab.join(' · ') : '');
+    }
+    return label + ' · ' + n + '권';
   }
 
   /* 검색 범위 선택 UI — 단계 탭 아래에 단계별 칩/책 선택을 그립니다 */
@@ -3930,11 +3992,17 @@
         html += '<div class="sgrp-row"><span class="sgrp-lab">' + lab + '</span><div class="schips">';
         scopeGroupDefs().filter(g => g.test === t).forEach(g => {
           const cnt = bs.filter(b => { const n = +b.id; return n >= g.from && n <= g.to; }).length;
-          html += '<button type="button" class="schip' + (sc.grp === g.key ? ' on' : '') + '" data-scope-grp="' + g.key + '">' +
-            esc(g.name) + ' <em>' + cnt + '</em></button>';
+          const rng = (window.FLToc3 && FLToc3.scopeRange) ? FLToc3.scopeRange(g.key) : '';
+          html += '<button type="button" class="schip schip-grp' + (sc.grp === g.key ? ' on' : '') + '" data-scope-grp="' + g.key + '">' +
+            '<span class="schip-t">' + esc(g.name) + ' <em>' + cnt + '</em></span>' +
+            (rng ? '<small class="schip-rng">' + esc(rng) + '</small>' : '') + '</button>';
         });
         html += '</div></div>';
       });
+      const ab = scopeAbbrList();
+      if (ab.length) {
+        html += '<div class="sscope-books">' + esc(scopeLabelNow()) + ' (' + ab.length + '권) · ' + esc(ab.join(' · ')) + '</div>';
+      }
     } else {
       const curId = scopeCurBookId();
       const curName = (bs.find(b => b.id === curId) || {}).name || '';

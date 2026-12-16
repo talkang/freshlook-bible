@@ -1398,6 +1398,23 @@ html[data-nameemph="0"] .dv-prev .c-place{font-weight:var(--fw,450)}
 .schip.on{background:var(--field-on);color:var(--accent);border-color:var(--accent-line)}
 .schip.on em{color:var(--accent-dim)}
 .schip:active{background:var(--press)}
+/* v1.12.5 — 중분류 칩: 이름·권수 / 책 약어 범위 두 줄 */
+.schip-grp{
+  display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  height:auto;min-height:31px;padding:4px 9px 5px;gap:0;line-height:1.15;
+}
+.schip-grp .schip-t{display:inline-flex;align-items:center;gap:4px}
+.schip-grp .schip-rng{
+  font-family:var(--ui);font-size:8.5px;letter-spacing:.06em;color:var(--ink-faint);
+  line-height:1.1;margin-top:1px;
+}
+.schip-grp.on .schip-rng{color:var(--accent-dim)}
+/* 고른 중분류의 책 약어 줄 */
+.sscope-books{
+  margin-top:6px;padding:6px 8px;border-radius:8px;background:var(--field);
+  border:1px dashed var(--border);font-family:var(--ui);font-size:10px;letter-spacing:.03em;
+  color:var(--ink-dim);line-height:1.55;word-break:keep-all;
+}
 .sgrp-row{display:flex;align-items:flex-start;gap:7px}
 .sgrp-lab{
   flex:0 0 26px;padding-top:8px;font-family:var(--ui);font-size:9.5px;
