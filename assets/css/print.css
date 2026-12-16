@@ -400,6 +400,14 @@ html[data-nameemph="0"] .fl-page .c-spirit,
 html[data-nameemph="0"] .fl-page .c-speaker{font-weight:var(--fw,450)}
 /* 색·고딕 해제 — 대화 블록(.dq.dw 등)이 물려주는 색까지 걷어 냅니다 (v1.11.17) */
 html[data-mode] .fl-page .plain{color:var(--ink);font-weight:inherit}
+/* v1.11.43 — 다만 하나님·예수님·천사 «말씀 블록» 안에서는 그 블록의 색을 물려받습니다
+   (화면 app.css 와 같은 규칙). 창 6:18·17:19 「아내」, 20:6 「마음」이 인쇄에서도 검게 뚫리지 않게. */
+html[data-mode] .fl-page .dq.dw .plain,
+html[data-mode] .fl-page .dq2.dw .plain,
+html[data-mode] .fl-page .dq.jw .plain,
+html[data-mode] .fl-page .dq2.jw .plain,
+html[data-mode] .fl-page .dq.aw .plain,
+html[data-mode] .fl-page .dq2.aw .plain{color:inherit}
 
 /* 인쇄 밖에서 쓰는 측정용 */
 .fl-measure{position:fixed;left:-30000px;top:0;visibility:hidden;pointer-events:none}
