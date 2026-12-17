@@ -4992,7 +4992,16 @@
     } else {
       showWelcome();
     }
-    setTimeout(() => $('#splash').classList.add('off'), 260);
+    /* v1.12.11 — 스플래시는 웹폰트가 준비되면(또는 500ms가 지나면) 걷습니다.
+       웹폰트가 늦게 바뀌며 본문 글꼴이 튀는 FOUT 을 가리기 위함입니다. */
+    try {
+      await Promise.race([
+        (document.fonts && document.fonts.ready) || Promise.resolve(),
+        new Promise(r => setTimeout(r, 500)),
+      ]);
+    } catch (e) {}
+    const splashEl = $('#splash');
+    if (splashEl) splashEl.classList.add('off');
 
     qfBind();          // 성경 찾기 — 초성·숫자 빠른 찾기 (v1.11.32)
 

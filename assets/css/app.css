@@ -616,7 +616,7 @@ body.tr-dragging .trpick{pointer-events:none}
   overflow-wrap:anywhere;
 }
 .vn{
-  font-family:var(--ui);
+  font-family:system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size:.56em;
   font-weight:600;
   color:var(--ink-faint);
@@ -795,7 +795,7 @@ body.tr-dragging .trpick{pointer-events:none}
 .po .st:last-child{margin-bottom:1em}
 .po .gutter{
   flex:0 0 15px;text-align:right;
-  font-family:var(--ui);font-size:9.5px;line-height:2.5;
+  font-family:system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;font-size:9.5px;line-height:2.5;
   color:var(--ink-faint);padding-top:.28em;user-select:none;
 }
 .po .lines{flex:1;min-width:0}
