@@ -3068,6 +3068,44 @@
     [1, 14, 1, 15]
   ];
 
+  /* ══════════ v1.12.18 — 요한계시록(66)의 «이어지는 한 말씀» 구간 ══════════
+     내장 표준새번역의 따옴표가 절을 넘어 이어지는 자리를 그대로 옮겼습니다. */
+  const SPEECH_SPANS_66 = [
+    [1, 17, 1, 20],
+    [2, 1, 2, 7],
+    [2, 8, 2, 11],
+    [2, 12, 2, 17],
+    [2, 18, 2, 29],
+    [3, 1, 3, 6],
+    [3, 7, 3, 13],
+    [3, 14, 3, 22],
+    [5, 9, 5, 10],
+    [6, 16, 6, 17],
+    [7, 14, 7, 17],
+    [10, 6, 10, 7],
+    [11, 1, 11, 3],
+    [11, 17, 11, 18],
+    [12, 10, 12, 12],
+    [14, 9, 14, 12],
+    [15, 3, 15, 4],
+    [16, 5, 16, 6],
+    [17, 1, 17, 2],
+    [17, 7, 17, 14],
+    [17, 15, 17, 18],
+    [18, 2, 18, 3],
+    [18, 4, 18, 8],
+    [18, 16, 18, 17],
+    [18, 21, 18, 24],
+    [19, 1, 19, 2],
+    [19, 6, 19, 8],
+    [19, 17, 19, 18],
+    [21, 3, 21, 4],
+    [21, 6, 21, 8],
+    [22, 6, 22, 7],
+    [22, 10, 22, 11],
+    [22, 12, 22, 16]
+  ];
+
   /* 장 머리에서 곧바로 이어지는 말씀 — 이 절 첫머리에서 대화를 엽니다
      (앞 절이 없거나 앞 절이 서사로 끝나 상태가 닫힌 자리). */
   const OPEN_AT = {
@@ -3495,7 +3533,8 @@
     '52': SPEECH_SPANS_52, '53': SPEECH_SPANS_53, '54': SPEECH_SPANS_54, '55': SPEECH_SPANS_55,
     '56': SPEECH_SPANS_56, '57': SPEECH_SPANS_57, '58': SPEECH_SPANS_58, '59': SPEECH_SPANS_59,
     '60': SPEECH_SPANS_60, '61': SPEECH_SPANS_61, '62': SPEECH_SPANS_62, '63': SPEECH_SPANS_63,
-    '64': SPEECH_SPANS_64, '65': SPEECH_SPANS_65 };
+    '64': SPEECH_SPANS_64, '65': SPEECH_SPANS_65,
+    '66': SPEECH_SPANS_66 };
   for (const bid in SPEECH_BOOKS) {
     for (const sp of SPEECH_BOOKS[bid]) {
       const [c0, v0, c1, v1] = sp;
@@ -3537,7 +3576,7 @@
      (욥 1:8→9 · 20:1:21→22), keep 이 그 새 차례를 «이어지는 말»로 삼겨 버립니다.
      첫 절은 hold + 열기(도입어·OPEN_AT·DQ_EXTRA)로 맡기고, 둘째 절부터 keep 으로 잇습니다. */
   for (const bid of ['18', '19', '20', '21', '23', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47',
-    '48', '49', '50', '51', '52', '53', '54', '55', '56', '57', '58', '59', '60', '61', '62', '63', '64', '65']) {
+    '48', '49', '50', '51', '52', '53', '54', '55', '56', '57', '58', '59', '60', '61', '62', '63', '64', '65', '66']) {
     for (const sp of SPEECH_BOOKS[bid]) {
       const k = bid + '|' + sp[0] + '|' + sp[1];
       const cur = DQ_FIX[k];
@@ -4486,6 +4525,67 @@
     if (!cur.some(o => o.k === 'close' && o.at0)) cur.unshift({ k: 'close', at0: 1 });
   }
   /* v1.12.17 — SPAN_PLAN_END */
+
+  /* ══════════ v1.12.18 — 요한계시록(66)의 «대화 경계» 표 ══════════
+     내장 표준새번역의 인용부호가 «열리는 절»과 «닫히는 절»을 그대로 옮겨,
+     따옴표 없는 역본(개역개정·개역한글·난외주·원어)에서도 절 첫머리의 대화가
+     표준새번역과 같은 자리에서 열리고 닫히게 합니다. */
+  /* v1.12.18 — SPAN_PLAN_START */
+  const SPAN_OPEN_66 = {
+    '66|1|7': 'other',
+    '66|7|3': 'angel',
+    '66|7|12': 'angel',
+    '66|11|2': 'divine',
+    '66|13|10': 'other',
+    '66|18|16': 'other',
+    '66|22|6': 'angel',
+    '66|22|11': 'angel'
+  };
+  const SPAN_CLOSE_66 = [
+    '66|4|1',
+    '66|5|3',
+    '66|5|11',
+    '66|6|1',
+    '66|6|6',
+    '66|6|8',
+    '66|7|1',
+    '66|7|4',
+    '66|7|14',
+    '66|8|1',
+    '66|10|1',
+    '66|10|5',
+    '66|10|8',
+    '66|10|9',
+    '66|10|10',
+    '66|11|1',
+    '66|11|4',
+    '66|12|13',
+    '66|13|11',
+    '66|15|5',
+    '66|16|1',
+    '66|16|7',
+    '66|16|16',
+    '66|17|3',
+    '66|18|9',
+    '66|18|20',
+    '66|19|1',
+    '66|19|3',
+    '66|19|6',
+    '66|19|9',
+    '66|19|10',
+    '66|19|11',
+    '66|19|19',
+    '66|21|9',
+    '66|22|8',
+    '66|22|21',
+
+  ];
+  Object.assign(OPEN_AT, SPAN_OPEN_66);
+  for (const k of SPAN_CLOSE_66) {
+    const cur = DQ_FIX[k] || (DQ_FIX[k] = []);
+    if (!cur.some(o => o.k === 'close' && o.at0)) cur.unshift({ k: 'close', at0: 1 });
+  }
+  /* v1.12.18 — SPAN_PLAN_END */
   for (const k in OPEN_AT) {
     const cur = DQ_FIX[k] || (DQ_FIX[k] = []);
     if (!cur.some(o => o.k === 'open')) cur.unshift({ k: 'open', at0: 1, spk: OPEN_AT[k] });
@@ -5303,10 +5403,32 @@
   }
 
   /* 절 하나 → 런 목록 (자동 대화: 'a' 열기 · 'a2' 이어짐 · '/' 닫기) */
+
+  const AUTO_FIX_66 = {
+    '66|5|2':   [{ k: 'open', a: '누가 그 두루마리를', after: 0, spk: 'angel' }],
+    '66|10|4':  [{ k: 'open', a: '일곱 우레가 말한 것을', after: 0, spk: 'divine' }],
+    '66|10|11': [{ k: 'open', a: '네가 많은 백성과', after: 0, spk: 'angel' }],
+    '66|11|12': [{ k: 'close', a: '이리로 올라오라', after: 0 }, { k: 'open', a: '이리로 올라오라', after: 0, spk: 'divine' }, { k: 'close', a: '함을', after: 0 }],
+    '66|16|7':  [{ k: 'open', a: '그러하다', after: 0, spk: 'other' }],
+    '66|16|15': [{ k: 'open', a: '내가 도둑 같이', after: 0, spk: 'jesus' }, { k: 'closeEnd' }],
+    '66|19|3':  [{ k: 'close', a: '할렐루야', after: 0 }, { k: 'open', a: '할렐루야', after: 0, spk: 'other' }]
+  };
   function autoRuns(rawText, ctx) {
     const st = ctx.state;
     if (!rawText) return [];
-    const fix = dqFixOf(ctx.bookId, ctx.chap, ctx.curVerse);
+    let fix = dqFixOf(ctx.bookId, ctx.chap, ctx.curVerse);
+    let preClose66 = false;
+    if (String(ctx.bookId) === '66') {
+      const _af = AUTO_FIX_66[String(ctx.bookId) + '|' + ctx.chap + '|' + ctx.curVerse];
+      if (_af) fix = (fix ? fix.slice() : []).concat(_af);
+      /* 절 첫머리 «대화 닫기» 표(at0 close)는 applyFix 로 넘기지 않고 여기서 먼저 상태를 닫습니다 —
+         표가 같은 절 안의 «이르되·말하되» 뒤 대화까지 닫아 버리던 자리(계 4:1·16:1 등)를 살립니다. */
+      if (fix && fix.some(o => o.k === 'close' && o.at0)) {
+        st.adq = false; st.adqSpan = false; st.honorOpen = false; st.nest = 0; st.emptyOpen = false;
+        fix = fix.filter(o => !(o.k === 'close' && o.at0));
+        preClose66 = true;
+      }
+    }
     if (hasQuotes(rawText)) {                    // 따옴표가 섞인 절은 기존 흐름 그대로
       const runs = [];
       if (st.adq) { runs.push({ type: '/' }); st.adq = false; st.adqSpan = false; st.honorOpen = false; st.nest = 0; }
@@ -5351,6 +5473,11 @@
     if (Number(ctx.bookId) >= 48 && Number(ctx.bookId) <= 65) {
       const _sk6 = String(ctx.bookId) + '|' + ctx.chap + '|' + ctx.curVerse;
       if (Object.prototype.hasOwnProperty.call(SPK_AT, _sk6)) st.speaker = SPK_AT[_sk6];
+    }
+    /* v1.12.18 — 요한계시록: 절 첫머리 화자표 */
+    if (Number(ctx.bookId) === 66) {
+      const _sk8 = String(ctx.bookId) + '|' + ctx.chap + '|' + ctx.curVerse;
+      if (Object.prototype.hasOwnProperty.call(SPK_AT, _sk8)) st.speaker = SPK_AT[_sk8];
     }
     const pieces = [];
     const runs = [];
@@ -5535,6 +5662,15 @@
         }
       }
     }
+    /* v1.12.18 — 요한계시록: 절마다 정한 화자 (따옴표 없는 역본도 같은 화자 색) */
+    if (Number(ctx.bookId) === 66) {
+      if (preClose66) runs.unshift({ type: '/' });
+      const _va = SPK_V66A[String(ctx.bookId) + '|' + ctx.chap + '|' + ctx.curVerse];
+      if (_va) {
+        for (const r of runs) if (r.type === 'a' || r.type === 'a2') r.spk = _va;
+        st.speaker = _va;
+      }
+    }
     return applyFix(runs, fix, st);
   }
 
@@ -5593,6 +5729,7 @@
         ((bid === '19' || (Number(bid) >= 28 && Number(bid) <= 39)) && (prev === '\u0002' || prev === '⟧'))
         || ((Number(bid) >= 44 && Number(bid) <= 47) && (prev === '\u0002' || prev === '⟧') && !QUOTE_CH.test(next))
         || ((Number(bid) >= 48 && Number(bid) <= 65) && _fnBefore && !QUOTE_CH.test(next))
+        || (Number(bid) === 66 && _fnBefore && !QUOTE_CH.test(next))
         || ((Number(bid) >= 40 && Number(bid) <= 43) && (prev === '\u0002' || prev === '⟧') && !QUOTE_CH.test(next));
       const afterQ = !!prev && QUOTE_CH.test(prev);
       /* 문장이 끝난 바로 뒤에 붙은 인용부호(…강요합니까?"g — 각주 글자)는 닫는 부호입니다 (v1.11.14).
@@ -5649,6 +5786,31 @@
         const body = text.slice(out[k].i + 1, out[k2].i).replace(/ /g, '');
         if (body.length <= 6) { out[k].act = 'lit'; out[k2].act = 'lit'; k = k2; }
       }
+    }
+    /* v1.12.18 — 요한계시록(66): 낱말 하나를 작은따옴표로 묶은 «이름·호칭»은
+       대화가 아니라 그 이름을 인용한 것이므로 대화 블록을 열지 않습니다
+       ('인자와 같은 분' 1:13 · '사망' 6:8 · '쑥' 8:11 · '인자 같은 분' 14:14 ·
+        '땅의 음녀들과 가증한 것들의 어미, 큰 바빌론' 17:5 · '신실하신 분'·'참되신 분' 19:11 ·
+        '하나님의 말씀' 19:13 · '왕들의 왕'·'군주들의 군주' 19:16). */
+    if (String(bid) === '66') {
+      const _lit66 = ['인자와 같은 분', '사망', '쑥', '인자 같은 분',
+        '땅의 음녀들과 가증한 것들의 어미, 큰 바빌론', '신실하신 분', '참되신 분',
+        '하나님의 말씀', '왕들의 왕', '군주들의 군주'];
+      for (let k = 0; k < out.length; k++) {
+        if (out[k].act !== 'open' || out[k].t !== 's') continue;
+        let k2 = k + 1;
+        while (k2 < out.length && !(out[k2].act === 'close' && out[k2].t === 's')) k2++;
+        if (k2 >= out.length) continue;
+        const body = text.slice(out[k].i + 1, out[k2].i).trim();
+        if (_lit66.indexOf(body) >= 0) { out[k].act = 'lit'; out[k2].act = 'lit'; k = k2; }
+      }
+    }
+    /* v1.12.18 — 요한계시록 18:24: 표준새번역 전자 본문에 이 절을 닫는 큰따옴표가 빠져 있어
+       (18:21 에서 연 큰따옴표가 19:1 의 «여는» 부호와 찍지어짐) 19장 예배 소리가 앞 천사 말씀에
+       묶입니다. 이 절 끝에서 닫습니다. */
+    if (String(bid) === '66' && stack.length && /이 도시에서 발견되었기 때문이다\.\s*$/.test(text)) {
+      stack.pop();
+      out.push({ i: text.length, act: 'close', t: 'q' });
     }
     /* v1.12.13 — 다니엘(27) 8:26: 표준새번역 전자 본문에 이 절을 닫는 인용부호가 빠져 있어
        (8:19 에서 연 큰따움표가 9:4 의 «여는» 부호와 찍지어짐) 8:27 의 서사와 9장의 기도가
@@ -5972,6 +6134,59 @@
     /* v1.12.13 — 다니엘 8~12장의 「그가 내게/나에게 이르되」는 천사(가브리엘·미가엘)의 말입니다. */
     if (String(bookId) === '27' && /(?:그는|그가|그)[^.!?]{0,8}(?:나에게|내게)(?:[^.!?]{0,14}(?:말하였|이르|일러|물었|대답하)[^.!?]{0,6})?[.!?]?\s*$/.test(narration)) { st.speaker = 'angel'; return true; }
 
+    /* ══════════ v1.12.18 — 요한계시록(66) 화자 판정 ══════════ */
+    if (String(bookId) === '66') {
+      /* 예수님 — 1:8 「전능하신 주 하나님께서 … 알파요 오메가다」 · 1:17 「그가 … 말씀하셨습니다」 ·
+         22:20 「증언하시는 분이 … 말씀하셨습니다」 (개역개정의 「주 하나님이/증언하신 이가 이르시되」) */
+      if (/전능하신\s*주\s*하나님께서/.test(narration) || /^주\s*하나님이\s*이르시되/.test(narration) ||
+          /그가 내게 오른손을 얹고 말씀하셨습니다/.test(narration) ||
+          /그가 오른손을 내게 얹고 이르시되/.test(narration) ||
+          /증언하시는 분이 이렇게 말씀하셨습니다/.test(narration) ||
+          /증언하신 이가 이르시되/.test(narration)) {
+        st.speaker = 'jesus'; return true;
+      }
+      /* 1:11 「그 음성은 이렇게 말하였습니다」 — 나팔 소리 같은 그 음성(예수님) */
+      if (/^그 음성은 이렇게 말하였습니다/.test(narration)) { st.speaker = 'jesus'; return true; }
+      /* 2~3장 일곱 교회 편지 — 「사자에게 편지하라 … 이가 이르시되」(개역개정) ·
+         「심부름꾼에게 이렇게 써 보내라」(표준새번역, 인용 안) */
+      if (/사자에게\s*편지하라/.test(narration) || /심부름꾼에게 이렇게 써 보내/.test(narration)) {
+        st.speaker = 'jesus'; return true;
+      }
+      /* 성령께서 말씀하셨습니다 — 14:13 (보라) */
+      if (/성령(?:께서|이)[^.!?]{0,10}(?:말씀하시|이르시|이르되|말하)/.test(narration)) {
+        st.speaker = 'divine'; return true;
+      }
+      /* 천사가 말하는 자리 (금색) — 「천사가 … 말하였습니다/이르되/외치기를/말하기를」 ·
+         「그 천사가 …」 · 「그가 나에게 말하였습니다」(19:10 · 22:9 · 22:10, 천사) */
+      if (/천사(?:가|는|들이|에게|의)?[^.!?]{0,40}(?:말하였|말하|이르되|이르시|이르기를|외치|외쳐|부르짖|물었|대답)/.test(narration) &&
+          !/(?:힘센|다른|한|그|일곱|세|네|여섯째|일곱째|둘째|셋째|첫째|넷째|다섯째)\s*천사가[^.!?]{0,10}나팔을\s*부/.test(narration)) {
+        /* 나팔을 부는 천사(8~11장)는 말하지 않으므로 제외하고, 말하는 천사만 금색 */
+        st.speaker = 'angel'; return true;
+      }
+      if (/^(?:그가|그는) 나에게 말하였습니다/.test(narration)) { st.speaker = 'angel'; return true; }
+      if (/그 천사가 나에게 말하였습니다/.test(narration)) { st.speaker = 'angel'; return true; }
+      /* 네 생물 · 장로들 · 큰 무리 · 성도들 · 제단 · 사람들 — 앞의 예수님·천사 색이 번지지 않게 사람 */
+      if (/(?:네 생물|생물이|생물은|장로들|장로들 가운데|장로 중|큰 무리|그들(?:은|이)|성도들|무리들이|사람들|제단에서|그 여자|왕들|상인들|선원들)/.test(narration) &&
+          /(?:말하였|말하|이르되|이르기를|외치|외쳐|부르짖|노래를 불|응답|물었|했습니다)/.test(narration) &&
+          !/(?:천사|예수|하나님|어린 양)/.test(narration)) {
+        st.speaker = 'other'; return true;
+      }
+      /* 하늘·보좌·성전에서 울려 나오는 음성/소리 — 하나님 말씀 (보라) */
+      if (/(?:하늘|보좌|성전|제단)(?:로부터|에서|에 있는)?[^.!?]{0,24}(?:음성|소리|소리가|음성이)/.test(narration) &&
+          /(?:울려|들려|나서|났|말하였|이르되|이르기를)/.test(narration)) {
+        st.speaker = 'divine'; return true;
+      }
+      /* 「보좌에 앉으신 분이 말씀하셨습니다」 (21:5) · 「또 나에게 말씀하셨습니다」 (21:6) — 하나님 */
+      if (/보좌에 앉으신 분이 말씀하셨습니다/.test(narration) || /^또 나에게 말씀하셨습니다/.test(narration)) {
+        st.speaker = 'divine'; return true;
+      }
+      /* 「소리가 났습니다」 11:15 · 「하늘에서 큰 음성이 … 울려 나왔습니다」 12:10 */
+      if (/(?:하늘에서 큰 소리가 났습니다|하늘에서 큰 음성이 이렇게 울려 나왔습니다)/.test(narration)) {
+        st.speaker = 'divine'; return true;
+      }
+      /* 22:6~11 · 22:7 천사 — 「천사가 또 나에게 말하였습니다」는 위 천사 규칙이 잡고,
+         22:7 계속되는 절은 SPK_AT/OPEN_AT 가 천사(aw)로 엽니다. */
+    }
     /* ══════════ v1.12.17 — 갈라디아서~유다서(48~65) 화자 판정 ══════════ */
     if (Number(bookId) >= 48 && Number(bookId) <= 65) {
       /* 예수님이 말씀하시는 자리 (히 2:12~13 · 10:5~7의 인용은 표가 따로 잡습니다) */
@@ -6328,7 +6543,7 @@
     const auto = !!ctx.autoDq && (!inline || (opts.box && (ctx.bookId === '11' || ctx.bookId === '12' ||
       ctx.bookId === '13' || ctx.bookId === '14' || ctx.bookId === '15' || ctx.bookId === '16' ||
       ctx.bookId === '17' || ctx.bookId === '23' || ctx.bookId === '24' ||
-      ctx.bookId === '26' || ctx.bookId === '27')));   // v1.12.13 — 에스겔·다니엘 (조서·비문 상자)   // v1.12.6 — 11·12권 문서 상자 안에서도 자동 대화 · v1.12.7 — 역대상·하 · v1.12.8 — 에스라·느헤미야·에스더 · v1.12.11 — 이사야
+      ctx.bookId === '26' || ctx.bookId === '27' || ctx.bookId === '66')));   // v1.12.13 — 에스겔·다니엘 (조서·비문 상자) · v1.12.18 — 요한계시록 편지 상자   // v1.12.6 — 11·12권 문서 상자 안에서도 자동 대화 · v1.12.7 — 역대상·하 · v1.12.8 — 에스라·느헤미야·에스더 · v1.12.11 — 이사야
     if (!ctx.qstack) ctx.qstack = [];
     const stack = ctx.qstack;                  // [{cls, qm, open}]
     const plan = ctx.qplan || null;
@@ -6392,6 +6607,11 @@
         const _sk5 = String(ctx.bookId) + '|' + ctx.chap + '|' + v.n;
         if (Object.prototype.hasOwnProperty.call(SPK_AT, _sk5)) ctx.state.speaker = SPK_AT[_sk5];
       }
+      /* v1.12.18 — 요한계시록: 절 첫머리 화자표 */
+      if (Number(ctx.bookId) === 66) {
+        const _sk7 = String(ctx.bookId) + '|' + ctx.chap + '|' + v.n;
+        if (Object.prototype.hasOwnProperty.call(SPK_AT, _sk7)) ctx.state.speaker = SPK_AT[_sk7];
+      }
       const runs = auto ? autoRuns(v.t || '', ctx) : parseRuns(v.t || '', ctx.state, plan, ctx.bookId);
       if (!auto) {
         if (String(ctx.bookId) === '23' && ctx.chap === 6 && (v.n === 8 || v.n === 11)) {
@@ -6401,6 +6621,11 @@
         } else {
           const narration = runs.filter(r => r.type === 'n').map(r => r.text).join(' ');
           updateSpeaker(narration, ctx.state, ctx.bookId, inQuote);
+        }
+        /* v1.12.18 — 요한계시록: 절마다 정한 화자 (내장 표준새번역 따옴표 역본) */
+        if (Number(ctx.bookId) === 66) {
+          const _vq = SPK_V66[String(ctx.bookId) + '|' + ctx.chap + '|' + v.n];
+          if (_vq) ctx.state.speaker = _vq;
         }
       }
 
@@ -6440,15 +6665,15 @@
                v1.11.29 — 표가 화자를 정한 안쪽 인용은 그 색까지(창 3:3 하나님 말씀 .dw)
                v1.11.45 — lvl 3 은 3겹 인용(.dq3, 창 50:16~17) */
             cls = (r.lvl >= 3 ? 'dq dq3' + (r.spkSet ? speakerCls({ speaker: r.spk }) : '')
-                 : r.lvl >= 2 ? 'dq dq2' + (r.spkSet ? speakerCls({ speaker: r.spk }) : '')
+                 : r.lvl >= 2 ? 'dq dq2' + (Number(ctx.bookId) === 66 ? innerSpkCls66(r, ctx) : (r.spkSet ? speakerCls({ speaker: r.spk }) : ''))
                  : 'dq' + runSpkCls(r, ctx));
           } else if (r.type === 'q') {
-            cls = (r.lvl >= 3 ? 'dq dq3' : r.lvl >= 2 ? 'dq dq2' : 'dq') + (r.lvl >= 2 ? '' : runSpkCls(r, ctx));
+            cls = (r.lvl >= 3 ? 'dq dq3' : r.lvl >= 2 ? 'dq dq2' : 'dq') + (r.lvl >= 2 ? (Number(ctx.bookId) === 66 ? innerSpkCls66(r, ctx) : '') : runSpkCls(r, ctx));
             qm = '"';
           } else {
             const long = (r.text || '').replace(/\u0001\d+\u0002/g, '').length >= 30;
             cls = (r.lvl >= 3 ? 'dq dq3 sq' : r.lvl >= 2 ? 'dq dq2 sq' : 'dq sq') + (long ? ' sqbox' : '') +
-              (r.lvl >= 2 ? '' : runSpkCls(r, ctx));
+              (r.lvl >= 2 ? (Number(ctx.bookId) === 66 ? innerSpkCls66(r, ctx) : '') : runSpkCls(r, ctx));
             qm = "'";
           }
           if (inline) cls += ' inl';
@@ -6491,6 +6716,23 @@
      예언 등). 대화 span 은 줄마다 닫고, 다음 줄에서 다시 열어 이어 줍니다
      — 줄(<span class="ln">)을 넘어 span 이 열린 채로 남지 않게 합니다.
      글자가 없는 대화는 span 을 만들지 않습니다 (v1.11.9). */
+  /* v1.12.18 — 요한계시록(66) 겹인용의 화자 색: 바깥 화자를 이어받되, 두 곳은 따로 갈라 칩니다.
+     18:7 「나는 여왕의 자리에 …」는 천사 말 안에 인용된 도시의 말(사람), 22:7 「보아라, 내가 곧 오겠다」는
+     천사 말 안에 인용된 주님의 말(예수님)입니다. */
+  const INNER_SPK66 = { '66|18|7': [['나는 여왕의', 'other'], ['나는 여왕으로', 'other']], '66|22|7': [['보아라, 내가', 'jesus']] };
+  /* v1.12.18 — 절 첫머리 화자표 SPK_AT_66 (표준새번역 기준 · 개역개정은 22:7 한 곳만 jesus) */
+  const SPK_AT_66 = {"66|1|8": "jesus", "66|1|11": "jesus", "66|1|17": "jesus", "66|1|18": "jesus", "66|1|19": "jesus", "66|1|20": "jesus", "66|2|1": "jesus", "66|2|2": "jesus", "66|2|3": "jesus", "66|2|4": "jesus", "66|2|5": "jesus", "66|2|6": "jesus", "66|2|7": "jesus", "66|2|8": "jesus", "66|2|9": "jesus", "66|2|10": "jesus", "66|2|11": "jesus", "66|2|12": "jesus", "66|2|13": "jesus", "66|2|14": "jesus", "66|2|15": "jesus", "66|2|16": "jesus", "66|2|17": "jesus", "66|2|18": "jesus", "66|2|19": "jesus", "66|2|20": "jesus", "66|2|21": "jesus", "66|2|22": "jesus", "66|2|23": "jesus", "66|2|24": "jesus", "66|2|25": "jesus", "66|2|26": "jesus", "66|2|27": "jesus", "66|2|28": "jesus", "66|2|29": "jesus", "66|3|1": "jesus", "66|3|2": "jesus", "66|3|3": "jesus", "66|3|4": "jesus", "66|3|5": "jesus", "66|3|6": "jesus", "66|3|7": "jesus", "66|3|8": "jesus", "66|3|9": "jesus", "66|3|10": "jesus", "66|3|11": "jesus", "66|3|12": "jesus", "66|3|13": "jesus", "66|3|14": "jesus", "66|3|15": "jesus", "66|3|16": "jesus", "66|3|17": "jesus", "66|3|18": "jesus", "66|3|19": "jesus", "66|3|20": "jesus", "66|3|21": "jesus", "66|3|22": "jesus", "66|4|1": "jesus", "66|16|15": "jesus", "66|22|12": "jesus", "66|22|13": "jesus", "66|22|14": "jesus", "66|22|15": "jesus", "66|22|16": "jesus", "66|22|20": "jesus", "66|1|7": "other", "66|4|11": "other", "66|5|5": "other", "66|5|9": "other", "66|5|10": "other", "66|5|13": "other", "66|6|10": "other", "66|6|16": "other", "66|6|17": "other", "66|7|10": "other", "66|7|13": "other", "66|7|14": "other", "66|7|15": "other", "66|7|16": "other", "66|7|17": "other", "66|8|13": "other", "66|11|17": "other", "66|11|18": "other", "66|13|4": "other", "66|13|10": "other", "66|15|3": "other", "66|15|4": "other", "66|16|7": "other", "66|18|10": "other", "66|18|16": "other", "66|18|17": "other", "66|18|18": "other", "66|18|19": "other", "66|19|1": "other", "66|19|2": "other", "66|19|3": "other", "66|19|4": "other", "66|19|6": "other", "66|19|7": "other", "66|19|8": "other", "66|22|17": "other", "66|4|8": "angel", "66|5|2": "angel", "66|5|12": "angel", "66|5|14": "angel", "66|6|1": "angel", "66|6|3": "angel", "66|6|5": "angel", "66|6|6": "angel", "66|6|7": "angel", "66|7|3": "angel", "66|7|11": "angel", "66|7|12": "angel", "66|10|6": "angel", "66|10|7": "angel", "66|10|9": "angel", "66|10|10": "angel", "66|10|11": "angel", "66|14|7": "angel", "66|14|8": "angel", "66|14|9": "angel", "66|14|10": "angel", "66|14|11": "angel", "66|14|12": "angel", "66|14|15": "angel", "66|14|18": "angel", "66|16|5": "angel", "66|16|6": "angel", "66|17|1": "angel", "66|17|2": "angel", "66|17|7": "angel", "66|17|8": "angel", "66|17|9": "angel", "66|17|10": "angel", "66|17|11": "angel", "66|17|12": "angel", "66|17|13": "angel", "66|17|14": "angel", "66|17|15": "angel", "66|17|16": "angel", "66|17|17": "angel", "66|17|18": "angel", "66|18|2": "angel", "66|18|3": "angel", "66|18|4": "angel", "66|18|5": "angel", "66|18|6": "angel", "66|18|7": "angel", "66|18|8": "angel", "66|18|20": "angel", "66|18|21": "angel", "66|18|22": "angel", "66|18|23": "angel", "66|18|24": "angel", "66|19|9": "angel", "66|19|10": "angel", "66|19|17": "angel", "66|19|18": "angel", "66|21|9": "angel", "66|21|10": "angel", "66|22|6": "angel", "66|22|7": "angel", "66|22|9": "angel", "66|22|10": "angel", "66|22|11": "angel", "66|9|14": "divine", "66|10|4": "divine", "66|10|8": "divine", "66|11|1": "divine", "66|11|2": "divine", "66|11|3": "divine", "66|11|12": "divine", "66|11|15": "divine", "66|12|10": "divine", "66|12|11": "divine", "66|12|12": "divine", "66|14|13": "divine", "66|16|1": "divine", "66|16|17": "divine", "66|19|5": "divine", "66|21|3": "divine", "66|21|4": "divine", "66|21|5": "divine", "66|21|6": "divine", "66|21|7": "divine", "66|21|8": "divine", "66|6|11": "divine", "66|9|4": "divine"};
+  const SPK_V66 = SPK_AT_66;
+  const SPK_V66A = Object.assign({}, SPK_AT_66, { '66|22|7': 'jesus' });
+  function innerSpkCls66(r, ctx) {
+    const key = String(ctx.bookId) + '|' + ctx.chap + '|' + ctx.curVerse;
+    const ov = INNER_SPK66[key];
+    const head = (r.text || '').replace(/^\s+/, '');
+    if (ov) { for (const p of ov) if (head.indexOf(p[0]) === 0) return speakerCls({ speaker: p[1] }); }
+    if (r.spkSet) return speakerCls({ speaker: r.spk });
+    if (r.spk !== undefined) return speakerCls({ speaker: r.spk });
+    return runSpkCls(r, ctx);
+  }
   function speakerCls(st) {
     const sp = st && st.speaker;
     return sp === 'jesus' ? ' jw' : sp === 'divine' ? ' dw' : sp === 'angel' ? ' aw' : '';
