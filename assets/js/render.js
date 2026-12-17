@@ -2430,6 +2430,8 @@
        자리마다 말씀이 시작하는 낱말을 닻으로 적었습니다. 내장 표준새번역 따옴표 구간을 기준으로
        화자 색(spk)도 맞췄습니다. */
     '23|2|3':   [{ k: 'close', a: '나올 것임이니라', after: 1 }],                 // 「…나올 것임이니라」 뒤 4~6절은 서사
+    '23|6|8':   [{ k: 'close', a: '그 때에 내가 이르되', after: 0, spk: 'divine' }, { k: 'open', a: '내가 여기 있나이다', after: 0, spk: 'other' }, { k: 'close', a: '하였더니', after: 0 }], // 6:8 여호와 ↔ 이사야 응답 갈라 열기
+    '23|6|11':  [{ k: 'close', a: '하였더니', after: 0, spk: 'other' }, { k: 'open', a: '성읍들은 황폐하여', after: 0, spk: 'divine' }], // 6:11 이사야 물음 뒤 여호와 응답
     '23|3|4':   [{ k: 'open', a: '그가 또 소년들을', after: 0, spk: 'other' }], // 내장은 「내가 철부지들을…」로 인용 — 3:4~5
     '23|3|14':  [{ k: 'open', a: '포도원을 삼킨 자는', after: 0, spk: 'other' }], // 「나의 포도원을 망쳐 놓은 자들이…」— 3:14~15
     '23|3|15':  [{ k: 'close', a: '맷돌질하느냐', after: 1 }],                   // 「…맷돌질하느냐」 뒤 「주 만군의 여호와…」는 서사
@@ -2590,6 +2592,13 @@
         const nestOff = kinds.indexOf('nest') >= 0 && !cutsOnly && !group.find(x => x.k === 'nest').on;
         const nestOn = kinds.indexOf('nest') >= 0 && !cutsOnly && !!(group.find(x => x.k === 'nest') || {}).on;
         pushHead(!doClose || isDq(r.type));
+        /* v1.12.11 — 닫는 표에 spk 가 있으면 그때까지의 대화 토막에 화자 색을 답니다
+           (한 절 안에서 자동 분리가 연 대화의 화자를 표가 갈라 줄 때 — 사 6:8·6:11). */
+        if (doClose) {
+          const cspk = (group.find(x => x.k === 'close') || {}).spk;
+          const lastOut = out[out.length - 1];
+          if (cspk && lastOut && (lastOut.type === 'a' || lastOut.type === 'a2')) lastOut.spk = cspk;
+        }
         if (doOpen) {
           /* 표에 적은 도입어 자리에서 대화를 엽니다 (창 26:7 「그가 말하기를」).
              표에 적은 자리는 사람이 사람의 말을 옮기는 곳이라 화자를 '사람'으로 둡니다. */
@@ -3367,8 +3376,8 @@
        스랍의 노래(6:3)와 이사야의 고백(6:5·6:8·6:11)·스랍의 말(6:7)이 모두 보라(.dw)로 칠해지던
        자리입니다. 내레이션에 드러난 말한 이를 바로 알아봅니다. */
     if (String(bookId) === '23') {
-      if (/화답하였다|나의 입에 대며 말하였다/.test(narration)) { st.speaker = 'angel'; return true; }
-      if (/(나는|내가) (부르짖었다|아뢰었다|여쭈었다)/.test(narration)) { st.speaker = 'other'; return true; }
+      if (/화답하였다|나의 입에 대며 말하였다|서로 불러|내 입술에 대며/.test(narration)) { st.speaker = 'angel'; return true; }
+      if (/(나는|내가) (부르짖었다|아뢰었다|여쭈었다)/.test(narration) || /^그 때에 내가\s*$/.test(narration)) { st.speaker = 'other'; return true; }
     }
     /* v1.12.10 — 시편(19): 「주님께서는 … 말씀하셨습니다」(시 89:19) · 「주님께서도 말씀하십니다」
        (시 89:3)처럼 주제 조사가 붙은 화자도 알아보게, 그 책에서만 께서+는·도를 께서로 봅니다. */
