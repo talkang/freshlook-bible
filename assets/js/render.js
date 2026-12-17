@@ -1023,17 +1023,6 @@
     '14|25|18': [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하라', on: 0 }],
     '14|32|12': [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하라', on: 0 }],
     '14|34|23': [{ k: 'nest', a: '말씀하시기를', on: 1 }, { k: 'nest', a: '하라', on: 0 }],
-    '16|4|12': [{ k: 'nest', a: '말하기를', on: 1 }, { k: 'nest', a: '하기로', on: 0 }],
-    '16|4|14': [{ k: 'nest', a: '말하기를', on: 1 }, { k: 'nest', a: '하였느니라', on: 0 }],
-    '16|5|8': [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하매', on: 0 }],
-    '16|5|12': [{ k: 'nest', a: '말하기를', on: 1 }, { k: 'nest', a: '하기로', on: 0 }],
-    '16|5|13': [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하매', on: 0 }],
-    '16|6|2': [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하니', on: 0 }],
-    '16|6|3': [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하니', on: 0 }],
-    '16|7|3': [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하라', on: 0 }],
-    '16|8|11': [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하니', on: 0 }],
-    '16|8|15': [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하라', on: 0 }],
-    '16|13|21': [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하였느니라', on: 0 }],
     '18|6|23': [{ k: 'nest', a: '말하기를', on: 1 }, { k: 'nest', a: '하라', on: 0 }],
     '18|8|18': [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하였다', on: 0 }],
     '18|29|18': [{ k: 'nest', a: '말하기를', on: 1 }, { k: 'nest', a: '하였느니라', on: 0 }],
@@ -1672,6 +1661,51 @@
     [34, 23, 34, 28],   // 훌다의 예언
     [35, 3, 35, 6],     // 요시야의 유월절 명령
   ];
+  /* ══════════ v1.12.8 — 에스라·느헤미야·에스더의 «이어지는 한 말씀» 구간 ══════════
+     내장 표준새번역의 따옴표 흐름과 문서 상자(조서·문서·회신·명부)를 기준으로 옮겼습니다.
+     개역개정처럼 따옴표 없이 수백 년 전의 조서·편지를 그대로 옮긴 역본에서도
+     절마다 끊기지 않고 한 대화 블록으로 이어지게 합니다. */
+  const SPEECH_SPANS_15 = [
+    [1, 2, 1, 4],       // 고레스 조서 (상자) — 1절 「이르되」에서 열려 2~4절
+    [4, 11, 4, 16],     // 르훔·심새의 상소문 (상자)
+    [4, 17, 4, 22],     // 아닥사스다의 회신 (상자)
+    [5, 7, 5, 17],      // 닷드내 일행의 편지 (상자) — 11~16절 안쪽 인용 포함
+    [6, 3, 6, 5],       // 고레스 칙령 (상자 안)
+    [6, 6, 6, 12],      // 다리오의 명령 (상자 안, 이어지는 조서)
+    [7, 13, 7, 26],     // 아닥사스다 칙령 (상자)
+    [8, 28, 8, 29],     // 에스라가 제사장들에게 그릇을 맡기며
+    [9, 1, 9, 2],       // 지도자들의 고발
+    [9, 6, 9, 15],      // 에스라의 회개 기도
+    [10, 2, 10, 4],     // 스가냐의 제안
+    [10, 10, 10, 11],   // 에스라의 권고
+    [10, 12, 10, 14],   // 회중의 대답
+  ];
+  const SPEECH_SPANS_16 = [
+    [1, 5, 1, 11],      // 느헤미야의 기도
+    [2, 7, 2, 8],       // 왕에게 보내는 친서 요청
+    [4, 4, 4, 5],       // 느헤미야의 기도 — 업신여김을 당하나이다
+    [4, 19, 4, 20],     // 성벽 공사에 대한 격려
+    [5, 4, 5, 5],      // 어떤 사람의 부르짖음 — 밭과 포도원을 빚내어
+    [5, 9, 5, 11],      // 귀족들을 꾸짖는 말
+    [9, 5, 9, 38],      // 레위인의 찬양과 대기도
+    [10, 29, 10, 31],   // 언약 맹세 — 결혼·안식일
+    [10, 32, 10, 39],   // 언약 규례 — 성전 비용과 십일조
+    [13, 1, 13, 2],     // 모세의 책을 읽으며
+    [13, 17, 13, 18],   // 안식일을 책망하며
+    [13, 26, 13, 27],   // 이방 여인과의 통혼을 책망하며
+  ];
+  const SPEECH_SPANS_17 = [
+    [1, 16, 1, 20],     // 므무간이 왕과 대신들 앞에서
+    [2, 2, 2, 4],       // 왕을 받드는 젊은이들의 제안
+    [3, 8, 3, 9],       // 하만이 왕에게 — 유다 사람을 없애도록
+    [4, 13, 4, 14],     // 모르드개의 전갈
+    [5, 7, 5, 8],       // 에스더의 간구 — 왕과 하만을 잔치에
+    [5, 12, 5, 13],     // 하만의 자랑과 아내·친구들의 조언
+    [6, 7, 6, 9],       // 하만의 건의 — 왕이 높이고 싶은 사람
+    [7, 3, 7, 4],       // 에스더의 간청 — 나의 목숨과 겨레를 살려 주십시오
+    [8, 5, 8, 6],       // 에스더의 재청
+    [8, 7, 8, 8],       // 왕의 대답 — 조서를 하나 더 만들라
+  ];
   /* 장 머리에서 곧바로 이어지는 말씀 — 이 절 첫머리에서 대화를 엽니다
      (앞 절이 없거나 앞 절이 서사로 끝나 상태가 닫힌 자리). */
   const OPEN_AT = {
@@ -1722,13 +1756,18 @@
     '10|19|5': 'other',    // 요압이 왕께 — 「왕께서 오늘 …」 (말씀 드리되)
     /* v1.12.7 — 역대상 28:9: 앞 절(8)이 명령형으로 끝나 대화가 닫힌 뒤 「나의 아들
        솔로몬아 …」로 곧바로 이어지는 자리 */
-    '13|28|9': 'other'
+    '13|28|9': 'other',
+    /* v1.12.8 — 에스라·느헤미야·에스더: 따옴표 역본에서 도입어 없이 곧바로 시작하는 말씀 */
+    '15|6|6': 'other',     // 다리오 조서 — 「이제 유프라테스 강 건너편 총독 …」
+    '16|4|4': 'other',     // 느헤미야의 기도 — 「우리 하나님이여 들으시옵소서」
+    '17|1|15': 'other',    // 왕의 물음 — 「왕후 와스디가 … 어떻게 처치할까」
   };
   const SPEECH_BOOKS = { '02': SPEECH_SPANS_02, '03': SPEECH_SPANS_03, '04': SPEECH_SPANS_04,
     '05': SPEECH_SPANS_05, '06': SPEECH_SPANS_06, '07': SPEECH_SPANS_07, '08': SPEECH_SPANS_08,
     '09': SPEECH_SPANS_09, '10': SPEECH_SPANS_10,
     '11': SPEECH_SPANS_11, '12': SPEECH_SPANS_12,
-    '13': SPEECH_SPANS_13, '14': SPEECH_SPANS_14 };
+    '13': SPEECH_SPANS_13, '14': SPEECH_SPANS_14,
+    '15': SPEECH_SPANS_15, '16': SPEECH_SPANS_16, '17': SPEECH_SPANS_17 };
   for (const bid in SPEECH_BOOKS) {
     for (const sp of SPEECH_BOOKS[bid]) {
       const [c0, v0, c1, v1] = sp;
@@ -1747,13 +1786,21 @@
      구간 안의 절은 위에서 keep 으로 이어 붙이므로, 끝 절을 닫지 않으면 그 말씀이
      다음 절(대개 서사)까지 삼킵니다 (삼상 10:9·22:11·30:28 의 「¶{」). 표가 이미
      그 절 안에서 닫기·겹인용을 정한 자리는 그대로 둡니다. */
-  for (const bid of ['09', '10', '11', '12', '13', '14']) {
+  for (const bid of ['09', '10', '11', '12', '13', '14', '15', '16', '17']) {
     for (const sp of SPEECH_BOOKS[bid]) {
       const k = bid + '|' + sp[2] + '|' + sp[3];
       const cur = DQ_FIX[k] || (DQ_FIX[k] = []);
       if (!cur.some(o => o.k === 'close' || o.k === 'closeEnd' || o.k === 'nest' || o.k === 'hold')) {
         cur.push({ k: 'closeEnd' });
       }
+    }
+  }
+  /* v1.12.8 — 에스라·느헤미야·에스더: 구간 첫 절에서 자동 종결구가 먼저 끊지 않도록 hold */
+  for (const bid of ['15', '16', '17']) {
+    for (const sp of SPEECH_BOOKS[bid]) {
+      const k = bid + '|' + sp[0] + '|' + sp[1];
+      const cur = DQ_FIX[k] || (DQ_FIX[k] = []);
+      if (!cur.some(o => o.k === 'hold')) cur.unshift({ k: 'hold' });
     }
   }
   for (const k in OPEN_AT) {
@@ -2060,6 +2107,88 @@
     '14|10|10': [{ k: 'hold' }, { k: 'open', a: '이르되', after: 1 }],   // 젊은 신하들이 왕께
     '14|30|6':  [{ k: 'hold' }, { k: 'open', a: '일렀으되', after: 1 }],   // 파발군이 전한 왕의 편지
     '14|34|23': [{ k: 'hold' }],   // 훌다의 예언
+    /* ══════════ v1.12.8 — 에스라·느헤미야·에스더 ══════════ */
+    /* 문서 상자 — 도입어(…일렀으되·…조서를 내리노니·…이러하니) 뒤에서 대화를 엽니다 */
+    '15|1|4':   [{ k: 'close', a: '하였더라', after: 0 }],                 // 조서 끝 — 「…하였더라」는 서사
+    '15|4|11':  [{ k: 'open', a: '이러하니', after: 1, spk: 'other' }],   // 아닥사스다에게 올린 상소문
+    '15|4|16':  [{ k: 'close', a: '하였더라', after: 0 }],
+    '15|4|17':  [{ k: 'open', a: '일렀으되', after: 1, spk: 'other' }],   // 아닥사스다의 회신
+    '15|4|22':  [{ k: 'close', a: '하였더라', after: 0 }],
+    '15|5|3':   [{ k: 'close', a: '하기로', after: 0 }],                  // 「…하였느냐 하기로」 뒤 4~5절은 서사
+    '15|5|17':  [{ k: 'close', a: '하였더라', after: 0 }],
+    '15|6|5':   [{ k: 'close', a: '하였더라', after: 0 }],
+    '15|6|12':  [{ k: 'close', a: '하였더라', after: 0 }],
+    '15|7|26':  [{ k: 'close', a: '하였더라', after: 0 }],
+    '15|5|7':   [{ k: 'open', a: '일렀으되', after: 1, spk: 'other' }],   // 다리오에게 올린 편지
+    '15|5|11':  [{ k: 'nest', a: '이르기를', on: 1, after: 1 }],          // 편지 안의 안쪽 인용 — 그들이 대답하여
+    '15|5|16':  [{ k: 'nest', a: '하였사오니', on: 0, after: 0 }],        // …못하였다 하였사오니 — 안쪽 인용 끝
+    '15|8|22':  [{ k: 'close', a: '하였으므로', after: 0 }],               // 「…내리신다」 뒤 서사
+    '15|9|6':   [{ k: 'open', a: '말하기를', after: 1, spk: 'other' }],    // 에스라의 회개 기도
+    '15|9|15':  [{ k: 'close', a: '하니라', after: 0 }],                   // 기도 끝 — 「…못하겠나이다 하니라」
+    '15|7|13':  [{ k: 'open', a: '조서를 내리노니', after: 1, spk: 'other' }],   // 아닥사스다 칙령
+    /* 느헤미야 */
+    '15|10|4':  [{ k: 'close', a: '하니라', after: 0 }],
+    '15|10|11': [{ k: 'close', a: '하니', after: 0 }],
+    '15|10|14': [{ k: 'close', a: '떠나게 하소서', after: 1 }],
+    /* 느헤미야 */
+    '16|1|3':   [{ k: 'closeEnd' }],                                       // 「…불탔다 하는지라」 뒤 4절은 서사
+    '16|1|11':  [{ k: 'close', a: '하였나니', after: 0 }],                 // 기도 끝 — 「하였나니 그 때에 …」
+    '16|2|5':   [{ k: 'close', a: '하였는데', after: 0 }],                 // 「…하옵소서」 뒤 「하였는데」는 서사
+    '16|2|8':   [{ k: 'close', a: '하매', after: 0 }],                    // 「…하옵소서」 뒤 「하매」는 서사
+    '16|4|2':   [{ k: 'close', a: '하고', after: 0 }],
+    '16|4|10':  [{ k: 'close', a: '하고', after: 0 }],
+    '16|4|11':  [{ k: 'close', a: '그치게 하리라', after: 1 }],
+    '16|4|12':  [{ k: 'open', a: '말하기를', after: 1, spk: 'other' }, { k: 'close', a: '하기로', after: 0 }, { k: 'closeEnd' }],
+    '16|4|14':  [{ k: 'open', a: '말하기를', after: 1, spk: 'other' }, { k: 'close', a: '하였느니라', after: 0 }, { k: 'closeEnd' }],
+    '16|4|20':  [{ k: 'close', a: '하였느니라', after: 0 }],
+    '16|4|22':  [{ k: 'open', a: '말하기를', after: 1, spk: 'other' }, { k: 'close', a: '하고', after: 0 }, { k: 'closeEnd' }],
+    '16|5|2':   [{ k: 'open', a: '말하기를', after: 1, spk: 'other' }, { k: 'close', a: '하고', after: 0 }, { k: 'closeEnd' }],
+    '16|5|3':   [{ k: 'open', a: '말하기를', after: 1, spk: 'other' }, { k: 'close', a: '하고', after: 0 }, { k: 'closeEnd' }],
+    '16|5|4':   [{ k: 'open', a: '말하기를', after: 1, spk: 'other' }],
+    '16|5|5':   [{ k: 'close', a: '하더라', after: 0 }],
+    '16|5|12':  [{ k: 'open', a: '말하기를', after: 1, spk: 'other' }, { k: 'close', a: '하기로', after: 0 }, { k: 'closeEnd' }],
+    '16|5|13':  [{ k: 'close', a: '하매', after: 0 }],                    // 「…빈손이 될지로다」 뒤 「하매」는 서사
+    '16|6|8':   [{ k: 'close', a: '하였나니', after: 0 }, { k: 'closeEnd' }],
+    '16|6|10':  [{ k: 'close', a: '하기로', after: 0 }, { k: 'closeEnd' }],
+    '16|4|5':   [{ k: 'close', a: '하고', after: 0 }],                    // 기도 끝 — 「하였음이니이다 하고」
+    '16|9|38':  [{ k: 'close', a: '하였느니라', after: 0 }],               // 대기도 끝 — 「하였느니라」
+    '16|10|29': [{ k: 'open', a: '맹세하기를', after: 1, spk: 'other' }], // 언약 맹세
+    '16|10|31': [{ k: 'close', a: '하였고', after: 0 }],                  // …탕감하리라 하였고
+    '16|10|32': [{ k: 'open', a: '정하기를', after: 1, spk: 'other' }],   // 언약 규례
+    '16|10|39': [{ k: 'closeEnd' }],
+    /* 느헤미야 — 남은 끝맺음과 짧은 기도 */
+    '16|5|19':  [{ k: 'open', a: '내 하나님이여', after: 0, spk: 'other' }, { k: 'close', a: '베푸시옵소서', after: 1 }],
+    '16|6|9':   [{ k: 'open', a: '이제 내 손을', after: 0, spk: 'other' }, { k: 'close', a: '하였노라', after: 0 }, { k: 'closeEnd' }],
+    '16|6|14':  [{ k: 'open', a: '내 하나님이여', after: 0, spk: 'other' }, { k: 'close', a: '하였노라', after: 0 }, { k: 'closeEnd' }],
+    '16|7|3':   [{ k: 'close', a: '하였노니', after: 0 }, { k: 'closeEnd' }],
+    '16|8|14':  [{ k: 'open', a: '명령하시기를', after: 1, spk: 'other' }, { k: 'close', a: '하였고', after: 0 }, { k: 'closeEnd' }],
+    '16|8|15':  [{ k: 'close', a: '한지라', after: 0 }, { k: 'closeEnd' }],
+    '16|13|1':  [{ k: 'open', a: '기록하기를', after: 1, spk: 'other' }],
+    '16|13|2':  [{ k: 'close', a: '하였는지라', after: 0 }, { k: 'closeEnd' }],
+    '16|13|14': [{ k: 'open', a: '내 하나님이여', after: 0, spk: 'other' }, { k: 'close', a: '마옵소서', after: 1 }],
+    '16|13|18': [{ k: 'close', a: '하는도다', after: 1 }, { k: 'closeEnd' }],
+    '16|13|22': [{ k: 'open', a: '내 하나님이여', after: 0, spk: 'other' }, { k: 'close', a: '아끼시옵소서', after: 1 }],
+    '16|13|25': [{ k: 'close', a: '맹세하라', after: 1 }, { k: 'closeEnd' }],
+    '16|13|29': [{ k: 'open', a: '내 하나님이여', after: 0, spk: 'other' }, { k: 'close', a: '기억하옵소서', after: 1 }],
+    '16|13|31': [{ k: 'open', a: '내 하나님이여', after: 0, spk: 'other' }, { k: 'close', a: '주옵소서', after: 1 }],
+    /* ══════════ 에스더 ══════════ */
+    '17|1|13':  [{ k: 'close', a: '(왕이', after: 0 }, { k: 'closeEnd' }],
+    '17|1|15':  [{ k: 'close', a: '처치할까', after: 1 }],
+    '17|1|20':  [{ k: 'close', a: '하니라', after: 0 }],
+    '17|2|4':   [{ k: 'close', a: '삼으소서', after: 1 }],
+    '17|3|9':   [{ k: 'close', a: '드리리이다', after: 1 }],
+    '17|4|11':  [{ k: 'close', a: '하니라', after: 0 }],
+    '17|4|13':  [{ k: 'open', a: '회답하되', after: 1, spk: 'other' }],
+    '17|4|14':  [{ k: 'close', a: '알겠느냐', after: 1 }, { k: 'closeEnd' }],
+    '17|5|8':   [{ k: 'close', a: '하니라', after: 0 }],
+    '17|7|4':   [{ k: 'close', a: '못하였으리이다', after: 1 }],
+    '17|5|13':  [{ k: 'close', a: '아니하도다', after: 1 }],
+    '17|6|9':   [{ k: 'close', a: '하니라', after: 0 }],
+    '17|6|13':  [{ k: 'close', a: '엎드러지리이다', after: 1 }, { k: 'closeEnd' }],
+    '17|7|2':   [{ k: 'closeEnd' }],
+    '17|7|8':   [{ k: 'close', a: '하는가', after: 1 }, { k: 'closeEnd' }],
+    '17|8|6':   [{ k: 'close', a: '하니', after: 0 }],
+    '17|8|8':   [{ k: 'close', a: '하니라', after: 0 }],
   };
   for (const k in DQ_EXTRA) {
     const cur = DQ_FIX[k] || (DQ_FIX[k] = []);
@@ -2707,13 +2836,14 @@
       ? global.FLStruct.apply(book, chObjIn, { mode: 'all' }) : chObjIn;
     const auto = bookQuoteProfile(book).less || !chapterHasQuotes(chObj);
     const plan = auto ? null : buildQuotePlan(chObj, stackIn);
-    const ctx = { state: st, bookId: book.id, autoDq: auto, qplan: plan ? plan.map : null };
+    const ctx = { state: st, bookId: book.id, chap: chObj.n, autoDq: auto, qplan: plan ? plan.map : null };
     let lastText = '';
     for (const blk of chObj.b || []) {
       if (blk.k === 'h') continue;
       const inline = blk.k === 'lt';
       const poem = blk.k === 'po';
       for (const v of blk.vs || []) {
+        ctx.curVerse = v.n;   // v1.12.8 — 장 머리 상태(bookEntries)도 절별 표(DQ_FIX)를 따르게
         if (auto && !inline) closeAutoForList(ctx, book.id, chObj.n, v);
         const items = poem ? (v.l || []) : [verseText(v)];
         for (const text of items) {
@@ -3123,7 +3253,8 @@
 
     // 앞 블록에서 열린 담화는 이 블록에서 다시 열어 이어 준다
     const auto = !!ctx.autoDq && (!inline || (opts.box && (ctx.bookId === '11' || ctx.bookId === '12' ||
-      ctx.bookId === '13' || ctx.bookId === '14')));   // v1.12.6 — 11·12권 문서 상자 안에서도 자동 대화 · v1.12.7 — 역대상·하
+      ctx.bookId === '13' || ctx.bookId === '14' || ctx.bookId === '15' || ctx.bookId === '16' ||
+      ctx.bookId === '17')));   // v1.12.6 — 11·12권 문서 상자 안에서도 자동 대화 · v1.12.7 — 역대상·하 · v1.12.8 — 에스라·느헤미야·에스더
     if (!ctx.qstack) ctx.qstack = [];
     const stack = ctx.qstack;                  // [{cls, qm, open}]
     const plan = ctx.qplan || null;

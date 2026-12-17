@@ -3,7 +3,7 @@
      · 🎵 새찬송가 (가사 · 악보 · 팩 불러오기)
      · 📖 교독문 1~137편 (검색 · 번호 점프 · 인도자/회중 구분)
      · 📜 주기도문 · 사도신경 · 십계명 (신판/옛판)
-     · 🙏 대표기도 길잡이 (14개 모범 · 단계별/한 번에 쓰기 · 완성본 · 강단 모드 · 기기 보관함)
+     · 🙏 대표기도 길잡이 (15개 모범 · 단계별/한 번에 쓰기 · 완성본 · 강단 모드 · 기기 보관함)
    · 데이터: data/appendix/*.json  (PC 단일 HTML 에서는 window.__APPENDIX_DATA__ 로 들어옵니다)
    · 화면은 앱 위에 덮는 전체 화면(.apx)으로 열리고, 색은 앱의 테마 토큰을 그대로 씁니다.
    ========================================================= */
@@ -253,7 +253,7 @@
         '<span class="go">›</span></button>' +
       '<button class="apx-entry" data-apx="prayer" type="button">' +
         '<span class="ico">🙏</span><span class="tx"><span class="t">대표기도 길잡기</span>' +
-        '<span class="d">14개 모범 · 단계별로 쓰기 · 완성본 · 예상 낭독 시간 · 강단 모드</span></span>' +
+        '<span class="d">' + ((DATA.prayer && DATA.prayer.models) ? DATA.prayer.models.length : 15) + '개 모범 · 단계별로 쓰기 · 완성본 · 예상 낭독 시간 · 강단 모드</span></span>' +
         '<span class="go">›</span></button>' +
       '<button class="apx-entry" data-apx="lex" type="button">' +
         '<span class="ico">🔤</span><span class="tx"><span class="t">원어사전 (히브리어·헬라어)</span>' +
@@ -606,17 +606,22 @@
     var s = pSample(id);
     if (!s) return;
     var m = pModel(s.model);
-    var paras = m.sections.map(function (sec) {
+    var paras = [];
+    m.sections.forEach(function (sec) {
       var t = (s.texts && s.texts[sec.id] || '').trim();
-      return t ? { lb: sec.title, t: t } : null;
-    }).filter(Boolean);
+      if (!t) return;
+      /* 빈 줄/줄바꿈으로 나뉜 문단을 그대로 살려(임종기도처럼 한 절에 여러 문단이 있는 완성본) */
+      t.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (x, i) {
+        paras.push({ lb: i === 0 ? sec.title : '', t: x });
+      });
+    });
     push({
       title: s.title, sub: '완성본',
       render: function (body) {
         body.innerHTML =
           '<div class="apx-lead">' + esc((s.note || '') + ' · ' + m.name) + '</div>' +
           paras.map(function (p) {
-            return '<p class="pr-para"><span class="lb">' + esc(p.lb) + '</span>' + esc(p.t) + '</p>';
+            return '<p class="pr-para">' + (p.lb ? '<span class="lb">' + esc(p.lb) + '</span>' : '') + esc(p.t) + '</p>';
           }).join('') +
           '<div class="apx-row" style="margin-top:18px">' +
             '<button class="apx-btn" id="spCopy" type="button">복사</button>' +

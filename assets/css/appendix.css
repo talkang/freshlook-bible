@@ -307,7 +307,7 @@
   font-family:var(--fam);font-size:var(--pd-fs,26px);line-height:2.05;color:var(--text-strong);
   word-break:keep-all;max-width:900px;margin:0 auto;width:100%;
 }
-.apx-podium .pbody p{margin:0 0 1em}
+.apx-podium .pbody p{margin:0 0 1em;white-space:pre-line}
 .apx-podium .pfoot{
   flex:0 0 auto;display:flex;gap:8px;justify-content:center;align-items:center;
   padding:10px 14px calc(12px + env(safe-area-inset-bottom));

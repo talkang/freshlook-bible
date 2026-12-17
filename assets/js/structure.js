@@ -77,7 +77,11 @@
     /* 1) 이 장의 절을 순서대로 모읍니다 (기존 소제목·상자 블록은 버립니다) */
     const seq = [];
     for (const blk of chObj.b || []) {
-      if (blk.k === 'h' || blk.k === 'lt') continue;
+      /* v1.12.8 — 본문 안에 원래 있던 상자(lt)의 절도 빠뜨리지 않고 거둡니다.
+         여기서 건너뛰면 에스라 1:2~4·4:17~22·5:7~17·7:12~26, 느헤미야 7:6~73 처럼
+         상자 안에만 있는 절이 구조를 씌울 때 통째로 사라졌습니다. 상자 틀은 아래에서
+         freshlook-structure.json 의 b 목록으로 다시 만들므로 절 내용만 거두면 됩니다. */
+      if (blk.k === 'h') continue;
       const poem = blk.k === 'po';
       for (const v of blk.vs || []) seq.push({ n: v.n, v: v, poem: poem });
     }
