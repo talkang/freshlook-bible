@@ -761,8 +761,13 @@
                  { k: 'nest', a: '묻기를', on: 1 }, { k: 'nest', a: '무엇이냐', on: 0, after: 1 }],
     '02|3|14':  [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하라', on: 0 }],
     '02|3|15':  [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '하라', on: 0 }],
-    '02|3|16':  [{ k: 'nest', a: '이르기를', on: 1 }],
-    '02|3|17':  [{ k: 'nest', a: '하리라', on: 0, after: 1 }],
+    /* v1.12.20 탈님(12-18 사진) — 3:16~18 「…이르기를 / 여호와 … 이르시되 / 내가 너희를 돌보아 …
+       올라가게 하리라 / 하셨다 / 하면 18 그들이 …」: 장로들에게 전할 말(.dq2) «안에» 하나님이
+       하신 말씀이 3겹 인용(.dq3)으로 들어가고, 「올라가게 하리라」에서 두 겹이 닫혀
+       「하셨다」·「하면 18 …」이 여호와 말씀(.dq) 층으로 돌아옵니다. */
+    '02|3|16':  [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '이르시되', on: 1, lvl: 3 }],
+    '02|3|17':  [{ k: 'nest', a: '하리라', on: 0, after: 1 }, { k: 'nest', a: '하셨다', on: 0, after: 0 },
+                 { k: 'cut', a: '하면', after: 0 }],
     '02|3|18':  [{ k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '허락하소서', on: 0, after: 1 }],
     '02|3|22':  [{ k: 'closeEnd' }],
     /* v1.12.19 탈님 — 4:1 「…듣지 아니하고 이르기를 / 여호와께서 … 아니하셨다 / 하리이다」
@@ -807,9 +812,10 @@
     /* 6:2 「하나님이 … 이르시되 / 나는 여호와이니라 …」 (보라색 명조 .dw) */
     '02|6|2':   [{ k: 'open', a: '나는 여호와이니라', after: 0, spk: 'divine' }],
     '02|6|6':   [{ k: 'nest', a: '말하기를', on: 1 }],
-    /* 6:8 「… 나는 여호와라 / 하셨다 / 하라」 — 겹인용이 여기서 닫히고 「하셨다 하라」는 모세에게 하신 말씀 */
-    '02|6|8':   [{ k: 'hold' }, { k: 'nest', a: '여호와라', on: 0, after: 1 }, { k: 'cut', a: '하셨다', after: 1 },
-                 { k: 'closeEnd' }],
+    /* 6:8 「… 나는 여호와라 / 하셨다 하라」 — 겹인용이 「여호와라」에서 닫히고 「하셨다 하라」는
+       모세에게 하신 말씀입니다. v1.12.20 탈님(12-18 사진) — 「하셨다」와 「하라」 사이에
+       문단 나눔(cut)을 두어 두 줄로 갈라졌던 것을 한 줄로 이어 붙였습니다. */
+    '02|6|8':   [{ k: 'hold' }, { k: 'nest', a: '여호와라', on: 0, after: 1 }, { k: 'closeEnd' }],
     '02|6|11':  [{ k: 'closeEnd' }],
     /* 6:26~27 「이스라엘 자손을 … 인도하라 / 하신 여호와의 … / 애굽 왕 바로에게 /
        이스라엘 자손을 … 내보내라 / 말한 사람도 … 였더라」 — 명령을 옮긴 자리만 대화로 */
@@ -820,12 +826,13 @@
     /* 7:1 「여호와께서 … 이르시되 / 볼지어다 … 5절 … 알리라」 (보라 명조 .dw) */
     '02|7|1':   [{ k: 'open', a: '볼지어다', after: 0, spk: 'divine' }],
     '02|7|5':   [{ k: 'close', a: '알리라', after: 1 }],
-    /* 7:9 「… 이적을 보이라 / 하거든 너는 아론에게 말하기를 / 너의 지팡이를 …」 */
+    /* 7:9 「… 이적을 보이라 / 하거든 너는 아론에게 말하기를 / 너의 지팡이를 …」
+       v1.12.20 탈님(12-18 사진 ←표시) — 「하거든 너는 아론에게 말하기를」은 여호와 말씀(.dq) 층,
+       아론에게 할 말인 「너의 지팡이를 … 던지라」만 겹인용(.dq2), 「하라 그것이 뱀이 되리라」는
+       다시 여호와 말씀 층에서 한 줄로 이어집니다. */
     '02|7|9':   [{ k: 'nest', a: '너희는 이적을', on: 1, after: 0 }, { k: 'nest', a: '보이라', on: 0, after: 1 },
-                 { k: 'nest', a: '하거든', on: 1, after: 0 },
-                 { k: 'nest', a: '말하기를', on: 1, lvl: 3 },
-                 { k: 'nest', a: '던지라', on: 0, after: 1, lvl: 3 },
-                 { k: 'nest', a: '하라', on: 0, after: 1 },
+                 { k: 'nest', a: '말하기를', on: 1 },
+                 { k: 'nest', a: '하라', on: 0, after: 0 },
                  { k: 'close', a: '되리라', after: 1 }],
     '02|7|16':  [{ k: 'nest', a: '이르기를', on: 1 },
                  { k: 'nest', a: '내 백성을 보내라', on: 1, after: 0, lvl: 3 },
@@ -839,7 +846,10 @@
     '02|8|1':   [{ k: 'nest', a: '여호와의 말씀에', on: 1 }],
     '02|8|4':   [{ k: 'nest', a: '기어오르리라', on: 0, after: 1 }],
     '02|8|5':   [{ k: 'nest', a: '명령하기를', on: 1 }, { k: 'nest', a: '올라오게 하라', on: 0, after: 1 }],
-    '02|8|16':  [{ k: 'nest', a: '명령하기를', on: 1 }, { k: 'nest', a: '치라 하라', on: 0, after: 1 }],
+    /* v1.12.20 탈님(12-18 사진) — 8:16 「네 지팡이를 들어 땅의 티끌을 치라 / 하라 +
+       그것이 애굽 온 땅에서 이가 되리라」: 아론에게 명령하는 말(.dq2)은 「치라」에서 닫히고
+       「하라 그것이 … 이가 되리라」는 여호와 말씀(.dq) 층에서 한 줄로 이어집니다. */
+    '02|8|16':  [{ k: 'nest', a: '명령하기를', on: 1 }, { k: 'nest', a: '하라', on: 0, after: 0 }],
     /* 8:20 「그에게 이르기를 + 여호와께서 이와 같이 말씀하시기를 / 내 백성을 …」 */
     '02|8|20':  [{ k: 'nest', a: '말씀하시기를', on: 1 }],
     '02|8|23':  [{ k: 'nest', a: '있으리라', on: 0, after: 1 }, { k: 'close', a: '하라', after: 1 }],
@@ -893,8 +903,16 @@
     '02|14|11': [{ k: 'hold' }],
     '02|14|12': [{ k: 'keep' }, { k: 'nest', a: '이르기를', on: 1 }, { k: 'nest', a: '섬길 것이라', on: 0, after: 1 }],
     '02|14|18': [{ k: 'close', a: '알리라', after: 1 }],
-    /* v1.12.19 탈님 — 15:1 「… 일렀으되 / 내가 여호와를 …」 (모세와 이스라엘의 노래) */
-    '02|15|1':  [{ k: 'open', a: '내가 여호와를', after: 0 }, { k: 'close', a: '다스리시도다', after: 1 }],
+    /* v1.12.19 탈님 — 15:1 「… 일렀으되 / 내가 여호와를 …」 (모세와 이스라엘의 노래)
+       v1.12.20 — 「다스리시도다」에서 닫는 표는 18절 자리로 옮겼습니다(1절 본문에는 없는 낱말). */
+    '02|15|1':  [{ k: 'open', a: '내가 여호와를', after: 0 }],
+    /* v1.12.20 탈님(12-18 사진) — 15:9 「원수가 말하기를 / 내가 뒤쫓아 … 멸하리라 / 하였으나」:
+       원수의 말은 겹인용(.dq2)으로 들어가 「멸하리라」에서 닫히고, 「하였으나」는 노래(여호와 말씀 층)로
+       돌아옵니다. 줄 나눔은 아래 PO_LINE 이 맡습니다("말하기를" 뒤 · "하였으나" 앞). */
+    '02|15|9':  [{ k: 'nest', a: '말하기를', on: 1 }, { k: 'nest', a: '멸하리라', on: 0, after: 1 }],
+    /* v1.12.20 — 15:18 「… 다스리시도다 / 하였더라」: 노래가 「다스리시도다」에서 닫히고
+       「하였더라」는 서사입니다(줄 나눔은 PO_LINE). */
+    '02|15|18': [{ k: 'close', a: '다스리시도다', after: 1 }],
     '02|15|26': [{ k: 'close', a: '임이라', after: 1 }],
     /* v1.12.19 탈님 — 16:4~5 「… 시험하리라 + 5절 여섯째 날에는 … 갑절이 되리라 / 6절 모세와 아론이 …」 */
     '02|16|4':  [{ k: 'hold' }],
@@ -5969,7 +5987,7 @@
       for (const v of blk.vs || []) {
         ctx.curVerse = v.n;   // v1.12.8 — 장 머리 상태(bookEntries)도 절별 표(DQ_FIX)를 따르게
         if (auto && !inline) closeAutoForList(ctx, book.id, chObj.n, v);
-        const items = poem ? (v.l || []) : [verseText(v)];
+        const items = (poem && auto) ? poemLines(book.id, chObj.n, v) : (poem ? (v.l || []) : [verseText(v)]);
         for (const text of items) {
           if (!text) continue;
           lastText = text;
@@ -6826,6 +6844,46 @@
     return speakerCls(ctx.state);
   }
 
+  /* ---------- v1.12.20 — 시가 줄 나눔 표 (탈님 12-18 사진) ----------
+     불러온 번역본(개역개정·개역한글 …)의 시가 줄은 parser.js splitLines 가 문장부호(,.;?!)
+     자리에서만 갈라, 「일렀으되 / 내가 여호와를 …」·「원수가 말하기를 / 내가 뒤쫓아 …」처럼
+     인용이 시작하는 자리가 앞줄에 붙어 한 줄로 나옵니다. 탈님이 짚어 주신 자리만 여기에
+     적어 한 줄 더 나누어 둡니다.
+       ['낱말', 1]  낱말 «뒤»에서 줄을 나눔
+       ['낱말', 0]  낱말 «앞»에서 줄을 나눔
+     내장 표준새번역은 l 배열이 이미 나뉘어 있어 이 낱말들이 없으므로 그대로입니다. */
+  const PO_LINE = {
+    '02|15|1':  [['일렀으되', 1]],
+    '02|15|9':  [['말하기를', 1], ['하였으나', 0]],
+    '02|15|18': [['하였더라', 0]]
+  };
+  /* PO_LINE 이 적힌 절은 시가 줄을 한 번 더 나눠 돌려줍니다 */
+  function poemLines(bookId, chap, v) {
+    const ls = (v && v.l) || [];
+    const tab = PO_LINE[String(bookId) + '|' + Number(chap) + '|' + Number(v && v.n)];
+    if (!tab || ls.length < 1) return ls;
+    const out = [];
+    for (const ln of ls) {
+      let rest = ln, guard = 0;
+      while (rest && guard++ < 8) {
+        let cut = -1;
+        for (const it of tab) {
+          const k = rest.indexOf(it[0]);
+          if (k < 0) continue;
+          const at = it[1] ? k + it[0].length : k;
+          if (at <= 0 || at >= rest.length) continue;
+          if (cut < 0 || at < cut) cut = at;
+        }
+        if (cut < 0) break;
+        const head = rest.slice(0, cut).trim();
+        if (head) out.push(head);
+        rest = rest.slice(cut).trim();
+      }
+      if (rest) out.push(rest);
+    }
+    return out.length ? out : ls;
+  }
+
   function renderPoemVerses(vs, ctx) {
     let html = '', prevN = ctx.prevVerse || 0;
     if (!ctx.qstack) ctx.qstack = [];
@@ -6841,7 +6899,7 @@
       ctx.curVerse = v.n;
       ctx.curVerseText = v.t || '';
       if (ctx.occVerse !== v.n) { ctx.occVerse = v.n; ctx.occBase = Object.create(null); }
-      const lines = v.l || [];
+      const lines = auto ? poemLines(ctx.bookId, ctx.chap, v) : (v.l || []);
       const stanza = (v.sb && prevN && v.n !== prevN) ? ' stanza' : '';
       let linesHtml = '';
       let vNarr = '';
@@ -6887,6 +6945,14 @@
         };
         for (const r of runs) {
           if (r.type === '/') { closeTop(); continue; }
+          /* v1.12.20 — 글자 없이 «안쪽 대화»만 여는 표지(출 15:9 「원수가 말하기를 /」).
+             문단 조판과 같이 다음 글자부터 .dq2 가 열리도록 자리만 잡아 둡니다. */
+          if (r.type === 'an') {
+            const spkAn = (r.lvl >= 2) ? (r.spkSet ? speakerCls({ speaker: r.spk }) : '') : runSpkCls(r, ctx);
+            stack.push({ cls: 'dq inl' + (r.lvl >= 3 ? ' dq3' : r.lvl >= 2 ? ' dq2' : '') + spkAn,
+                         qm: '', open: false });
+            continue;
+          }
           const plain = (r.text || '').replace(/[\s'"\u201c\u201d\u2018\u2019]/g, '');
           if (r.type !== 'n' && r.open && plain) {
             const spk = (r.lvl >= 2) ? (r.spkSet ? speakerCls({ speaker: r.spk }) : '') : runSpkCls(r, ctx);
