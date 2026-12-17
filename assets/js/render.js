@@ -1738,6 +1738,40 @@
     [12, 13, 12, 14],   // 결론 — 하나님을 두려워하라
   ];
   const SPEECH_SPANS_22 = [];   // 아가 — 절을 넘는 따옴표 없음
+  /* ══════════ v1.12.10 — 시편(19)의 «이어지는 한 말씀» 구간 ══════════
+     내장 표준새번역이 한 겹의 인용부호로 묶어 둔 말씀 — 절을 넘어 이어지는 자리만 옮겼습니다.
+     시편은 시가 블록(.st)이라 따옴표 역본은 여는 부호에서, 따옴표 없는 개역개정은 이 표(keep)로
+     말씀의 왼쪽 수직선을 잇습니다. */
+  const SPEECH_SPANS_19 = [
+    [2, 7, 2, 9],        // 「너는 내 아들, 내가 오늘 너를 낳았다」— 아들에게 주신 칙령
+    [11, 1, 11, 3],      // 「너는 새처럼 너의 산에서 피하여라」— 악인들의 말
+    [40, 7, 40, 8],      // 「나에 관하여 기록한 두루마리 책에 따라」— 시인의 고백
+    [50, 7, 50, 15],     // 여호와의 말씀 — 「내 백성아, 들어라」
+    [50, 16, 50, 23],    // 여호와의 말씀 — 「너희는 어찌하여 감히 내 법도를」
+    [55, 6, 55, 8],      // 「나에게 비둘기처럼 날개가 있다면」
+    [60, 6, 60, 8],      // 여호와의 말씀 — 「내가 크게 기뻐하면서 뛰어놀겠다」
+    [66, 3, 66, 4],      // 「주님께서 하신 일이 얼마나 놀라운지요」
+    [68, 22, 68, 23],    // 여호와의 말씀 — 「내가 네 원수들을 바산에서」
+    [75, 2, 75, 5],      // 여호와의 말씀 — 「내가 정하여 놓은 그 때가 되면」
+    [77, 7, 77, 9],      // 「주님께서 나를 영원히 버리시는 것일까」
+    [78, 19, 78, 20],    // 「하나님이 무슨 능력으로 이 광야에서」
+    [81, 6, 81, 16],     // 여호와의 말씀 — 「내가 네 어깨에서 짐을 벗겨 주고」
+    [82, 2, 82, 4],      // 여호와의 말씀 — 「언제까지 너희는 공정하지 않은 재판을」
+    [82, 6, 82, 7],      // 여호와의 말씀 — 「너희는 모두 신들이고」
+    [89, 3, 89, 4],      // 여호와의 말씀 — 「나는, 내가 선택한 사람과 언약을 맺으며」
+    [89, 19, 89, 37],    // 여호와의 말씀 — 「내가 용사들 위에 한 젊은 용사를 세우고」
+    [91, 14, 91, 16],    // 여호와의 말씀 — 「그가 나를 간절히 사랑하니」
+    [95, 8, 95, 11],     // 여호와의 말씀 — 「므리바에서처럼… 너희의 마음을 완고하게 하지 말아라」
+    [108, 7, 108, 9],    // 여호와의 말씀 — 「내가 크게 기뻐하련다」
+    [109, 6, 109, 19],   // 「그러므로 악인을 시켜, 그와 맞서게 하십시오」
+    [118, 15, 118, 16],  // 「주님의 오른손이 힘차시다」
+    [122, 6, 122, 7],    // 「예루살렘아, 너를 사랑하는 사람들에게 평화가 있기를」
+    [124, 2, 124, 5],    // 「주님께서 우리 편이 아니셨다면」
+    [129, 1, 129, 4],    // 「내가 어릴 때부터, 나의 원수들이」
+    [132, 3, 132, 5],    // 다윗의 서약 — 「내가 내 집 장막에 들어가지 아니하며」
+    [132, 11, 132, 12],  // 여호와의 맹세 — 「네 몸에서 난 자손 가운데서」
+    [132, 14, 132, 18],  // 여호와의 말씀 — 「이 곳은 영원히 내가 쉴 곳」
+  ];
   /* 장 머리에서 곧바로 이어지는 말씀 — 이 절 첫머리에서 대화를 엽니다
      (앞 절이 없거나 앞 절이 서사로 끝나 상태가 닫힌 자리). */
   const OPEN_AT = {
@@ -1797,6 +1831,13 @@
     '18|4|17': 'other',    // 엘리바스가 전하는 밤의 영의 말 — 「사람이 어찌 하나님보다 의롭겠느냐」
     '20|8|12': 'other',    // 지혜의 자기 증언 — 「나 지혜는 명철로 주소를 삼으며」
     '21|8|12': 'other',    // 악인의 형통에 대한 인용 — 「죄인은 백 번이나 악을 행하고도」
+    /* v1.12.10 — 시편(19): 절 첫머리에서 곧바로 시작하는 여호와의 말씀 (따옴표 없는 역본) */
+    '19|50|7':  'divine',  // 「내 백성아, 들어라」— 50:7~15
+    '19|82|2':  'divine',  // 「언제까지 너희는 공정하지 않은 재판을」— 82:2~4
+    '19|95|8':  'divine',  // 「므리바에서처럼… 너희의 마음을 완고하게 하지 말아라」— 95:8~11
+    '19|109|6': 'other',   // 「악인을 시켜, 그와 맞서게 하십시오」— 시인의 저주 기도
+    '19|77|7':  'other',   // 「주께서 영원히 버리실까」— 시인의 간구 (앞 절 「간구하기를」에 이어)
+    '19|132|3': 'other',   // 다윗의 서약 — 「내가 내 장막 집에 들어가지 아니하며」
   };
   const SPEECH_BOOKS = { '02': SPEECH_SPANS_02, '03': SPEECH_SPANS_03, '04': SPEECH_SPANS_04,
     '05': SPEECH_SPANS_05, '06': SPEECH_SPANS_06, '07': SPEECH_SPANS_07, '08': SPEECH_SPANS_08,
@@ -1804,7 +1845,7 @@
     '11': SPEECH_SPANS_11, '12': SPEECH_SPANS_12,
     '13': SPEECH_SPANS_13, '14': SPEECH_SPANS_14,
     '15': SPEECH_SPANS_15, '16': SPEECH_SPANS_16, '17': SPEECH_SPANS_17,
-    '18': SPEECH_SPANS_18, '20': SPEECH_SPANS_20, '21': SPEECH_SPANS_21, '22': SPEECH_SPANS_22 };
+    '18': SPEECH_SPANS_18, '19': SPEECH_SPANS_19, '20': SPEECH_SPANS_20, '21': SPEECH_SPANS_21, '22': SPEECH_SPANS_22 };
   for (const bid in SPEECH_BOOKS) {
     for (const sp of SPEECH_BOOKS[bid]) {
       const [c0, v0, c1, v1] = sp;
@@ -1823,7 +1864,7 @@
      구간 안의 절은 위에서 keep 으로 이어 붙이므로, 끝 절을 닫지 않으면 그 말씀이
      다음 절(대개 서사)까지 삼킵니다 (삼상 10:9·22:11·30:28 의 「¶{」). 표가 이미
      그 절 안에서 닫기·겹인용을 정한 자리는 그대로 둡니다. */
-  for (const bid of ['09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '20', '21', '22']) {
+  for (const bid of ['09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22']) {
     for (const sp of SPEECH_BOOKS[bid]) {
       const k = bid + '|' + sp[2] + '|' + sp[3];
       const cur = DQ_FIX[k] || (DQ_FIX[k] = []);
@@ -1834,7 +1875,7 @@
   }
   /* v1.12.8 — 에스라·느헤미야·에스더: 구간 첫 절에서 자동 종결구가 먼저 끊지 않도록 hold */
   /* v1.12.9 — 욥기·잠언·전도서도 같은 자리를 hold 로 맡깁니다 (시가 블록에서 첫 절이 닫히지 않게) */
-  for (const bid of ['15', '16', '17', '18', '20', '21']) {
+  for (const bid of ['15', '16', '17', '18', '19', '20', '21']) {
     for (const sp of SPEECH_BOOKS[bid]) {
       const k = bid + '|' + sp[0] + '|' + sp[1];
       const cur = DQ_FIX[k] || (DQ_FIX[k] = []);
@@ -1845,7 +1886,7 @@
      시가에서는 앞 절 말씀이 종결구 없이 끝나 다음 절 첫머리에서 새 차례로 닫히는 자리가 많아
      (욥 1:8→9 · 20:1:21→22), keep 이 그 새 차례를 «이어지는 말»로 삼겨 버립니다.
      첫 절은 hold + 열기(도입어·OPEN_AT·DQ_EXTRA)로 맡기고, 둘째 절부터 keep 으로 잇습니다. */
-  for (const bid of ['18', '20', '21']) {
+  for (const bid of ['18', '19', '20', '21']) {
     for (const sp of SPEECH_BOOKS[bid]) {
       const k = bid + '|' + sp[0] + '|' + sp[1];
       const cur = DQ_FIX[k];
@@ -2248,6 +2289,19 @@
     '20|1|11':  [{ k: 'open', a: '말하기를', after: 1, spk: 'other' }],        // 악인의 유혹 — 「우리와 함께 가자」
     '20|5|12':  [{ k: 'open', a: '말하기를', after: 1, spk: 'other' }],        // 한탄하는 자의 말 — 「내가 어찌하여 훈계를 싫어하며」
     '21|12|13': [{ k: 'open', a: '다 들었으니', after: 1, spk: 'other' }],      // 결론 — 「하나님을 경외하고 그의 명령들을 지킬지어다」
+    /* ══════════ v1.12.10 — 시편(19): 절을 넘어 이어지는 말씀의 «첫 절»을 열어 주는 표 ══════════
+       표준새번역의 따옴표 구간(SPEECH_SPANS_19)을 개역개정에서도 같은 자리에서 열도록,
+       도입어가 없거나 따옴표 없는 역본의 문장 가운데서 말씀이 시작되는 자리만 적습니다. */
+    '19|11|1':  [{ k: 'open', a: '새 같이', after: 0, spk: 'other' }],            // 「너는 새처럼 너의 산에서 피하여라」— 악인들의 말
+    '19|40|7':  [{ k: 'open', a: '말하기를', after: 1, spk: 'other' }],           // 「내가 왔나이다」
+    '19|55|6':  [{ k: 'open', a: '말하기를', after: 1, spk: 'other' }],           // 「나에게 비둘기처럼 날개가 있다면」
+    '19|75|2':  [{ k: 'open', a: '내가 정한 기약', after: 0, spk: 'divine' }],     // 「내가 정한 기약이 이르면」
+    '19|78|19': [{ k: 'open', a: '말하기를', after: 1, spk: 'other' }],           // 「하나님이 광야에서 식탁을 베푸실 수 있으랴」
+    '19|82|6':  [{ k: 'open', a: '말하기를', after: 1, spk: 'divine' }],          // 「너희는 신들이며」
+    '19|118|15':[{ k: 'open', a: '여호와의 오른손이 권능을', after: 0, spk: 'other' }], // 「여호와의 오른손이 권능을 베푸시며」
+    '19|122|6': [{ k: 'open', a: '예루살렘을 사랑하는', after: 0, spk: 'other' }], // 「예루살렘을 사랑하는 자는 형통하리로다」
+    '19|124|1': [{ k: 'open', a: '말하기를', after: 1, spk: 'other' }],           // 「여호와께서 우리 편에 계시지 아니하셨더라면」
+    '19|129|1': [{ k: 'open', a: '말하기를', after: 1, spk: 'other' }],           // 「그들이 내가 어릴 때부터」
   };
   for (const k in DQ_EXTRA) {
     const cur = DQ_FIX[k] || (DQ_FIX[k] = []);
@@ -2576,7 +2630,7 @@
     if (hasQuotes(rawText)) {                    // 따옴표가 섞인 절은 기존 흐름 그대로
       const runs = [];
       if (st.adq) { runs.push({ type: '/' }); st.adq = false; st.adqSpan = false; st.honorOpen = false; st.nest = 0; }
-      const pr = parseRuns(rawText, st, ctx.qplan);
+      const pr = parseRuns(rawText, st, ctx.qplan, ctx.bookId);
       updateSpeaker(pr.filter(r => r.type === 'n').map(r => r.text).join(' '), st, ctx.bookId);
       /* 표에 적힌 «문단 나눔» 자리는 따옴표 역본에도 그대로 적용합니다 */
       return applyFix(runs.concat(pr), fix, null, true);
@@ -2736,6 +2790,17 @@
     const tail = mask.replace(/\s+$/, '');
     const cut = tail.lastIndexOf(' ');
     st.prevEnd = tail.slice(cut + 1).replace(/\u0003/g, '');
+    /* v1.12.10 — 시편(19): 시가에서 자동 대화는 절 끝에서 닫습니다.
+       「이르기를」 하나로 열린 짧은 한 절 말씀이 종결구 없이 끝나면(시 22:8 「…건지실 걸 하나이다」)
+       다음 절 이하가 통째로 대화 안으로 새어 나가던 자리(22:9~29 · 35:11~24 · 59:8~16 · 71:12~24)를
+       막습니다. 절을 넘어 이어지는 말씀은 SPEECH_SPANS_19 의 keep 표가 붙은 절에서만 잇습니다. */
+    if (ctx.bookId === '19' && st.adq && !st.emptyOpen) {
+      const nf = dqFixOf(ctx.bookId, ctx.chap, ctx.curVerse + 1);
+      if (!fixHas(nf, 'keep')) {
+        runs.push({ type: '/' });
+        st.adq = false; st.adqSpan = false; st.honorOpen = false; st.nest = 0;
+      }
+    }
     /* 이 절 끝에서 대화를 닫으라는 자리 (창 27:13 → 14절은 서사) */
     if (fixHas(fix, 'closeEnd') && st.adq) {
       runs.push({ type: '/' });
@@ -2787,13 +2852,16 @@
   /* 부호 하나씩 여닫힘을 정합니다. stack 은 장을 넘어 이어집니다. */
   const QUOTE_CLITIC = /^(고|는|라고|라는|란|이라|이란|이요|이니|이며|이고|이라도|라도|라니|라서|이라고|에서는|에서|에게|께서|께|부터|까지|처럼|보다|으로|에|의|을|를|이|가|은|로|도|만|와|과|나)/;
 
-  function quoteActs(marks, text, stack) {
+  function quoteActs(marks, text, stack, bid) {
     const out = [];
     for (let k = 0; k < marks.length; k++) {
       const mk = marks[k];
       const prev = mk.i > 0 ? text[mk.i - 1] : '';
       const next = text[mk.i + 1] || '';
-      const blank = mk.i === 0 || /\s/.test(prev) || QUOTE_OPEN_CTX.test(prev);
+      /* v1.12.10 — 시편(19)은 낱말에 붙은 각주 표(⟦1⟧) 바로 뒤의 인용부호도 여는 부호로 봅니다
+         (시 2:6 ⟦1⟧'나의 왕' — 「산 시온 산에 '나의 왕'을 세웠다」의 겹인용). */
+      const blank = mk.i === 0 || /\s/.test(prev) || QUOTE_OPEN_CTX.test(prev) ||
+        (bid === '19' && (prev === '\u0002' || prev === '⟧'));
       const afterQ = !!prev && QUOTE_CH.test(prev);
       /* 문장이 끝난 바로 뒤에 붙은 인용부호(…강요합니까?"g — 각주 글자)는 닫는 부호입니다 (v1.11.14).
          이 자리를 여는 부호로 보면 그 인용이 책 끝까지 닫히지 않아, 그 뒤 모든 장이 대화로 덮입니다. */
@@ -2852,7 +2920,7 @@
   /** 장 전체의 인용부호 짝 → { map: { 절 글자: [{i, act, t, lvl}] }, stack: 장 끝에 열린 인용 }
       시 블록은 줄 단위로 그리므로 줄마다 따로 적습니다.
       stackIn 을 넘기면 앞 장에서 이어 온 인용을 짝으로 봅니다 (v1.11.14). */
-  function buildQuotePlan(chObj, stackIn) {
+  function buildQuotePlan(chObj, stackIn, bid) {
     const items = [];
     for (const blk of (chObj && chObj.b) || []) {
       if (blk.k === 'po') {
@@ -2865,7 +2933,7 @@
     const stack = stackIn ? stackIn.map(q => ({ t: q.t, lvl: q.lvl })) : [];
     for (const text of items) {
       if (typeof text !== 'string' || !text) continue;
-      const acts = quoteActs(quoteMarks(text), text, stack);
+      const acts = quoteActs(quoteMarks(text), text, stack, bid);
       if (acts.length && !(text in map)) map[text] = acts;
     }
     return { map: map, stack: stack };
@@ -2894,7 +2962,7 @@
     const chObj = (global.FLStruct && global.FLStruct.ready())
       ? global.FLStruct.apply(book, chObjIn, { mode: 'all' }) : chObjIn;
     const auto = bookQuoteProfile(book).less || !chapterHasQuotes(chObj);
-    const plan = auto ? null : buildQuotePlan(chObj, stackIn);
+    const plan = auto ? null : buildQuotePlan(chObj, stackIn, book.id);
     const ctx = { state: st, bookId: book.id, chap: chObj.n, autoDq: auto, qplan: plan ? plan.map : null };
     let lastText = '';
     for (const blk of chObj.b || []) {
@@ -2910,7 +2978,7 @@
           lastText = text;
           if (auto && !inline) { autoRuns(text, ctx); continue; }
           const inQuote = (ctx.state.dq || ctx.state.sq);
-          const runs = parseRuns(text, ctx.state, ctx.qplan);
+          const runs = parseRuns(text, ctx.state, ctx.qplan, ctx.bookId);
           updateSpeaker(runs.filter(r => r.type === 'n').map(r => r.text).join(' '),
             ctx.state, ctx.bookId, inQuote);
         }
@@ -2980,11 +3048,11 @@
   /* ---------- 텍스트 → 런(따옴표 상태 유지) ----------
      run.type: 'n'(서사) 'q'(큰따옴표) 's'(작은따옴표) '/'(닫힘)
      plan 은 장 전체 인용부호 계획(있으면)이고, 없으면 이 글자만 보고 정합니다. */
-  function parseRuns(text, st, plan) {
+  function parseRuns(text, st, plan, bid) {
     const runs = [];
     const src = toTokenText(text || '');
     const acts = (plan && typeof plan === 'object' && plan[text]) ||
-      quoteActs(quoteMarks(src), src, stateStack(st));
+      quoteActs(quoteMarks(src), src, stateStack(st), bid);
     const typeOf = () => (st.dq ? 'q' : (st.sq ? 's' : 'n'));
     const lvlOf = () => (st.dq ? (st.sq ? 2 : 1) : (st.sq ? 1 : 0));
     let cur = { type: typeOf(), lvl: lvlOf(), text: '' };
@@ -3069,6 +3137,9 @@
     if (inQuote) return false;
     narration = speechText(narration);
     if (!narration) return false;
+    /* v1.12.10 — 시편(19): 「주님께서는 … 말씀하셨습니다」(시 89:19) · 「주님께서도 말씀하십니다」
+       (시 89:3)처럼 주제 조사가 붙은 화자도 알아보게, 그 책에서만 께서+는·도를 께서로 봅니다. */
+    if (String(bookId) === '19') narration = narration.replace(/께서[는도](?=[^.!?]{0,40}?말씀하)/g, '께서');
     SPEECH_RE.lastIndex = 0;
     let m, last = null;
     while ((m = SPEECH_RE.exec(narration))) last = m;
@@ -3357,7 +3428,7 @@
       ctx.curVerseText = v.t || '';
       if (ctx.occVerse !== v.n) { ctx.occVerse = v.n; ctx.occBase = Object.create(null); }
       const inQuote = !auto && (ctx.state.dq || ctx.state.sq);
-      const runs = auto ? autoRuns(v.t || '', ctx) : parseRuns(v.t || '', ctx.state, plan);
+      const runs = auto ? autoRuns(v.t || '', ctx) : parseRuns(v.t || '', ctx.state, plan, ctx.bookId);
       if (!auto) {
         const narration = runs.filter(r => r.type === 'n').map(r => r.text).join(' ');
         updateSpeaker(narration, ctx.state, ctx.bookId, inQuote);
@@ -3479,12 +3550,25 @@
       const lines = v.l || [];
       const stanza = (v.sb && prevN && v.n !== prevN) ? ' stanza' : '';
       let linesHtml = '';
+      let vNarr = '';
       lines.forEach((ln) => {
         const inQuote = !auto && (ctx.state.dq || ctx.state.sq);
-        const runs = auto ? autoRuns(ln, ctx) : parseRuns(ln, ctx.state, plan);
+        const runs = auto ? autoRuns(ln, ctx) : parseRuns(ln, ctx.state, plan, ctx.bookId);
         if (!auto) {
           const narration = runs.filter(r => r.type === 'n').map(r => r.text).join(' ');
-          updateSpeaker(narration, ctx.state, ctx.bookId, inQuote);
+          /* v1.12.10 — 시편(19): 시가 줄마다 나뉜 서사는 앞 줄과 이어서 화자를 살핍니다
+             (시 89:19 「주님께서는 환상 가운데 나타나시어,」 / 「성도에게 말씀하셨습니다.」 —
+             줄이 갈려 주어와 서술어를 놓치던 자리). 한 줄만으로 이미 화자를 찾았으면 그대로 둡니다. */
+          const ok = updateSpeaker(narration, ctx.state, ctx.bookId, inQuote);
+          if (!ok && String(ctx.bookId) === '19' && vNarr && narration &&
+              /말씀하[시셨]|이르[시셨]|대답하[시셨]|명하[시셨]|외치[시셨]/.test(narration)) {
+            const probe = { speaker: ctx.state.speaker };
+            if (updateSpeaker(vNarr + ' ' + narration, probe, ctx.bookId, inQuote) &&
+                (probe.speaker === 'divine' || probe.speaker === 'angel' || probe.speaker === 'jesus')) {
+              ctx.state.speaker = probe.speaker;
+            }
+          }
+          vNarr = narration;
         }
         let lh = '';
         const openAll = () => {
@@ -3541,7 +3625,7 @@
     /* 앞 장에서 이어 온 화자·열린 인용 (v1.11.14) — 목차에서 6장을 바로 열어도
        마 5:3 에서 시작한 예수님 말씀이 이어지도록 그 상태로 시작합니다. */
     const entry = chapterEntry(book, chObj && chObj.n);
-    const plan = buildQuotePlan(chObj, entry ? entry.stack : null);
+    const plan = buildQuotePlan(chObj, entry ? entry.stack : null, book.id);
     const ctx = {
       bookId: book.id, chap: chObj && chObj.n, opts, fnTable: (chObj && chObj.fn) || [],
       state: entry ? copyState(Object.assign(entryState(), entry.state)) : entryState(),
