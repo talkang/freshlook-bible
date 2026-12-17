@@ -2998,6 +2998,76 @@
      (모든 인용이 한 절 안에서 열리고 닫힙니다.) */
   const SPEECH_SPANS_47 = [];
 
+  /* ══════════ v1.12.17 — 갈라디아서(48): 절을 넘는 인용부호가 없습니다 ══════════
+     (모든 인용이 한 절 안에서 열리고 닫힙니다.) */
+  const SPEECH_SPANS_48 = [];
+  /* ══════════ v1.12.17 — 에베소서(49): 절을 넘는 인용부호가 없습니다 ══════════
+     (모든 인용이 한 절 안에서 열리고 닫힙니다.) */
+  const SPEECH_SPANS_49 = [];
+  /* ══════════ v1.12.17 — 빌립보서(50): 절을 넘는 인용부호가 없습니다 ══════════
+     (모든 인용이 한 절 안에서 열리고 닫힙니다.) */
+  const SPEECH_SPANS_50 = [];
+  /* ══════════ v1.12.17 — 골로새서(51): 절을 넘는 인용부호가 없습니다 ══════════
+     (모든 인용이 한 절 안에서 열리고 닫힙니다.) */
+  const SPEECH_SPANS_51 = [];
+  /* ══════════ v1.12.17 — 데살로니가전서(52): 절을 넘는 인용부호가 없습니다 ══════════
+     (모든 인용이 한 절 안에서 열리고 닫힙니다.) */
+  const SPEECH_SPANS_52 = [];
+  /* ══════════ v1.12.17 — 데살로니가후서(53): 절을 넘는 인용부호가 없습니다 ══════════
+     (모든 인용이 한 절 안에서 열리고 닫힙니다.) */
+  const SPEECH_SPANS_53 = [];
+  /* ══════════ v1.12.17 — 디모데전서(54): 절을 넘는 인용부호가 없습니다 ══════════
+     (모든 인용이 한 절 안에서 열리고 닫힙니다.) */
+  const SPEECH_SPANS_54 = [];
+  /* ══════════ v1.12.17 — 디모데후서(55): 절을 넘는 인용부호가 없습니다 ══════════
+     (모든 인용이 한 절 안에서 열리고 닫힙니다.) */
+  const SPEECH_SPANS_55 = [];
+  /* ══════════ v1.12.17 — 디도서(56): 절을 넘는 인용부호가 없습니다 ══════════
+     (모든 인용이 한 절 안에서 열리고 닫힙니다.) */
+  const SPEECH_SPANS_56 = [];
+  /* ══════════ v1.12.17 — 빌레몬서(57): 절을 넘는 인용부호가 없습니다 ══════════
+     (모든 인용이 한 절 안에서 열리고 닫힙니다.) */
+  const SPEECH_SPANS_57 = [];
+  /* ══════════ v1.12.17 — 히브리서(58)의 «이어지는 한 말씀» 구간 ══════════
+     내장 표준새번역의 따옴표가 절을 넘어 이어지는 자리를 그대로 옮겼습니다. */
+  const SPEECH_SPANS_58 = [
+    [1, 8, 1, 9],
+    [1, 10, 1, 12],
+    [2, 6, 2, 8],
+    [3, 7, 3, 11],
+    [8, 8, 8, 12],
+    [10, 5, 10, 7],
+    [10, 16, 10, 17],
+    [10, 37, 10, 38],
+    [12, 5, 12, 6]
+  ];
+  /* ══════════ v1.12.17 — 야고보서(59): 절을 넘는 인용부호가 없습니다 ══════════
+     (모든 인용이 한 절 안에서 열리고 닫힙니다.) */
+  const SPEECH_SPANS_59 = [];
+  /* ══════════ v1.12.17 — 베드로전서(60)의 «이어지는 한 말씀» 구간 ══════════
+     내장 표준새번역의 따옴표가 절을 넘어 이어지는 자리를 그대로 옮겼습니다. */
+  const SPEECH_SPANS_60 = [
+    [1, 24, 1, 25],
+    [3, 10, 3, 12]
+  ];
+  /* ══════════ v1.12.17 — 베드로후서(61): 절을 넘는 인용부호가 없습니다 ══════════
+     (모든 인용이 한 절 안에서 열리고 닫힙니다.) */
+  const SPEECH_SPANS_61 = [];
+  /* ══════════ v1.12.17 — 요한일서(62): 절을 넘는 인용부호가 없습니다 ══════════
+     (모든 인용이 한 절 안에서 열리고 닫힙니다.) */
+  const SPEECH_SPANS_62 = [];
+  /* ══════════ v1.12.17 — 요한이서(63): 절을 넘는 인용부호가 없습니다 ══════════
+     (모든 인용이 한 절 안에서 열리고 닫힙니다.) */
+  const SPEECH_SPANS_63 = [];
+  /* ══════════ v1.12.17 — 요한삼서(64): 절을 넘는 인용부호가 없습니다 ══════════
+     (모든 인용이 한 절 안에서 열리고 닫힙니다.) */
+  const SPEECH_SPANS_64 = [];
+  /* ══════════ v1.12.17 — 유다서(65)의 «이어지는 한 말씀» 구간 ══════════
+     내장 표준새번역의 따옴표가 절을 넘어 이어지는 자리를 그대로 옮겼습니다. */
+  const SPEECH_SPANS_65 = [
+    [1, 14, 1, 15]
+  ];
+
   /* 장 머리에서 곧바로 이어지는 말씀 — 이 절 첫머리에서 대화를 엽니다
      (앞 절이 없거나 앞 절이 서사로 끝나 상태가 닫힌 자리). */
   const OPEN_AT = {
@@ -3344,8 +3414,37 @@
     '47|12|9': 'jesus'
   };
   /* v1.12.16 — SPK_AT_END */
+
+  /* ══════════ v1.12.17 — 갈라디아서~유다서(48~65) «절 첫머리 화자» 표 ══════════
+     표준새번역(따옴표 역본)에서 그 절 첫머리의 대화가 예수님(빨강)·하나님(보라)·
+     천사(금색) 말씀이면, 따옴표 없는 역본도 그 절 첫머리를 같은 화자로 시작하게 합니다. */
+  /* v1.12.17 — SPK_AT_START */
+  const SPK_AT_48 = {};
+  const SPK_AT_49 = {
+    '49|6|2': 'divine'
+  };
+  const SPK_AT_50 = {};
+  const SPK_AT_51 = {};
+  const SPK_AT_52 = {};
+  const SPK_AT_53 = {};
+  const SPK_AT_54 = {};
+  const SPK_AT_55 = {};
+  const SPK_AT_56 = {};
+  const SPK_AT_57 = {};
+  const SPK_AT_58 = {};
+  const SPK_AT_59 = {};
+  const SPK_AT_60 = {};
+  const SPK_AT_61 = {};
+  const SPK_AT_62 = {};
+  const SPK_AT_63 = {};
+  const SPK_AT_64 = {};
+  const SPK_AT_65 = {};
+  /* v1.12.17 — SPK_AT_END */
   const SPK_AT = Object.assign({}, SPK_AT_40, SPK_AT_41, SPK_AT_42, SPK_AT_43,
-    SPK_AT_44, SPK_AT_45, SPK_AT_46, SPK_AT_47);
+    SPK_AT_44, SPK_AT_45, SPK_AT_46, SPK_AT_47,
+    SPK_AT_48, SPK_AT_49, SPK_AT_50, SPK_AT_51, SPK_AT_52, SPK_AT_53, SPK_AT_54, SPK_AT_55,
+    SPK_AT_56, SPK_AT_57, SPK_AT_58, SPK_AT_59, SPK_AT_60, SPK_AT_61, SPK_AT_62, SPK_AT_63,
+    SPK_AT_64, SPK_AT_65);
   /* v1.12.15 — SPK_AT_END */
   const GOSPEL_EXTRA_CLOSE = ['40|8|32', '40|14|29', '40|20|32', '40|26|74', '41|5|35', '41|6|26', '41|6|27', '41|6|28', '41|10|50', '42|22|33', '42|23|7', '43|1|28', '43|2|21', '43|2|22', '43|2|23', '43|2|24', '43|2|25', '43|3|1', '43|6|68'];
 
@@ -3371,6 +3470,13 @@
   /* v1.12.16 — SPK_TEXT_START */
   const SPK_TEXT = {"44|9|5": [["주여", "other"], ["나는 네가", "jesus"]], "44|22|8": [["주님", "other"], ["나는 네가", "jesus"]], "44|26|15": [["주님", "other"], ["나는 네가", "jesus"]], "44|10|14": [["주님", "other"]]};
   /* v1.12.16 — SPK_TEXT_END */
+  /* v1.12.17 — 갈라디아서~유다서(48~65): 손으로 적는 화자·대화 표
+     자동 분리가 사람의 대답을 앞 말씀의 색으로 덮거나, 구약 인용을 열지 못하는 자리만 적었습니다. */
+  /* v1.12.17 — TABLES_START */
+  Object.assign(DQ_FIX, {"48|3|6": [{"k": "open", "a": "그것을", "after": 0, "spk": "divine"}, {"k": "close", "a": "함과", "after": 0}], "48|3|10": [{"k": "open", "a": "누구든지", "after": 0, "spk": "divine"}, {"k": "close", "a": "하였음이라", "after": 0}], "48|3|11": [{"k": "open", "a": "의인은", "after": 0, "spk": "divine"}, {"k": "close", "a": "하였음이라", "after": 0}], "48|3|12": [{"k": "open", "a": "율법을 행하는", "after": 0, "spk": "divine"}, {"k": "close", "a": "하였느니라", "after": 0}], "48|3|13": [{"k": "open", "a": "나무에", "after": 0, "spk": "divine"}, {"k": "close", "a": "하였음이라", "after": 0}], "48|3|16": [{"k": "open", "a": "네 자손이라", "after": 0, "spk": "divine"}, {"k": "close", "a": "하셨으니", "after": 0}], "48|4|6": [{"k": "open", "a": "아빠", "after": 0, "spk": "other"}, {"k": "close", "a": "부르게", "after": 0}], "48|4|27": [{"k": "open", "a": "잉태하지", "after": 0, "spk": "divine"}, {"k": "close", "a": "하였으니", "after": 0}], "48|4|30": [{"k": "open", "a": "여종과", "after": 0, "spk": "divine"}, {"k": "close", "a": "하였느니라", "after": 0}], "48|5|14": [{"k": "open", "a": "네 이웃", "after": 0, "spk": "divine"}, {"k": "close", "a": "하신 한 말씀", "after": 0}], "49|6|2": [{"k": "open", "a": "네 아버지와", "after": 0, "spk": "divine"}, {"k": "close", "a": "이것은", "after": 0}], "52|5|3": [{"k": "open", "a": "평안하다", "after": 0, "spk": "other"}, {"k": "close", "a": "할 그 때에", "after": 0}], "53|3|10": [{"k": "open", "a": "누구든지", "after": 0, "spk": "other"}, {"k": "close", "a": "하였더니", "after": 0}], "54|3|16": [{"k": "open", "a": "그는 육신으로", "after": 0, "spk": "other"}], "54|5|18": [{"k": "open", "a": "곡식을", "after": 0, "spk": "divine"}, {"k": "close", "a": "하였고", "after": 0}, {"k": "open", "a": "일꾼이", "after": 0, "spk": "divine"}, {"k": "close", "a": "하였느니라", "after": 0}], "55|2|19": [{"k": "open", "a": "주께서 자기", "after": 0, "spk": "divine"}, {"k": "close", "a": "하며", "after": 0}, {"k": "open", "a": "주의 이름을", "after": 0, "spk": "divine"}, {"k": "close", "a": "하였느니라", "after": 0}], "58|1|5": [{"k": "open", "a": "너는 내 아들이라", "after": 0, "spk": "divine"}, {"k": "close", "a": "하셨으며", "after": 0}, {"k": "open", "a": "나는 그에게 아버지가", "after": 0, "spk": "divine"}, {"k": "close", "a": "하셨느냐", "after": 0}], "58|1|6": [{"k": "open", "a": "하나님의 모든 천사들은", "after": 0, "spk": "divine"}, {"k": "close", "a": "말씀하시며", "after": 0}], "58|1|7": [{"k": "open", "a": "그는 그의 천사들을", "after": 0, "spk": "divine"}, {"k": "close", "a": "하셨으되", "after": 0}], "58|1|8": [{"k": "open", "a": "하나님이여", "after": 0, "spk": "divine"}], "58|1|9": [{"k": "close", "a": "하였고", "after": 0}], "58|1|10": [{"k": "open", "a": "주여 태초에", "after": 0, "spk": "divine"}], "58|1|12": [{"k": "close", "a": "하였으나", "after": 0}], "58|1|13": [{"k": "open", "a": "내가 네 원수로", "after": 0, "spk": "divine"}, {"k": "close", "a": "하셨느냐", "after": 0}], "58|2|6": [{"k": "open", "a": "사람이 무엇이기에", "after": 0, "spk": "divine"}], "58|2|8": [{"k": "close", "a": "하였으니", "after": 0}], "58|2|12": [{"k": "open", "a": "내가 주의 이름을", "after": 0, "spk": "jesus"}, {"k": "close", "a": "하셨으며", "after": 0}], "58|2|13": [{"k": "open", "a": "내가 그를 의지하리라", "after": 0, "spk": "jesus"}, {"k": "close", "a": "하시고", "after": 0}, {"k": "open", "a": "볼지어다", "after": 0, "spk": "jesus"}, {"k": "close", "a": "하셨으니", "after": 0}], "58|3|15": [{"k": "open", "a": "오늘 너희가", "after": 0, "spk": "divine"}, {"k": "close", "a": "하였으니", "after": 0}], "58|4|3": [{"k": "open", "a": "내가 노하여", "after": 0, "spk": "divine"}, {"k": "close", "a": "하셨다", "after": 0}], "58|4|4": [{"k": "open", "a": "하나님은 제칠일에", "after": 0, "spk": "divine"}, {"k": "close", "a": "하셨다", "after": 0}], "58|4|5": [{"k": "open", "a": "그들이 내 안식에", "after": 0, "spk": "divine"}, {"k": "close", "a": "하였으니", "after": 0}], "58|4|7": [{"k": "open", "a": "오늘 너희가", "after": 0, "spk": "divine"}, {"k": "close", "a": "하였나니", "after": 0}], "58|5|5": [{"k": "open", "a": "너는 내 아들이니", "after": 0, "spk": "divine"}, {"k": "close", "a": "하셨고", "after": 0}], "58|5|6": [{"k": "open", "a": "네가 영원히", "after": 0, "spk": "divine"}, {"k": "close", "a": "하셨으니", "after": 0}], "58|6|14": [{"k": "open", "a": "내가 반드시", "after": 0, "spk": "divine"}, {"k": "close", "a": "하셨더니", "after": 0}], "58|7|17": [{"k": "open", "a": "네가 영원히", "after": 0, "spk": "divine"}, {"k": "close", "a": "하였도다", "after": 0}], "58|7|21": [{"k": "open", "a": "주께서 맹세하시고", "after": 0, "spk": "divine"}, {"k": "close", "a": "하셨도다", "after": 0}], "58|8|8": [{"k": "open", "a": "볼지어다", "after": 0, "spk": "divine"}], "58|8|9": [{"k": "open", "a": "이 언약은", "after": 0, "spk": "divine"}], "58|8|10": [{"k": "open", "a": "그 날 후에", "after": 0, "spk": "divine"}], "58|8|11": [{"k": "open", "a": "또 각각 자기 나라", "after": 0, "spk": "divine"}], "58|8|12": [{"k": "close", "a": "하셨느니라", "after": 0}], "58|9|20": [{"k": "open", "a": "이는 하나님이", "after": 0, "spk": "other"}, {"k": "close", "a": "하고", "after": 0}], "58|10|5": [{"k": "open", "a": "하나님이 제사와", "after": 0, "spk": "jesus"}], "58|10|7": [{"k": "close", "a": "하셨느니라", "after": 0}], "58|10|16": [{"k": "hold"}, {"k": "open", "a": "주께서 이르시되", "after": 0, "spk": "divine"}], "58|10|17": [{"k": "close", "a": "하셨으니", "after": 0}], "58|10|37": [{"k": "hold"}, {"k": "open", "at0": 1, "spk": "divine"}], "58|10|38": [{"k": "close", "a": "하셨느니라", "after": 0}], "58|10|30": [{"k": "open", "a": "원수 갚는 것이", "after": 0, "spk": "divine"}, {"k": "close", "a": "하시고", "after": 0}, {"k": "open", "a": "또 다시 주께서", "after": 0, "spk": "divine"}, {"k": "close", "a": "말씀하신", "after": 0}], "58|12|5": [{"k": "open", "a": "내 아들아", "after": 0, "spk": "divine"}], "58|12|6": [{"k": "close", "a": "하였으니", "after": 0}], "58|12|20": [{"k": "hold"}, {"k": "open", "at0": 1, "spk": "divine"}, {"k": "close", "a": "하신 명령을", "after": 0}], "58|12|21": [{"k": "open", "a": "내가 심히 두렵고", "after": 0, "spk": "other"}, {"k": "close", "a": "하였느니라", "after": 0}], "58|12|26": [{"k": "open", "a": "내가 또 한 번", "after": 0, "spk": "divine"}, {"k": "close", "a": "진동하리라"}], "58|13|5": [{"k": "open", "a": "내가 결코", "after": 0, "spk": "divine"}, {"k": "close", "a": "하셨느니라", "after": 0}], "58|13|6": [{"k": "open", "a": "주는 나를", "after": 0, "spk": "other"}, {"k": "close", "a": "하노라", "after": 0}], "59|2|8": [{"k": "open", "a": "네 이웃", "after": 0, "spk": "divine"}, {"k": "close", "a": "하신 최고의", "after": 0}], "59|2|11": [{"k": "open", "a": "간음하지 말라", "after": 0, "spk": "divine"}, {"k": "close", "a": "하신 이가", "after": 0}, {"k": "open", "a": "살인하지 말라", "after": 0, "spk": "divine"}, {"k": "close", "a": "하셨은즉", "after": 0}], "59|2|18": [{"k": "open", "a": "너는 믿음이", "after": 0, "spk": "other"}, {"k": "close", "a": "하리라", "after": 0}], "59|2|23": [{"k": "open", "a": "아브라함이", "after": 0, "spk": "divine"}, {"k": "close", "a": "여기셨다는", "after": 0}], "59|4|6": [{"k": "open", "a": "하나님이 교만한", "after": 0, "spk": "divine"}, {"k": "close", "a": "주신다", "after": 0}], "59|4|15": [{"k": "open", "a": "주의 뜻이면", "after": 0, "spk": "other"}, {"k": "close", "a": "하리라"}], "60|1|16": [{"k": "open", "a": "내가 거룩하니", "after": 0, "spk": "divine"}, {"k": "close", "a": "거룩할지어다", "after": 0}], "60|2|6": [{"k": "open", "a": "보라 내가 택한", "after": 0, "spk": "divine"}, {"k": "close", "a": "아니하리라"}], "61|1|17": [{"k": "open", "a": "이는 내 사랑하는 아들이요", "after": 0, "spk": "divine"}, {"k": "close", "a": "하실 때에", "after": 0}], "65|1|9": [{"k": "open", "a": "주께서 너를 꾸짖으시기를", "after": 0, "spk": "angel"}, {"k": "close", "a": "하였거늘", "after": 0}], "65|1|18": [{"k": "open", "a": "마지막 때에", "after": 0, "spk": "other"}, {"k": "close", "a": "있으리라"}]});
+  Object.assign(SPK_TEXT, {});
+  /* v1.12.17 — TABLES_END */
+
   const SPEECH_BOOKS = { '02': SPEECH_SPANS_02, '03': SPEECH_SPANS_03, '04': SPEECH_SPANS_04,
     '05': SPEECH_SPANS_05, '06': SPEECH_SPANS_06, '07': SPEECH_SPANS_07, '08': SPEECH_SPANS_08,
     '09': SPEECH_SPANS_09, '10': SPEECH_SPANS_10,
@@ -3384,7 +3490,12 @@
     '32': SPEECH_SPANS_32, '33': SPEECH_SPANS_33, '34': SPEECH_SPANS_34, '35': SPEECH_SPANS_35,
     '36': SPEECH_SPANS_36, '37': SPEECH_SPANS_37, '38': SPEECH_SPANS_38, '39': SPEECH_SPANS_39,
     '40': SPEECH_SPANS_40, '41': SPEECH_SPANS_41, '42': SPEECH_SPANS_42, '43': SPEECH_SPANS_43,
-    '44': SPEECH_SPANS_44, '45': SPEECH_SPANS_45, '46': SPEECH_SPANS_46, '47': SPEECH_SPANS_47 };
+    '44': SPEECH_SPANS_44, '45': SPEECH_SPANS_45, '46': SPEECH_SPANS_46, '47': SPEECH_SPANS_47,
+    '48': SPEECH_SPANS_48, '49': SPEECH_SPANS_49, '50': SPEECH_SPANS_50, '51': SPEECH_SPANS_51,
+    '52': SPEECH_SPANS_52, '53': SPEECH_SPANS_53, '54': SPEECH_SPANS_54, '55': SPEECH_SPANS_55,
+    '56': SPEECH_SPANS_56, '57': SPEECH_SPANS_57, '58': SPEECH_SPANS_58, '59': SPEECH_SPANS_59,
+    '60': SPEECH_SPANS_60, '61': SPEECH_SPANS_61, '62': SPEECH_SPANS_62, '63': SPEECH_SPANS_63,
+    '64': SPEECH_SPANS_64, '65': SPEECH_SPANS_65 };
   for (const bid in SPEECH_BOOKS) {
     for (const sp of SPEECH_BOOKS[bid]) {
       const [c0, v0, c1, v1] = sp;
@@ -3425,7 +3536,8 @@
      시가에서는 앞 절 말씀이 종결구 없이 끝나 다음 절 첫머리에서 새 차례로 닫히는 자리가 많아
      (욥 1:8→9 · 20:1:21→22), keep 이 그 새 차례를 «이어지는 말»로 삼겨 버립니다.
      첫 절은 hold + 열기(도입어·OPEN_AT·DQ_EXTRA)로 맡기고, 둘째 절부터 keep 으로 잇습니다. */
-  for (const bid of ['18', '19', '20', '21', '23', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47']) {
+  for (const bid of ['18', '19', '20', '21', '23', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45', '46', '47',
+    '48', '49', '50', '51', '52', '53', '54', '55', '56', '57', '58', '59', '60', '61', '62', '63', '64', '65']) {
     for (const sp of SPEECH_BOOKS[bid]) {
       const k = bid + '|' + sp[0] + '|' + sp[1];
       const cur = DQ_FIX[k];
@@ -4254,6 +4366,126 @@
     if (!cur.some(o => o.k === 'close' && o.at0)) cur.unshift({ k: 'close', at0: 1 });
   }
   /* v1.12.16 — SPAN_PLAN_END */
+
+  /* ══════════ v1.12.17 — 갈라디아서~유다서(48~65)의 «대화 경계» 표 ══════════
+     내장 표준새번역의 인용부호가 «열리는 절»과 «닫히는 절»을 그대로 옮겨,
+     따옴표 없는 역본(개역개정·개역한글·난외주·원어)에서도 절 첫머리의 대화가
+     표준새번역과 같은 자리에서 열리고 닫히게 합니다. */
+  /* v1.12.17 — SPAN_PLAN_START */
+  const SPAN_OPEN_48 = {
+    '48|4|26': 'other',
+    '48|4|28': 'other',
+    '48|4|30': 'other'
+  };
+  const SPAN_OPEN_49 = {
+    '49|6|3': 'other'
+  };
+  const SPAN_OPEN_50 = {};
+  const SPAN_OPEN_51 = {
+    '51|2|21': 'other'
+  };
+  const SPAN_OPEN_52 = {};
+  const SPAN_OPEN_53 = {};
+  const SPAN_OPEN_54 = {};
+  const SPAN_OPEN_55 = {};
+  const SPAN_OPEN_56 = {};
+  const SPAN_OPEN_57 = {};
+  const SPAN_OPEN_58 = {
+    '58|3|8': 'divine',
+    '58|3|15': 'divine',
+    '58|9|20': 'other'
+  };
+  const SPAN_OPEN_59 = {
+    '59|4|5': 'other',
+    '59|4|13': 'divine'
+  };
+  const SPAN_OPEN_60 = {
+    '60|1|24': 'divine',
+    '60|3|10': 'divine',
+    '60|4|18': 'divine'
+  };
+  const SPAN_OPEN_61 = {};
+  const SPAN_OPEN_62 = {};
+  const SPAN_OPEN_63 = {};
+  const SPAN_OPEN_64 = {};
+  const SPAN_OPEN_65 = {};
+  const SPAN_CLOSE_48 = [
+
+  ];
+  const SPAN_CLOSE_49 = [
+    '49|6|4',
+
+  ];
+  const SPAN_CLOSE_50 = [
+
+  ];
+  const SPAN_CLOSE_51 = [
+    '51|2|22',
+    '51|3|1',
+
+  ];
+  const SPAN_CLOSE_52 = [
+
+  ];
+  const SPAN_CLOSE_53 = [
+
+  ];
+  const SPAN_CLOSE_54 = [
+
+  ];
+  const SPAN_CLOSE_55 = [
+
+  ];
+  const SPAN_CLOSE_56 = [
+    '56|1|13',
+
+  ];
+  const SPAN_CLOSE_57 = [
+
+  ];
+  const SPAN_CLOSE_58 = [
+    '58|3|12',
+    '58|4|5',
+    '58|10|37',
+
+  ];
+  const SPAN_CLOSE_59 = [
+    '59|2|4',
+    '59|2|12',
+    '59|4|6',
+    '59|4|14',
+
+  ];
+  const SPAN_CLOSE_60 = [
+    '60|2|1',
+    '60|3|13',
+    '60|4|19',
+    '60|5|1',
+
+  ];
+  const SPAN_CLOSE_61 = [
+    '61|3|1',
+
+  ];
+  const SPAN_CLOSE_62 = [
+
+  ];
+  const SPAN_CLOSE_63 = [
+
+  ];
+  const SPAN_CLOSE_64 = [
+    '64|1|4',
+
+  ];
+  const SPAN_CLOSE_65 = [
+
+  ];
+  Object.assign(OPEN_AT, SPAN_OPEN_48, SPAN_OPEN_49, SPAN_OPEN_50, SPAN_OPEN_51, SPAN_OPEN_52, SPAN_OPEN_53, SPAN_OPEN_54, SPAN_OPEN_55, SPAN_OPEN_56, SPAN_OPEN_57, SPAN_OPEN_58, SPAN_OPEN_59, SPAN_OPEN_60, SPAN_OPEN_61, SPAN_OPEN_62, SPAN_OPEN_63, SPAN_OPEN_64, SPAN_OPEN_65);
+  for (const k of SPAN_CLOSE_48.concat(SPAN_CLOSE_49, SPAN_CLOSE_50, SPAN_CLOSE_51, SPAN_CLOSE_52, SPAN_CLOSE_53, SPAN_CLOSE_54, SPAN_CLOSE_55, SPAN_CLOSE_56, SPAN_CLOSE_57, SPAN_CLOSE_58, SPAN_CLOSE_59, SPAN_CLOSE_60, SPAN_CLOSE_61, SPAN_CLOSE_62, SPAN_CLOSE_63, SPAN_CLOSE_64, SPAN_CLOSE_65)) {
+    const cur = DQ_FIX[k] || (DQ_FIX[k] = []);
+    if (!cur.some(o => o.k === 'close' && o.at0)) cur.unshift({ k: 'close', at0: 1 });
+  }
+  /* v1.12.17 — SPAN_PLAN_END */
   for (const k in OPEN_AT) {
     const cur = DQ_FIX[k] || (DQ_FIX[k] = []);
     if (!cur.some(o => o.k === 'open')) cur.unshift({ k: 'open', at0: 1, spk: OPEN_AT[k] });
@@ -4902,6 +5134,7 @@
       /* v1.12.3 — 「이르기를 마치매」·「말하기를 마치시고」는 말을 마쳤다는 관용구라
          대화를 열지 않습니다 (수 6:8 에서 서사가 대화 안으로 들어가던 자리) */
       if (/^(마치|마친|마쳤|그치)/.test(mask.slice(k, k + 4))) continue;
+      if (/^(원하|바라|얻게 하|하게 하)/.test(mask.slice(k, k + 3))) continue;
       return { start: m.index, sp: k, word: m[0] };
     }
     return null;
@@ -5114,6 +5347,11 @@
       const _sk4 = String(ctx.bookId) + '|' + ctx.chap + '|' + ctx.curVerse;
       if (Object.prototype.hasOwnProperty.call(SPK_AT, _sk4)) st.speaker = SPK_AT[_sk4];
     }
+    /* v1.12.17 — 갈라디아서~유다서: 절 첫머리 화자표 */
+    if (Number(ctx.bookId) >= 48 && Number(ctx.bookId) <= 65) {
+      const _sk6 = String(ctx.bookId) + '|' + ctx.chap + '|' + ctx.curVerse;
+      if (Object.prototype.hasOwnProperty.call(SPK_AT, _sk6)) st.speaker = SPK_AT[_sk6];
+    }
     const pieces = [];
     const runs = [];
     const seen = { c: 1 };
@@ -5284,6 +5522,19 @@
         }
       }
     }
+    /* v1.12.17 — 한 절 안 화자 교차: 대화 토막의 머리 낱말로 그 토막의 색을 정합니다 */
+    {
+      const _stx = SPK_TEXT[String(ctx.bookId) + '|' + ctx.chap + '|' + ctx.curVerse];
+      if (_stx) {
+        for (const r of runs) {
+          if (r.type !== 'a' && r.type !== 'a2') continue;
+          const head = (r.text || '').replace(/^\s+/, '');
+          for (const pair of _stx) {
+            if (head.indexOf(pair[0]) === 0 && r.spk === undefined) { r.spk = pair[1]; break; }
+          }
+        }
+      }
+    }
     return applyFix(runs, fix, st);
   }
 
@@ -5337,9 +5588,11 @@
       const next = text[mk.i + 1] || '';
       /* v1.12.10 — 시편(19)은 낱말에 붙은 각주 표(⟦1⟧) 바로 뒤의 인용부호도 여는 부호로 봅니다
          (시 2:6 ⟦1⟧'나의 왕' — 「산 시온 산에 '나의 왕'을 세웠다」의 겹인용). */
+      const _fnBefore = text.slice(Math.max(0, mk.i - 4), mk.i).indexOf('⟧') >= 0 || text.slice(Math.max(0, mk.i - 4), mk.i).indexOf(String.fromCharCode(2)) >= 0;
       const blank = mk.i === 0 || /\s/.test(prev) || QUOTE_OPEN_CTX.test(prev) ||
         ((bid === '19' || (Number(bid) >= 28 && Number(bid) <= 39)) && (prev === '\u0002' || prev === '⟧'))
         || ((Number(bid) >= 44 && Number(bid) <= 47) && (prev === '\u0002' || prev === '⟧') && !QUOTE_CH.test(next))
+        || ((Number(bid) >= 48 && Number(bid) <= 65) && _fnBefore && !QUOTE_CH.test(next))
         || ((Number(bid) >= 40 && Number(bid) <= 43) && (prev === '\u0002' || prev === '⟧') && !QUOTE_CH.test(next));
       const afterQ = !!prev && QUOTE_CH.test(prev);
       /* 문장이 끝난 바로 뒤에 붙은 인용부호(…강요합니까?"g — 각주 글자)는 닫는 부호입니다 (v1.11.14).
@@ -5355,6 +5608,8 @@
       /* 겹인용을 닫는 자리 — 안쪽 부호 바로 뒤에 바깥과 «같은 종류»의 부호가 붙으면
          (…하리라.’” ) 여는 부호가 아니라 바깥 인용을 닫는 부호입니다 (v1.11.14).
          이 자리를 여는 부호로 보면 그 인용이 책 끝까지 닫히지 않습니다. */
+      /* v1.12.17 — 낱말에 붙은 닫는 부호가 «…입니다»로 이어지는 자리 */
+      if (opener && /[가-힣]/.test(prev) && /^입니/.test(text.slice(mk.i + 1, mk.i + 3))) opener = false;
       if (opener && afterQ && (!stack.length || stack[stack.length - 1].t === mk.t)) opener = false;
       /* 앞 절에서 이어 온 인용의 머리에 다시 붙은 여는 부호 — 새로 열지 않고 잇습니다
          v1.12.2 — «같은 종류»의 부호일 때만입니다. 바깥 큰따옴표가 열려 있는 채로 절이
@@ -5382,6 +5637,18 @@
       const act = { i: mk.i, act: 'open', t: mk.t, lvl: lvl };
       stack.push({ t: mk.t, lvl: lvl, act: act });
       out.push(act);
+    }
+    /* v1.12.17 — 갈라디아서~유다서: 낱말 하나를 따옴표로 묶은 자리('오늘'·'성소'·'새 언약'·'예')는
+       대화가 아니라 그 낱말을 인용한 것이므로 대화 블록을 열지 않습니다. */
+    if (Number(bid) >= 48 && Number(bid) <= 65) {
+      for (let k = 0; k < out.length; k++) {
+        if (out[k].act !== 'open' || out[k].t !== 's') continue;
+        let k2 = k + 1;
+        while (k2 < out.length && !(out[k2].act === 'close' && out[k2].t === 's')) k2++;
+        if (k2 >= out.length) continue;
+        const body = text.slice(out[k].i + 1, out[k2].i).replace(/ /g, '');
+        if (body.length <= 6) { out[k].act = 'lit'; out[k2].act = 'lit'; k = k2; }
+      }
     }
     /* v1.12.13 — 다니엘(27) 8:26: 표준새번역 전자 본문에 이 절을 닫는 인용부호가 빠져 있어
        (8:19 에서 연 큰따움표가 9:4 의 «여는» 부호와 찍지어짐) 8:27 의 서사와 9장의 기도가
@@ -5705,6 +5972,32 @@
     /* v1.12.13 — 다니엘 8~12장의 「그가 내게/나에게 이르되」는 천사(가브리엘·미가엘)의 말입니다. */
     if (String(bookId) === '27' && /(?:그는|그가|그)[^.!?]{0,8}(?:나에게|내게)(?:[^.!?]{0,14}(?:말하였|이르|일러|물었|대답하)[^.!?]{0,6})?[.!?]?\s*$/.test(narration)) { st.speaker = 'angel'; return true; }
 
+    /* ══════════ v1.12.17 — 갈라디아서~유다서(48~65) 화자 판정 ══════════ */
+    if (Number(bookId) >= 48 && Number(bookId) <= 65) {
+      /* 예수님이 말씀하시는 자리 (히 2:12~13 · 10:5~7의 인용은 표가 따로 잡습니다) */
+      if (/(?:예수|그리스도)[^.!?]{0,10}(?:이르시|말씀하시|대답하시|증언하시)/.test(narration)) {
+        st.speaker = 'jesus'; return true;
+      }
+      /* 성령이 말씀하시는 자리 — 히 3:7 · 10:15 · 딤전 4:1 */
+      if (/성령[^.!?]{0,12}(?:이르시|이르신|말씀하시|말씀하신|증언하시|밝히|가르치|보이신)/.test(narration)) {
+        st.speaker = 'divine'; return true;
+      }
+      /* 구약 인용 도입 — 「성경에 이르되·기록된 바·일렀으되·증언하기를」은 하나님 말씀(보라)입니다.
+         히브리서의 시편·예레미야 인용과 서신서의 율법 인용이 모두 이 자리입니다.
+         (천사 규칙보다 먼저 봅니다 — 히 1:7 「천사들에 관해서는 성경에 이르기를」이 금색이 되지 않게) */
+      if (/(?:성경|기록|율법|다윗의 글|모세의 글|선지자|예언|증언하|일렀으|이른 바)/.test(narration) &&
+          /(?:이르되|이르기를|일렀으되|말하되|말하기를|증언하|하였|하시되|하셨|하였으|하느니라|하였느니라)/.test(narration)) {
+        st.speaker = 'divine'; return true;
+      }
+      /* 천사 — 유 1:9 미가엘처럼 «천사가/천사장이» 주어로 서고 말하는 자리 (금색) */
+      if (/천사(?:장)?(?:가|는|들이|이|에게서)[^.!?]{0,24}(?:이르|말하|전하|대답|외치|부르짖|증언하)/.test(narration)) {
+        st.speaker = 'angel'; return true;
+      }
+      if (!/[가-힣]{1,8}(?:이|가|께서)[ ]/.test(narration) &&
+          /(?:말씀하시|말씀하셨|이르시|이르셨|대답하시|대답하셨|명하시|명하셨|부르시|부르셨|외치시|외치셨)/.test(narration)) {
+        st.speaker = 'divine'; return true;
+      }
+    }
     /* ══════════ v1.12.16 — 사도행전~고린도후서(44~47) 화자 판정 ══════════ */
     if (Number(bookId) >= 44 && Number(bookId) <= 47) {
       /* 하늘의 소리·빛 — 다메섹 도상(행 9:4·22:7·26:14) · 고넬료의 환상(10:13·15) · 베드로(11:7).
@@ -6093,6 +6386,11 @@
       if (Number(ctx.bookId) >= 44 && Number(ctx.bookId) <= 47) {
         const _sk3 = String(ctx.bookId) + '|' + ctx.chap + '|' + v.n;
         if (Object.prototype.hasOwnProperty.call(SPK_AT, _sk3)) ctx.state.speaker = SPK_AT[_sk3];
+      }
+      /* v1.12.17 — 갈라디아서~유다서: 절 첫머리 화자표 (히 1:5·2:12·유 1:9 등) */
+      if (Number(ctx.bookId) >= 48 && Number(ctx.bookId) <= 65) {
+        const _sk5 = String(ctx.bookId) + '|' + ctx.chap + '|' + v.n;
+        if (Object.prototype.hasOwnProperty.call(SPK_AT, _sk5)) ctx.state.speaker = SPK_AT[_sk5];
       }
       const runs = auto ? autoRuns(v.t || '', ctx) : parseRuns(v.t || '', ctx.state, plan, ctx.bookId);
       if (!auto) {
