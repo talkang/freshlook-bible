@@ -3314,7 +3314,7 @@
       return (isNT(bookId) && /주님/.test(subj) && !/하나님/.test(subj)) ? 'jesus' : 'divine';
     }
     /* v1.12.10 — 개역개정 시편의 「주께서」는 여호와를 가리킵니다 (시 89:3·19 「주께서 이르시되」). */
-    if (String(bookId) === '19' && /^주$/.test(subj)) return 'divine';
+    if ((String(bookId) === '19' || String(bookId) === '23') && /^주$/.test(subj)) return 'divine';   // v1.12.11 — 이사야 개역개정 「주께서 … 이르시되」도 여호와
     return 'other';
   }
 
@@ -3377,6 +3377,7 @@
        자리입니다. 내레이션에 드러난 말한 이를 바로 알아봅니다. */
     if (String(bookId) === '23') {
       if (/화답하였다|나의 입에 대며 말하였다|서로 불러|내 입술에 대며/.test(narration)) { st.speaker = 'angel'; return true; }
+      if (/외치는 자의 소리|말하는 자의 소리/.test(narration)) { st.speaker = 'divine'; return true; }   // 사 40:3 · 40:6 — 하늘의 소리가 전하는 말씀
       if (/(나는|내가) (부르짖었다|아뢰었다|여쭈었다)/.test(narration) || /^그 때에 내가\s*$/.test(narration)) { st.speaker = 'other'; return true; }
     }
     /* v1.12.10 — 시편(19): 「주님께서는 … 말씀하셨습니다」(시 89:19) · 「주님께서도 말씀하십니다」
