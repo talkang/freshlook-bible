@@ -3366,6 +3366,11 @@
     for (const o of HAND_FIX[k]) cur.push(o);
   }
   /* v1.12.16 — HAND_END */
+
+  /* v1.12.16 — 사도행전: 한 절 안에서 사람의 대답과 예수님의 말씀이 갈리는 자리 */
+  /* v1.12.16 — SPK_TEXT_START */
+  const SPK_TEXT = {"44|9|5": [["주여", "other"], ["나는 네가", "jesus"]], "44|22|8": [["주님", "other"], ["나는 네가", "jesus"]], "44|26|15": [["주님", "other"], ["나는 네가", "jesus"]], "44|10|14": [["주님", "other"]]};
+  /* v1.12.16 — SPK_TEXT_END */
   const SPEECH_BOOKS = { '02': SPEECH_SPANS_02, '03': SPEECH_SPANS_03, '04': SPEECH_SPANS_04,
     '05': SPEECH_SPANS_05, '06': SPEECH_SPANS_06, '07': SPEECH_SPANS_07, '08': SPEECH_SPANS_08,
     '09': SPEECH_SPANS_09, '10': SPEECH_SPANS_10,
@@ -4124,6 +4129,7 @@
     '44|24|7': 'other',
     '44|25|5': 'other',
     '44|26|2': 'other',
+    '44|26|19': 'other',
     '44|27|10': 'other'
   };
   const SPAN_OPEN_45 = {
@@ -5264,6 +5270,20 @@
       st.adq = false; st.adqSpan = false; st.honorOpen = false; st.nest = 0;
     }
     /* 표에 적힌 자리대로 마무리 — 대화 닫기 · 겹인용 · 문단 나눔 */
+    /* v1.12.16 — 한 절 안 화자 교차: 대화 토막의 머리 낱말로 그 토막의 색을 정합니다
+       (행 9:5 「대답하되 주여 …」는 사람, 이어지는 「나는 네가 …」는 예수님) */
+    {
+      const _stx = SPK_TEXT[String(ctx.bookId) + '|' + ctx.chap + '|' + ctx.curVerse];
+      if (_stx) {
+        for (const r of runs) {
+          if (r.type !== 'a' && r.type !== 'a2') continue;
+          const head = (r.text || '').replace(/^\s+/, '');
+          for (const pair of _stx) {
+            if (head.indexOf(pair[0]) === 0 && r.spk === undefined) { r.spk = pair[1]; break; }
+          }
+        }
+      }
+    }
     return applyFix(runs, fix, st);
   }
 
