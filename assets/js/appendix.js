@@ -253,7 +253,7 @@
         '<span class="go">›</span></button>' +
       '<button class="apx-entry" data-apx="prayer" type="button">' +
         '<span class="ico">🙏</span><span class="tx"><span class="t">대표기도 길잡기</span>' +
-        '<span class="d">' + ((DATA.prayer && DATA.prayer.models) ? DATA.prayer.models.length : 15) + '개 모범 · 단계별로 쓰기 · 완성본 · 예상 낭독 시간 · 강단 모드</span></span>' +
+        '<span class="d">' + ((DATA && DATA.prayer && DATA.prayer.models) ? DATA.prayer.models.length : 15) + '개 모범 · 단계별로 쓰기 · 완성본 · 예상 낭독 시간 · 강단 모드</span></span>' +
         '<span class="go">›</span></button>' +
       '<button class="apx-entry" data-apx="lex" type="button">' +
         '<span class="ico">🔤</span><span class="tx"><span class="t">원어사전 (히브리어·헬라어)</span>' +

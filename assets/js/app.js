@@ -3743,6 +3743,23 @@
   }
 
   /* ---------------- 토라포션 · 부록 ---------------- */
+  /* v1.12.16 — 카드(#sheet-menu)가 화면 높이를 넘어 스크롤된 상태에서도 방금 연 패널이
+     바로 보이게, 카드 안에서 패널 첫 줄로 스크롤합니다 (탈님 12-17 제보). */
+  function showPanelInView(panel) {
+    if (!panel) return;
+    const menu = $('#sheet-menu');
+    const place = () => {
+      if (!menu) { try { panel.scrollIntoView({ block: 'nearest' }); } catch (e) {} return; }
+      if (!menu.classList.contains('on')) return;
+      const top = panel.offsetTop - menu.offsetTop - 6;
+      const max = Math.max(0, menu.scrollHeight - menu.clientHeight);
+      const want = Math.max(0, Math.min(max, top));
+      if (Math.abs(menu.scrollTop - want) > 2) menu.scrollTop = want;
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(place);
+    setTimeout(place, 60);
+  }
+
   function hideTorahPanel() {
     const p = $('#torahPanel');
     if (p) { p.style.display = 'none'; p.innerHTML = ''; }
@@ -3766,8 +3783,14 @@
     $$('.menuchips .mchip').forEach(b => b.classList.toggle('on', b.id === 'menu-appendix'));
     const sub = $('#menuSub');
     if (sub) sub.textContent = '기도 · 예배문 · 교독문 · 찬송가';
+    /* v1.12.16 — 펼쳐진 초성·숫자 키패드가 패널을 카드 밖으로 밀어 내던 자리입니다
+       (탈님 12-17: 「부록을 누르면 아래가 잘려 아무것도 안 보인다」).
+       키패드를 «먼저» 접고(save=false — 사용자의 펼침 설정 fl.qpad.v1 은 그대로) 패널을 그립니다. */
+    qfPadOpen(false, false);
     panel.style.display = 'block';
-    if (window.FLAppendix) window.FLAppendix.mount(panel);
+    try { if (window.FLAppendix) window.FLAppendix.mount(panel); }
+    catch (e) { panel.innerHTML = '<div class="empty">부록을 불러오는 중입니다</div>'; }
+    showPanelInView(panel);
   }
 
   function showTorahPanel() {
@@ -3781,6 +3804,9 @@
     if (sub) sub.textContent = '54개 주간 단락';
     panel.style.display = 'block';
     panel.innerHTML = '<div class="empty">토라포션을 불러오는 중…</div>';
+    /* v1.12.16 — 부록과 같은 이유로 키패드를 접고 패널을 화면 안으로 (탈님 12-17) */
+    qfPadOpen(false, false);
+    showPanelInView(panel);
     FLTorah.load().then(() => {
       const week = FLTorah.weekFor(new Date());
       panel.innerHTML = FLTorah.weekCardHtml(week) + FLTorah.listHtml();
@@ -3789,6 +3815,7 @@
         const row = $('#tpRow' + cur.p[0]);
         if (row) row.classList.add('cur');
       }
+      showPanelInView(panel);
     }).catch(() => {
       panel.innerHTML = '<div class="empty">토라포션 자료를 불러오지 못했습니다</div>';
     });
