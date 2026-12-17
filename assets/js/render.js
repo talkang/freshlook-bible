@@ -3097,6 +3097,8 @@
     if (DIVINE_SUBJ.test(subj)) {
       return (isNT(bookId) && /주님/.test(subj) && !/하나님/.test(subj)) ? 'jesus' : 'divine';
     }
+    /* v1.12.10 — 개역개정 시편의 「주께서」는 여호와를 가리킵니다 (시 89:3·19 「주께서 이르시되」). */
+    if (String(bookId) === '19' && /^주$/.test(subj)) return 'divine';
     return 'other';
   }
 
