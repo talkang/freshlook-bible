@@ -656,7 +656,6 @@
           '<input id="lexQ" type="search" placeholder="H7225 · 로고스 · 사랑 · 처음" autocomplete="off" spellcheck="false" aria-label="원어사전 검색">' +
           '<button id="lexGo" type="button">찾기</button>' +
         '</div>' +
-        '<p class="lex-hint">번호(H7225) · 원어(<span dir="rtl">רֵאשִׁית</span>) · 음역(레쉬트, logos) · 한국어 뜻(처음)을 한 칸에서 찾습니다.</p>' +
         '<div id="lexList" class="lex-list"></div>' +
         '<div id="lexOne" class="lex-one" hidden></div>' +
       '</div>';

@@ -238,7 +238,6 @@
      ========================================================= */
   function panelHtml() {
     return '' +
-      '<div class="apx-lead">예배와 기도에 쓰는 자료를 모았습니다. 인터넷 없이도 열리고, 기도 보관함은 이 기기에만 저장됩니다.</div>' +
       '<button class="apx-entry" data-apx="hymn" type="button">' +
         '<span class="ico">🎵</span><span class="tx"><span class="t">새찬송가</span>' +
         '<span class="d" id="apxHySub">가사·악보 파일 불러오기</span></span>' +
@@ -299,7 +298,7 @@
         }
         FLStrong.ready().then(function (st) {
           if (!st.ok || !(st.meta && st.meta.counts && st.meta.counts.lex_ko)) {
-            body.innerHTML = '<div class="apx-lead">원어사전·관주 자료는 저작권이 있어 앱에 들어 있지 않습니다. 팩 파일 하나를 한 번 불러오면 이 기기에만 저장되고, 번호·원어·음역·한국어 뜻으로 찾아볼 수 있습니다.</div>' +
+            body.innerHTML = '<div class="apx-lead">원어사전·관주 자료가 아직 없습니다.</div>' +
               '<button class="hy-load" id="lexLoad" type="button">🔗 관주·원어팩(.rhema) 불러오기</button>' +
               '<p class="apx-note">설정 화면의 <b>🔗 관주·원어팩</b>에서도 같은 팩을 불러올 수 있습니다.</p>';
             $('#lexLoad', body).onclick = function () {
@@ -373,11 +372,10 @@
           return d && (pFilled(m, d).length || (d.full || '').trim());
         });
         if (!rows.length) {
-          body.innerHTML = '<div class="apx-lead">아직 저장된 기도가 없습니다. 기도 모범을 골라 쓰면 이 기기에 저절로 저장됩니다.</div>';
+          body.innerHTML = '<div class="apx-lead">아직 저장된 기도가 없습니다.</div>';
           return;
         }
-        body.innerHTML = '<div class="apx-lead">이 기기에만 저장된 기도입니다. 누르면 이어서 씁니다.</div>' +
-          rows.map(function (m) {
+        body.innerHTML = rows.map(function (m) {
             var d = st.drafts[m.id];
             var n = pFilled(m, d).length;
             var info = (d.mode === 'full' ? '한 번에 쓰기' : n + ' / ' + m.sections.length + '단계') +
@@ -407,8 +405,7 @@
   function prayerHome(body) {
     var P = DATA.prayer;
     var st = pState();
-    var html = '<div class="apx-lead">' + esc(P.models.length) + '개의 기도 모범을 따라 한 걸음씩 써 봅니다. 쓰던 글은 모범마다 따로 이 기기에 저장됩니다.</div>';
-    html += '<div class="apx-seg" id="prSeg">' +
+    var html = '<div class="apx-seg" id="prSeg">' +
       '<button data-tab="model" class="on">기도 모범</button>' +
       '<button data-tab="sample">완성본</button>' +
       '<button data-tab="phr">표현·원칙</button></div>';
@@ -561,7 +558,7 @@
       push({
         title: '완성본', sub: 'SAMPLE PRAYERS',
         render: function (b) {
-          b.innerHTML = '<div class="apx-lead">완성된 기도문입니다. 눌러서 읽고, 이 모범의 작성칸으로 그대로 가져올 수 있습니다.</div>' + sampleListHtml(m.id);
+          b.innerHTML = sampleListHtml(m.id);
           bindSamples(b, m.id);
         }
       });
@@ -759,8 +756,7 @@
     R.readings.forEach(function (r) { if (counts[r.cat] != null) counts[r.cat]++; });
     if (counts[S.rd.cat] == null) S.rd.cat = 'all';
 
-    var html = '<div class="apx-lead">' + esc(R.source || '') + ' 전체 ' + R.readings.length + '편입니다.</div>';
-    html += '<div class="rd-search"><input id="rdQ" type="search" value="' + esc(S.rd.q || '') +
+    var html = '<div class="rd-search"><input id="rdQ" type="search" value="' + esc(S.rd.q || '') +
       '" placeholder="번호·제목·본문으로 찾기  예: 23, 시편 23, 목자" autocomplete="off"></div>';
     html += '<div class="rd-jump"><select id="rdJump" aria-label="교독문 번호로 바로 가기">' +
       '<option value="">번호로 바로 가기…</option>' +
@@ -1653,13 +1649,11 @@
 
   /* ---- 아직 불러오지 않았을 때 ---- */
   function hymnIntro(body, info) {
-    var html = '<div class="apx-lead">성경 본문과 마찬가지로 찬송가 파일은 이 기기의 브라우저 저장소에만 저장되고 외부로 전송되지 않습니다.</div>' +
-      (info && (info.lyrics || info.scores || info.audio)
+    var html = (info && (info.lyrics || info.scores || info.audio)
         ? '<div class="apx-lead">지금 이 기기 — 가사 <b>' + (info.lyrics || 0) + '장</b> · 악보 <b>' +
           (info.scores || 0) + '장</b> · 음원 <b>' + (info.audio || 0) + '장</b></div>'
         : '') +
-      '<div class="hy-intro"><div class="ico">🎵</div><div class="tt">새찬송가 645장</div>' +
-      '<div class="dd">가사·악보·음원을 한 번에 불러오면 장 번호·제목·가사로 찾아, 곡마다 <b>가사</b>와 <b>악보</b>를 바꿔 보고 <b>음원</b>을 바로 들을 수 있습니다.</div></div>' +
+      '<div class="hy-intro"><div class="ico">🎵</div><div class="tt">새찬송가 645장</div></div>' +
       '<button class="hy-load" id="hyLoadFiles" type="button">📂 풀린 파일 여러 개 불러오기</button>' +
       '<p class="hy-hint">압축이 이미 풀려 있다면 그 폴더에서 <b>전체 선택</b>한 뒤 이 버튼을 누르세요 — <b>hymns.json</b> · <b>1.jpg~645.jpg</b> · <b>1.mp3~645.mp3</b></p>' +
       '<div class="hy-prog" id="hyProg" hidden><div class="bar"><i id="hyBar"></i></div><div class="t" id="hyProgT">0 / 645 불러오는 중…</div></div>' +
@@ -1726,8 +1720,7 @@
     info = info || {};
     var loaded = !!(info.lyrics || info.scores || info.audio);
 
-    var html = '<div class="apx-lead">' + esc(total) + '장 — <b>가사 ' + (info.lyrics || 0) + '장</b> · <b>악보 ' +
-      (info.scores || 0) + '장</b> · <b>음원 ' + (info.audio || 0) + '장</b>. 곡을 열면 <b>가사</b>와 <b>악보</b>를 바꿔 보고 음원을 바로 들을 수 있습니다.</div>';
+    var html = '';
     if (!loaded) {
       html += HY_FILE
         ? '<div class="hy-needbar"><span>PC 단일 HTML 판은 브라우저 저장소를 쓸 수 없어 목차만 보여 줍니다. 음원은 「🎵 음원 추가 불러오기」로 이번 세션에만 담아 들을 수 있습니다.</span></div>'
@@ -1929,7 +1922,9 @@
 
   function hyChooseScreen(body) {
     var info = HY.info || {};
-    var html = '<div class="apx-lead">지금 이 기기에 저장된 것 — ' + esc(hySubText(info)) + '<br>같은 장은 새 내용으로 바뀌고, 고르지 않은 쪽(가사/악보/음원)은 그대로 남습니다.</div>' +
+    var html = (info.lyrics || info.scores || info.audio
+        ? '<div class="apx-lead">지금 이 기기에 저장된 것 — ' + esc(hySubText(info)) + '</div>'
+        : '') +
       '<button class="hy-load" id="hyPickFiles" type="button">📂 풀린 파일 여러 개 불러오기</button>' +
       '<p class="hy-hint">압축을 푼 폴더에서 <b>전체 선택</b>해 올리면 가사·악보·음원이 함께 들어옵니다</p>' +
       '<div class="hy-prog" id="hyProg" hidden><div class="bar"><i id="hyBar"></i></div><div class="t" id="hyProgT"></div></div>' +

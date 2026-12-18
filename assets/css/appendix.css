@@ -703,7 +703,6 @@
   border:1px solid var(--accent-line);color:var(--accent);
   font-family:var(--ui);font-size:12.5px;letter-spacing:.04em;cursor:pointer;
 }
-.lex-hint{font-size:10.5px;line-height:1.7;color:var(--ink-faint);margin:0 0 12px}
 .lex-sec{font-family:var(--ui);font-size:10px;letter-spacing:.12em;color:var(--ink-faint);margin:8px 0 6px}
 .lex-list{display:flex;flex-direction:column}
 .lex-row{
