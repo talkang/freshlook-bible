@@ -783,13 +783,13 @@
                  { k: 'close', a: '가라', after: 1 }],
     '02|4|22':  [{ k: 'nest', a: '여호와의 말씀', on: 1, after: 0 }],
     /* v1.12.19 탈님 — 4:23 「…섬기게 하라 / 하여도 네가 … 거절하니 / 내가 네 아들 … 죽이리라 /
-       하셨다 / 하라 / 하시니라」: 여호와 → 모세(.dq) → 바로에게 전할 말(.dq2) → 그 안의 명령(.dq3) */
+       하셨다 / 하라 / 하시니라」: 여호와 → 모세(.dq) → 바로에게 전할 말(.dq2) → 그 안의 명령(.dq3)
+       v1.12.22 탈님(12-18 사진) — 「하셨다」 뒤 문단 나눔(cut)을 걷어 「하셨다 하라」를 한 줄로 */
     '02|4|23':  [{ k: 'nest', a: '내 아들을', on: 1, after: 0, lvl: 3 },
                  { k: 'nest', a: '섬기게 하라', on: 0, after: 1, lvl: 3 },
                  { k: 'nest', a: '거절하니', on: 0, after: 1 },
                  { k: 'nest', a: '내가 네 아들', on: 1, after: 0 },
                  { k: 'nest', a: '죽이리라', on: 0, after: 1 },
-                 { k: 'cut', a: '하셨다', after: 1 },
                  { k: 'close', a: '하시니라', after: 0 }],
     /* 5:1 「이스라엘의 하나님 여호와께서 이렇게 말씀하시기를 … 하셨나이다」 —
        모세·아론의 말(.dq)이 열리지 않아 바깥 문장이 서사로 남던 자리 */
@@ -829,17 +829,21 @@
     /* 7:9 「… 이적을 보이라 / 하거든 너는 아론에게 말하기를 / 너의 지팡이를 …」
        v1.12.20 탈님(12-18 사진 ←표시) — 「하거든 너는 아론에게 말하기를」은 여호와 말씀(.dq) 층,
        아론에게 할 말인 「너의 지팡이를 … 던지라」만 겹인용(.dq2), 「하라 그것이 뱀이 되리라」는
-       다시 여호와 말씀 층에서 한 줄로 이어집니다. */
+       다시 여호와 말씀 층에서 한 줄로 이어집니다.
+       v1.12.22 탈님(12-18 사진 /) — 「하라」 뒤에서 줄을 나눠 「그것이 뱀이 되리라」를 다음 줄로 */
     '02|7|9':   [{ k: 'nest', a: '너희는 이적을', on: 1, after: 0 }, { k: 'nest', a: '보이라', on: 0, after: 1 },
                  { k: 'nest', a: '말하기를', on: 1 },
                  { k: 'nest', a: '하라', on: 0, after: 0 },
+                 { k: 'cut', a: '그것이', after: 0 },
                  { k: 'close', a: '되리라', after: 1 }],
     '02|7|16':  [{ k: 'nest', a: '이르기를', on: 1 },
                  { k: 'nest', a: '내 백성을 보내라', on: 1, after: 0, lvl: 3 },
                  { k: 'nest', a: '섬길 것이니라', on: 0, after: 1, lvl: 3 }],
-    /* 7:17 「여호와가 이같이 이르노니 / 네가 이로 말미암아 … 줄 알리라 / 볼지어다 …」 */
-    '02|7|17':  [{ k: 'nest', a: '이르노니', on: 1, lvl: 3 },
-                 { k: 'nest', a: '줄 알리라', on: 0, after: 1, lvl: 3 }],
+    /* 7:17 「여호와가 이같이 이르노니 / 네가 이로 말미암아 … 줄 알리라 / 볼지어다 …」
+       v1.12.22 탈님(12-18 사진 +) — 「여호와인 줄 알리라」 뒤에서 3겹 인용을 닫던 표를 걷어
+       「볼지어다 내가 …」까지 여호와가 이르노니 인용(.dq3)으로 한 줄에 잇습니다.
+       인용은 7:18 「싫어하리라」에서 닫힙니다. */
+    '02|7|17':  [{ k: 'nest', a: '이르노니', on: 1, lvl: 3 }],
     '02|7|18':  [{ k: 'nest', a: '싫어하리라', on: 0, after: 1 }, { k: 'close', a: '하라', after: 1 }],
     '02|7|19':  [{ k: 'nest', a: '명령하기를', on: 1 }, { k: 'nest', a: '내밀라', on: 0, after: 1 }],
     /* 8:1 「… 이르기를 + 여호와의 말씀에 / 내 백성을 보내라 …」 — 이어 붙이고 「말씀에」 뒤에서 겹인용 */
@@ -908,11 +912,17 @@
     '02|15|1':  [{ k: 'open', a: '내가 여호와를', after: 0 }],
     /* v1.12.20 탈님(12-18 사진) — 15:9 「원수가 말하기를 / 내가 뒤쫓아 … 멸하리라 / 하였으나」:
        원수의 말은 겹인용(.dq2)으로 들어가 「멸하리라」에서 닫히고, 「하였으나」는 노래(여호와 말씀 층)로
-       돌아옵니다. 줄 나눔은 아래 PO_LINE 이 맡습니다("말하기를" 뒤 · "하였으나" 앞). */
-    '02|15|9':  [{ k: 'nest', a: '말하기를', on: 1 }, { k: 'nest', a: '멸하리라', on: 0, after: 1 }],
+       돌아옵니다. 줄 나눔은 아래 PO_LINE 이 맡습니다("말하기를" 뒤 · "하였으나" 앞).
+       v1.12.22 — 이 노래(15:1~18)는 시가 블록에서도 인용 들여쓰기(세로선) 안에 듭니다(PO_RAIL). */
+    '02|15|9':  [{ k: 'nest', a: '말하기를', on: 1 },
+                 /* 개역한글(대적의 말이 …): 개역개정의 「원수가 말하기를」 자리 */
+                 { k: 'nest', a: '대적의 말이', on: 1, after: 1 },
+                 { k: 'nest', a: '멸하리라', on: 0, after: 1 }],
     /* v1.12.20 — 15:18 「… 다스리시도다 / 하였더라」: 노래가 「다스리시도다」에서 닫히고
        「하였더라」는 서사입니다(줄 나눔은 PO_LINE). */
-    '02|15|18': [{ k: 'close', a: '다스리시도다', after: 1 }],
+    '02|15|18': [{ k: 'close', a: '다스리시도다', after: 1 },
+                 /* 개역한글(영원무궁하시도다 하였더라): 개역개정의 「다스리시도다」 자리 */
+                 { k: 'close', a: '영원무궁하시도다', after: 1 }],
     '02|15|26': [{ k: 'close', a: '임이라', after: 1 }],
     /* v1.12.19 탈님 — 16:4~5 「… 시험하리라 + 5절 여섯째 날에는 … 갑절이 되리라 / 6절 모세와 아론이 …」 */
     '02|16|4':  [{ k: 'hold' }],
@@ -6647,6 +6657,12 @@
     if (!ctx.qstack) ctx.qstack = [];
     const stack = ctx.qstack;                  // [{cls, qm, open}]
     const plan = ctx.qplan || null;
+    /* v1.12.22 — 앞 문단에서 대화가 열린 채 끝났으면, 이 문단 첫 대화 span 에 cont 를 답니다
+       (문단을 건너 세로선을 잇는 표 — 출 3:15~16). 다만 이 문단이 새 화자·새 서사로
+       시작하면(autoRuns 결과가 '/' 로 시작) 다른 대화이므로 cont 를 답지 않습니다. */
+    let contPending = false;
+    let dqContIn = false;
+    if (!headless && !inline) { contPending = auto && !!ctx.dqContIn; ctx.dqContIn = false; }
 
     /* 앞 장에서 이어 온 인용 — 이 장 첫머리에서 대화 span 을 다시 엽니다 (v1.11.14)
        (6장으로 바로 들어와도 그 첫 절부터 빨강·수직선이 이어집니다) */
@@ -6713,6 +6729,10 @@
         if (Object.prototype.hasOwnProperty.call(SPK_AT, _sk7)) ctx.state.speaker = SPK_AT[_sk7];
       }
       const runs = auto ? autoRuns(v.t || '', ctx) : parseRuns(v.t || '', ctx.state, plan, ctx.bookId);
+      if (contPending) {
+        contPending = false;
+        if (auto && runs.length && runs[0].type !== '/') dqContIn = true;
+      }
       if (!auto) {
         if (String(ctx.bookId) === '23' && ctx.chap === 6 && (v.n === 8 || v.n === 11)) {
           ctx.state.speaker = isaiah6Split(runs, ctx.state);
@@ -6781,7 +6801,11 @@
              닫힌 채 기다리고 있으면) 새 span 을 포갤지 않습니다. 12-16 창 22:20·32:12 에서
              문단을 나누는 자리마다 회색 실이 두세 겹으로 겹쳤습니다. */
           const top = stack[stack.length - 1];
-          if (!(top && top.cls === cls)) stack.push({ cls: cls, qm: qm, open: false });
+          if (!(top && top.cls === cls)) {
+            const ent = { cls: cls, qm: qm, open: false };
+            if (dqContIn && !stack.length) { ent.carry = true; dqContIn = false; }
+            stack.push(ent);
+          }
         }
         const body = inner(r, ctx);
         if (!body) continue;                       // 글자 없는 대화 — span 을 만들지 않습니다
@@ -6806,6 +6830,8 @@
          닫습니다. 이 블록에서 연 span 은 닫히므로 adqSpan 만 되돌립니다. */
       ctx.state.adqSpan = false;
       stack.length = 0;
+      /* v1.12.22 — 다음 문단 첫머리가 이어지는 대화면 그 문단의 세로선도 앞 문단과 잇습니다 */
+      ctx.dqContIn = !!(ctx.state.adq || ctx.state.sq);
     }
     ctx.prevVerse = prevN;
     return headless ? html : '<p class="v">' + html + '</p>';
@@ -6884,7 +6910,12 @@
     return out.length ? out : ls;
   }
 
+  /* v1.12.22 — 시가 블록에서도 인용 전체를 세로선(.pq) 안에 들이는 장 (탈님 12-18 사진)
+     출 15:1~18 모세와 이스라엘 자손의 노래. 그 안의 겹인용(.lq2)은 한 겹 더 안쪽에 선을 긋습니다. */
+  const PO_RAIL = { '02|15': 1 };
+
   function renderPoemVerses(vs, ctx) {
+    if (PO_RAIL[String(ctx.bookId) + '|' + Number(ctx.chap)]) return renderPoemVersesRail(vs, ctx);
     let html = '', prevN = ctx.prevVerse || 0;
     if (!ctx.qstack) ctx.qstack = [];
     const auto = !!ctx.autoDq;
@@ -6981,6 +7012,135 @@
       /* 문단이 바뀌어도 대화는 이어집니다 (v1.11.14) — span 은 줄마다 닫히므로 adqSpan 만 되돌립니다 */
       ctx.state.adqSpan = false;
     }
+    ctx.prevVerse = prevN;
+    return html;
+  }
+
+  /* ---------- v1.12.22 — 시가의 긴 인용 세로선 (탈님 12-18 사진) ----------
+     출 15:1~18 모세와 이스라엘 자손의 노래처럼 시가 블록의 여러 절이 한 인용이면,
+     줄마다 인라인 .dq(실 없음)를 두는 대신 줄을 인용의 층(깊이)에 따라 나누어
+       .pq   바깥 인용 — 여러 절·연 사이를 지나 한 줄로 이어지는 세로선
+       .lq2  그 안의 겹인용 — 한 겹 더 안쪽 세로선
+     블록으로 묶습니다. 한 줄 안에서 인용 층이 바뀌는 자리(표준새번역 15:9 등)는
+     그 자리에서 줄을 나눠 줄마다 한 층 안에 들게 합니다. */
+  function renderPoemVersesRail(vs, ctx) {
+    let html = '', prevN = ctx.prevVerse || 0;
+    if (!ctx.qstack) ctx.qstack = [];
+    const auto = !!ctx.autoDq;
+    const stack = ctx.qstack;
+    const plan = ctx.qplan || null;
+    if (ctx.contOpen) {
+      ctx.contOpen = false;
+      if (!stack.length) stack.push({ cls: contCls(ctx.state, false), qm: '', open: false });
+    }
+    let pqOpen = false;
+    const openPq = () => { if (!pqOpen) { html += '<div class="pq">'; pqOpen = true; } };
+    const closePq = () => { if (pqOpen) { html += '</div>'; pqOpen = false; } };
+    for (const v of vs) {
+      ctx.curVerse = v.n;
+      ctx.curVerseText = v.t || '';
+      if (ctx.occVerse !== v.n) { ctx.occVerse = v.n; ctx.occBase = Object.create(null); }
+      const lines = auto ? poemLines(ctx.bookId, ctx.chap, v) : (v.l || []);
+      const stanza = (v.sb && prevN && v.n !== prevN) ? ' stanza' : '';
+      const subs = [];
+      let vNarr = '';
+      lines.forEach((ln, li) => {
+        const inQuote = !auto && (ctx.state.dq || ctx.state.sq);
+        ctx._poemLast = (li === lines.length - 1);
+        if (!auto && li === 0 && Number(ctx.bookId) >= 28 && Number(ctx.bookId) <= 39) {
+          const _ok = String(ctx.bookId) + '|' + ctx.chap + '|' + v.n;
+          if (Object.prototype.hasOwnProperty.call(OPEN_AT, _ok)) ctx.state.speaker = OPEN_AT[_ok];
+        }
+        const runs = auto ? autoRuns(ln, ctx) : parseRuns(ln, ctx.state, plan, ctx.bookId);
+        if (!auto) {
+          const narration = runs.filter(r => r.type === 'n').map(r => r.text).join(' ');
+          const ok = updateSpeaker(narration, ctx.state, ctx.bookId, inQuote);
+          if (!ok && String(ctx.bookId) === '19' && vNarr && narration &&
+              /말씀하[시셨]|이르[시셨]|대답하[시셨]|명하[시셨]|외치[시셨]/.test(narration)) {
+            const probe = { speaker: ctx.state.speaker };
+            if (updateSpeaker(vNarr + ' ' + narration, probe, ctx.bookId, inQuote) &&
+                (probe.speaker === 'divine' || probe.speaker === 'angel' || probe.speaker === 'jesus')) {
+              ctx.state.speaker = probe.speaker;
+            }
+          }
+          vNarr = narration;
+        }
+        let curHtml = '', curDepth = -1;
+        const closeOpen = () => {
+          for (let i = stack.length - 1; i >= 0; i--) {
+            if (stack[i].open) { curHtml += '</span>'; stack[i].open = false; }
+          }
+        };
+        const flushSub = () => {
+          if (curHtml) { subs.push({ html: curHtml, depth: curDepth }); curHtml = ''; curDepth = -1; }
+        };
+        const openAll = () => {
+          for (let i = 0; i < stack.length; i++) {
+            const e = stack[i];
+            if (e.open) continue;
+            curHtml += '<span class="' + e.cls + '">' + (e.qm && !e.qmDone ? '<i class="qm">' + e.qm + '</i>' : '');
+            e.open = true; e.qmDone = true;
+          }
+        };
+        const closeTop = () => {
+          const top = stack.pop();
+          if (top && top.open) curHtml += '</span>';
+        };
+        for (const r of runs) {
+          if (r.type === '/') { closeTop(); continue; }
+          if (r.type === 'an') {
+            const spkAn = (r.lvl >= 2) ? (r.spkSet ? speakerCls({ speaker: r.spk }) : '') : runSpkCls(r, ctx);
+            stack.push({ cls: 'dq inl' + (r.lvl >= 3 ? ' dq3' : r.lvl >= 2 ? ' dq2' : '') + spkAn,
+                         qm: '', open: false });
+            continue;
+          }
+          const plain = (r.text || '').replace(/[\s'"\u201c\u201d\u2018\u2019]/g, '');
+          if (r.type !== 'n' && r.open && plain) {
+            const spk = (r.lvl >= 2) ? (r.spkSet ? speakerCls({ speaker: r.spk }) : '') : runSpkCls(r, ctx);
+            const cls = 'dq inl' + (r.lvl >= 3 ? ' dq3' : r.lvl >= 2 ? ' dq2' : '') +
+              (r.type === 'a' ? '' : (r.type === 's' ? ' sq' : '')) + spk;
+            stack.push({ cls: cls, qm: r.type === 'a' ? '' : (r.type === 'q' ? '"' : "'"), open: false });
+          }
+          const body = inner(r, ctx);
+          if (!body) continue;
+          const d = stack.length;
+          if (curDepth >= 0 && d !== curDepth) { closeOpen(); flushSub(); }
+          if (curDepth < 0) curDepth = d;
+          openAll();
+          curHtml += body;
+        }
+        closeOpen();
+        flushSub();
+      });
+      if (!subs.length) { prevN = v.n; continue; }
+      const chunks = [];
+      let ck = null;
+      for (const s of subs) {
+        const l1 = s.depth >= 1;
+        if (!ck || ck.l1 !== l1) { ck = { l1: l1, subs: [] }; chunks.push(ck); }
+        ck.subs.push(s);
+      }
+      chunks.forEach((chunk, ci) => {
+        if (chunk.l1) openPq(); else closePq();
+        let linesHtml = '', l2Open = false;
+        for (const s of chunk.subs) {
+          const in2 = s.depth >= 2;
+          if (in2 && !l2Open) { linesHtml += '<div class="lq2">'; l2Open = true; }
+          else if (!in2 && l2Open) { linesHtml += '</div>'; l2Open = false; }
+          linesHtml += '<span class="ln">' + s.html + '</span>';
+        }
+        if (l2Open) linesHtml += '</div>';
+        if (ci === chunks.length - 1) linesHtml += noteBadge(v.n, ctx);
+        const g = (ci === 0) ? (v.n + xrFor(v.n, ctx)) : '';
+        const cls = 'st' + (ci === 0 ? stanza : '') + (ci < chunks.length - 1 ? ' partm' : '');
+        html += '<div class="' + cls + '"><span class="gutter" data-v="' + v.n + '">' + g + '</span>' +
+          '<div class="lines">' + linesHtml + '</div></div>';
+      });
+      prevN = v.n;
+    }
+    closePq();
+    stack.length = 0;
+    if (auto) ctx.state.adqSpan = false;
     ctx.prevVerse = prevN;
     return html;
   }
@@ -7134,9 +7294,14 @@
   /* 한 블록 안에 토라포션 시작 절이 있으면 그 절 앞에서 블록을 끊고 배너를 넣습니다. */
   function blockHtml(blk, ctx, banners) {
     const poem = blk.k === 'po';
-    const wrap = (vs) => poem
-      ? '<div class="po">' + renderPoemVerses(vs, ctx) + '</div>'
-      : '<div class="p">' + renderStream(vs, ctx) + '</div>';
+    const wrap = (vs) => {
+      if (poem) return '<div class="po">' + renderPoemVerses(vs, ctx) + '</div>';
+      const h = renderStream(vs, ctx);
+      /* v1.12.22 — 앞 문단에서 이어진 대화로 문단이 시작하면 .dqcont 를 답니다
+         (문단 사이 빈틈을 세로선으로 이어 줍니다 — 출 3:15~16). */
+      const cont = /^<p class="v"><span class="dq(?! dq2| dq3)[^"]*\bcont\b/.test(h) ? ' dqcont' : '';
+      return '<div class="p' + cont + '">' + h + '</div>';
+    };
     // 족보 구간 — 절 흐름을 구간별로 끊어 그립니다 (시 블록은 그대로)
     if (!poem && hasGenealogy() && ctx.bookId && ctx.chap) {
       const runs = genealogyRuns(blk.vs, ctx.bookId, ctx.chap);

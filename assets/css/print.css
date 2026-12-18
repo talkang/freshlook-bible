@@ -277,7 +277,7 @@ body.fl-open{overflow:hidden}
 }
 
 .fl-doc .v,.fl-doc .po .ln{font-size:var(--fs);line-height:var(--lh)}
-.fl-doc .p{margin:0 0 .82em}
+.fl-doc .p{--pgap:.82em;margin:0 0 var(--pgap)}
 .fl-doc .p:last-child{margin-bottom:0}
 .fl-doc .p .v{text-indent:0}
 .fl-doc .p .v.pb{margin-top:.55em}
@@ -306,6 +306,9 @@ body.fl-open{overflow:hidden}
 .fl-doc .po .st{gap:1.5mm;margin-bottom:.1em}
 .fl-doc .po .gutter{flex:0 0 3mm;font-size:.5em}
 .fl-doc .po .st.stanza{margin-top:.7em}
+/* v1.12.22 — 시가 긴 인용 세로선(출 15)과 문단 건너 이어지는 대화 세로선 */
+.fl-doc .p.dqcont::before{top:calc(-1 * var(--pgap));height:var(--pgap);border-left-width:1.4pt}
+.fl-doc .po .pq::before{left:calc(3mm + 1.5mm)}
 .fl-doc .dq.sqbox{margin:.35em 0 .4em 1em;padding:.2em 0 .2em .7em;border-left:1.4pt solid var(--dq-rule)}
 .fl-doc .box{
   margin:.7em 0 .9em;padding:3mm 3mm 2.6mm;border-radius:0;
