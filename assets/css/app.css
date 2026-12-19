@@ -1506,14 +1506,21 @@ html[data-nameemph="0"] .dv-prev .c-place{font-weight:var(--fw,450)}
 }
 #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 
-/* 처음 화면 */
+/* 처음 화면 — 레마 노트와 같은 스플래시: 아이콘 + 레마 바이블 + RHEMA BIBLE (v1.12.23) */
 .splash{
   position:fixed;inset:0;z-index:95;background:var(--bg);
-  display:grid;place-items:center;transition:opacity .45s ease;
+  display:grid;place-items:center;transition:opacity .45s ease;cursor:pointer;
 }
-.splashtxt{text-align:center}
-.splashtxt .t{font-family:var(--fam);font-size:20px;letter-spacing:.2em;color:var(--ink-2)}
-.splashtxt .s{font-size:10px;letter-spacing:.4em;color:var(--accent-dim);margin-top:10px}
+.splash-inner{display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px}
+.splash-icon{
+  width:80px;height:80px;border-radius:20px;background:#000;
+  box-shadow:0 0 0 1px rgba(255,255,255,.10),0 10px 30px rgba(0,0,0,.5);
+}
+[data-theme="light"] .splash-icon{
+  box-shadow:0 0 0 1px rgba(0,0,0,.08),0 8px 24px rgba(0,0,0,.18);
+}
+.splash-title{font-family:var(--fam);font-weight:700;font-size:22px;letter-spacing:.2em;padding-left:.2em;color:var(--ink);margin-top:18px}
+.splash-sub{font-family:var(--ui);font-size:10.5px;font-weight:700;letter-spacing:.42em;padding-left:.42em;color:var(--accent);margin-top:8px}
 .splash.off{opacity:0;pointer-events:none}
 
 /* ---------- 데스크톱 · 태블릿 보정 ---------- */

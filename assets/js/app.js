@@ -119,8 +119,6 @@
     if (meta) meta.setAttribute('content', light ? '#FFFFFF' : '#000000');
     const sub = $('#themeSub');
     if (sub) sub.textContent = light ? 'White Mode' : 'Dark Mode';
-    const splash = $('#splashSub');
-    if (splash) splash.textContent = (trName(S.trId) || '표준새번역') + ' · ' + (light ? 'WHITE MODE' : 'DARK MODE');
     $$('#seg-theme button').forEach(b =>
       b.classList.toggle('on', b.dataset.v === (light ? 'light' : 'dark')));
 
@@ -5019,16 +5017,18 @@
     } else {
       showWelcome();
     }
-    /* v1.12.11 — 스플래시는 웹폰트가 준비되면(또는 500ms가 지나면) 걷습니다.
-       웹폰트가 늦게 바뀌며 본문 글꼴이 튀는 FOUT 을 가리기 위함입니다. */
+    /* v1.12.23 — 레마 노트와 같은 첫 화면: 최소 1.6초 머문 뒤 부드럽게 걷습니다.
+       웹폰트가 준비되면(또는 1.6초가 지나면) 걷되, 스플래시가 뜬 뒤 1.6초가 차기 전에는
+       걷지 않습니다. 화면을 한 번 누르면 아래의 hideSplash 가 곧바로 닫습니다. */
     try {
       await Promise.race([
         (document.fonts && document.fonts.ready) || Promise.resolve(),
-        new Promise(r => setTimeout(r, 500)),
+        new Promise(r => setTimeout(r, SPLASH_MIN_MS)),
       ]);
     } catch (e) {}
-    const splashEl = $('#splash');
-    if (splashEl) splashEl.classList.add('off');
+    const splashLeft = SPLASH_MIN_MS - (Date.now() - splashStarted);
+    if (splashLeft > 0) await new Promise(r => setTimeout(r, splashLeft));
+    hideSplash();
 
     qfBind();          // 성경 찾기 — 초성·숫자 빠른 찾기 (v1.11.32)
 
@@ -5567,6 +5567,16 @@
       run: runSearch
     }
   };
+
+  /* 처음 화면(스플래시) — 레마 노트와 같습니다 (v1.12.23): 최소 1.6초 머문 뒤 부드럽게 걷고,
+     화면을 한 번 누르면 바로 닫습니다. 스플래시는 스크립트보다 위에 있어 여기서 바로 잡습니다. */
+  const SPLASH_MIN_MS = 1600;
+  const splashStarted = Date.now();
+  const splashEl = $('#splash');
+  const hideSplash = () => {
+    if (splashEl && !splashEl.classList.contains('off')) splashEl.classList.add('off');
+  };
+  if (splashEl) splashEl.addEventListener('click', hideSplash);
 
   document.addEventListener('DOMContentLoaded', init);
 })();
